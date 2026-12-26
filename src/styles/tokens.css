@@ -1,16 +1,16 @@
-/* MyDync — Design Tokens: "Obsidian Glass" (Dark default) & "Warm Alabaster" (Light) */
+/* MyDync — Design Tokens: "Spatial Luxury" Dark (#07070A) & Light (#F5F6FA) */
 
 :root {
   color-scheme: light;
-  --bg: #f8f9fc;
-  --surface: #ffffff;
-  --surface-alt: #f1f3f9;
-  --glass: rgba(255, 255, 255, 0.84);
-  --glass-strong: rgba(255, 255, 255, 0.94);
+  --bg: #f5f6fa;
+  --surface: rgba(255, 255, 255, 0.92);
+  --surface-alt: #eef0f6;
+  --glass: rgba(255, 255, 255, 0.78);
+  --glass-strong: rgba(255, 255, 255, 0.95);
   --text: #0f172a;
   --text-muted: #64748b;
-  --border: rgba(15, 23, 42, 0.08);
-  --border-strong: rgba(15, 23, 42, 0.14);
+  --border: rgba(15, 23, 42, 0.06);
+  --border-strong: rgba(15, 23, 42, 0.12);
   --ring-track: rgba(15, 23, 42, 0.08);
 
   --primary: #6366f1;
@@ -39,30 +39,29 @@
   --grad-wellness: linear-gradient(135deg, #0ea5e9, #06b6d4);
   --grad-diary: linear-gradient(135deg, #f43f5e, #ec4899);
 
-  /* Elevation & radii */
-  --radius-card: 22px;
+  --radius-card: 24px;
   --radius-button: 14px;
-  --shadow-card: 0 4px 24px -4px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
-  --shadow-popover: 0 16px 40px -8px rgba(15, 23, 42, 0.14);
+  --shadow-card: 0 8px 30px -8px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --shadow-popover: 0 20px 44px -10px rgba(15, 23, 42, 0.15);
   --card-inset: none;
 }
 
 .dark {
   color-scheme: dark;
-  --bg: #09090b;
-  --surface: rgba(24, 24, 27, 0.72);
-  --surface-alt: rgba(39, 39, 42, 0.62);
-  --glass: rgba(18, 18, 22, 0.74);
-  --glass-strong: rgba(24, 24, 27, 0.9);
+  --bg: #07070a;
+  --surface: rgba(17, 18, 24, 0.8);
+  --surface-alt: rgba(31, 33, 43, 0.58);
+  --glass: rgba(12, 13, 18, 0.72);
+  --glass-strong: rgba(17, 18, 24, 0.92);
   --text: #fafafa;
   --text-muted: #a1a1aa;
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.14);
+  --border: rgba(255, 255, 255, 0.06);
+  --border-strong: rgba(255, 255, 255, 0.12);
   --ring-track: rgba(255, 255, 255, 0.08);
 
   --primary: #818cf8;
   --primary-end: #a78bfa;
-  --primary-foreground: #09090b;
+  --primary-foreground: #07070a;
   --primary-soft: rgba(129, 140, 248, 0.16);
   --danger: #fb7185;
   --danger-soft: rgba(251, 113, 133, 0.16);
@@ -78,9 +77,9 @@
   --accent-diary: #fb7185;
   --accent-diary-end: #f472b6;
 
-  --shadow-card: 0 8px 32px -12px rgba(0, 0, 0, 0.55);
-  --shadow-popover: 0 20px 50px -12px rgba(0, 0, 0, 0.75);
-  --card-inset: inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+  --shadow-card: 0 12px 36px -14px rgba(0, 0, 0, 0.65);
+  --shadow-popover: 0 24px 60px -12px rgba(0, 0, 0, 0.8);
+  --card-inset: inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
 }
 
 /* User-selectable primary accent themes */

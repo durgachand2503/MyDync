@@ -168,52 +168,58 @@ export function WellnessPage() {
         </p>
       </div>
 
-      {/* Water section with glowing gauge & liquid wave */}
-      <Card className="relative overflow-hidden p-6">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 transition-all duration-700 ease-out"
-          style={{
-            height: `${Math.max(6, Math.min(100, Math.round((totalWater / Math.max(1, waterGoal)) * 100)))}%`,
-            background:
-              'linear-gradient(180deg, rgba(6, 182, 212, 0.16) 0%, rgba(14, 165, 233, 0.08) 100%)',
-          }}
-        >
-          <svg
-            className="animate-wave absolute -top-3 left-0 h-4 w-[200%] text-cyan-400/20"
-            viewBox="0 0 1200 40"
-            preserveAspectRatio="none"
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch">
+        {/* Water section with glowing gauge & liquid wave */}
+        <Card className="relative overflow-hidden p-6 flex flex-col justify-between gap-5">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 transition-all duration-700 ease-out"
+            style={{
+              height: `${Math.min(40, Math.round((totalWater / Math.max(1, waterGoal)) * 40))}%`,
+              background:
+                'linear-gradient(180deg, rgba(6, 182, 212, 0.16) 0%, rgba(14, 165, 233, 0.12) 100%)',
+            }}
           >
-            <path
-              fill="currentColor"
-              d="M0,20 C150,0 300,40 450,20 C600,0 750,40 900,20 C1050,0 1150,40 1200,20 L1200,40 L0,40 Z"
-            />
-          </svg>
-        </div>
+            <svg
+              className="animate-wave absolute -top-2.5 left-0 h-3.5 w-[200%] text-cyan-400/20"
+              viewBox="0 0 1200 40"
+              preserveAspectRatio="none"
+            >
+              <path
+                fill="currentColor"
+                d="M0,20 C150,0 300,40 450,20 C600,0 750,40 900,20 C1050,0 1150,40 1200,20 L1200,40 L0,40 Z"
+              />
+            </svg>
+          </div>
 
-        <div className="relative flex flex-col sm:flex-row items-center gap-6">
-          <ProgressRing
-            value={totalWater}
-            max={waterGoal}
-            size={132}
-            strokeWidth={11}
-            color="#0EA5E9"
-            gradientTo="#06B6D4"
-            glow
-            label="Daily hydration"
-          >
-            <Droplets className="h-5 w-5 text-cyan-400 mb-0.5" />
-            <span className="font-display text-lg font-extrabold tabular-nums">{formatWater(totalWater, unit)}</span>
-          </ProgressRing>
-
-          <div className="flex-1 w-full space-y-3 text-center sm:text-left">
-            <div>
-              <h2 className="text-lg font-semibold">Water intake</h2>
-              <p className="text-sm text-[var(--text-muted)] tabular-nums">
-                Goal: {formatWater(waterGoal, unit)} · {Math.min(100, Math.round((totalWater / waterGoal) * 100))}%
-              </p>
+          <div className="relative flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Droplets className="h-5 w-5 text-sky-400" />
+              <h2 className="font-display text-base font-bold">Hydration</h2>
             </div>
-            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+            <span className="text-xs text-[var(--text-muted)] tabular-nums">
+              Goal {formatWater(waterGoal, unit)}
+            </span>
+          </div>
+
+          <div className="relative flex flex-col items-center gap-4">
+            <ProgressRing
+              value={totalWater}
+              max={waterGoal}
+              size={136}
+              strokeWidth={11}
+              color="#0EA5E9"
+              gradientTo="#06B6D4"
+              glow
+              label="Daily hydration"
+            >
+              <Droplets className="h-4.5 w-4.5 text-cyan-400 mb-0.5" />
+              <span className="font-display text-lg font-extrabold tabular-nums">
+                {formatWater(totalWater, unit)}
+              </span>
+            </ProgressRing>
+
+            <div className="flex flex-wrap items-center justify-center gap-1.5">
               {[150, 250, 500].map((ml) => (
                 <Button key={ml} variant="secondary" size="sm" onClick={() => void addWater(ml)}>
                   +{ml} ml
@@ -221,10 +227,11 @@ export function WellnessPage() {
               ))}
               {todayWaterLogs.length > 0 && (
                 <Button variant="ghost" size="sm" onClick={() => void undoLastWater()}>
-                  <Undo2 className="h-3.5 w-3.5" /> Undo last
+                  <Undo2 className="h-3.5 w-3.5" /> Undo
                 </Button>
               )}
             </div>
+
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -234,7 +241,7 @@ export function WellnessPage() {
                   setCustomWater('');
                 }
               }}
-              className="flex gap-2 max-w-[260px] mx-auto sm:mx-0"
+              className="flex gap-2 w-full"
             >
               <Input
                 type="number"
@@ -242,15 +249,13 @@ export function WellnessPage() {
                 placeholder="Custom ml"
                 value={customWater}
                 onChange={(e) => setCustomWater(e.target.value)}
-                className="h-9"
+                className="h-9 flex-1"
               />
               <Button type="submit" size="sm">Add</Button>
             </form>
           </div>
-        </div>
-      </Card>
+        </Card>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
         {/* Sleep */}
         <Card className="p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">

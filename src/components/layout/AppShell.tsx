@@ -39,12 +39,6 @@ const PRIMARY_NAV = [
   { to: '/diary', label: 'Diary', short: 'Diary', icon: BookOpen, accent: 'var(--accent-diary)', grad: 'var(--grad-diary)' },
 ];
 
-const SECONDARY_NAV = [
-  { to: '/insights', label: 'Insights', icon: BarChart3 },
-  { to: '/achievements', label: 'Achievements', icon: Trophy },
-  { to: '/settings', label: 'Settings', icon: Settings },
-];
-
 export function AppShell() {
   const { userId, profile, isLocalPreview, signOut } = useAuth();
   const {
@@ -136,22 +130,22 @@ export function AppShell() {
     to === '/' ? location.pathname === '/' : location.pathname.startsWith(to);
 
   return (
-    <div className="min-h-dvh bg-transparent text-[var(--text)] flex flex-col md:flex-row">
-      {/* Tablet icon rail & Desktop glassmorphic sidebar */}
-      <aside className="hidden md:flex md:flex-col md:sticky md:top-0 md:h-dvh md:w-[76px] lg:w-[248px] shrink-0 border-r border-[var(--border)] bg-[var(--glass)] backdrop-blur-2xl px-3 lg:px-4 py-5 justify-between z-20">
-        <div className="flex flex-col gap-7">
-          <Link to="/" className="flex items-center gap-3 px-1 lg:px-2 group">
-            <MyDyncLogo size={36} />
-            <div className="hidden lg:flex flex-col leading-none">
-              <span className="font-display text-lg font-extrabold tracking-tight">MyDync</span>
-              <span className="text-[10px] font-medium text-[var(--text-muted)] tracking-wider uppercase mt-0.5">
-                Daily Sync OS
-              </span>
-            </div>
+    <div className="min-h-dvh bg-transparent text-[var(--text)] flex flex-col">
+      {/* STICKY SINGLE TOP HEADER WITH UPPER-CENTER FLOATING PILL NAV */}
+      <header className="sticky top-0 z-30 h-16 md:h-[74px] w-full bg-[var(--glass)] backdrop-blur-2xl border-b border-[var(--border)]">
+        <div className="h-full max-w-[1320px] mx-auto px-4 md:px-6 flex items-center justify-between gap-3">
+          {/* LEFT: Logo + clean wordmark */}
+          <Link to="/" className="flex items-center gap-2.5 shrink-0">
+            <MyDyncLogo size={32} />
+            <span className="font-display text-lg font-extrabold tracking-tight">MyDync</span>
           </Link>
 
-          <nav aria-label="Main navigation" className="flex flex-col gap-1">
-            {PRIMARY_NAV.map(({ to, label, icon: Icon, accent, grad }) => {
+          {/* UPPER-CENTER: Floating Frosted-Glass Capsule Nav (tablet & desktop) */}
+          <nav
+            aria-label="Main navigation"
+            className="hidden md:flex items-center gap-1 rounded-full bg-white/[0.04] border border-[var(--border-strong)] backdrop-blur-2xl p-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.22)]"
+          >
+            {PRIMARY_NAV.map(({ to, label, short, icon: Icon, accent, grad }) => {
               const active = isRouteActive(to);
               return (
                 <NavLink
@@ -159,138 +153,86 @@ export function AppShell() {
                   to={to}
                   end={to === '/'}
                   title={label}
+                  aria-label={label}
                   className={cn(
-                    'relative flex items-center gap-3 rounded-[14px] px-2.5 lg:px-3 py-2.5 text-sm font-medium transition-colors min-h-[44px]',
+                    'relative flex items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold transition-colors min-h-[38px]',
                     active
-                      ? 'text-[var(--text)]'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)]/70',
+                      ? 'text-white px-4'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)]/60',
                   )}
                 >
                   {active && (
                     <motion.span
-                      layoutId="sidebar-active-pill"
-                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                      className="absolute inset-0 -z-10 rounded-[14px] bg-[var(--surface)] border border-[var(--border)] shadow-sm"
+                      layoutId="activeNav"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 -z-10 rounded-full"
+                      style={{
+                        backgroundImage: grad,
+                        boxShadow: `0 6px 20px -4px color-mix(in srgb, ${accent} 60%, transparent)`,
+                      }}
                     />
                   )}
+                  <Icon className="h-4 w-4 shrink-0" />
                   {active && (
-                    <span
-                      aria-hidden="true"
-                      className="hidden md:block lg:hidden absolute left-0 top-2.5 bottom-2.5 w-1 rounded-r-full"
-                      style={{ backgroundImage: grad }}
-                    />
+                    <motion.span
+                      initial={{ opacity: 0, width: 0 }}
+                      animate={{ opacity: 1, width: 'auto' }}
+                      exit={{ opacity: 0, width: 0 }}
+                      transition={{ duration: 0.18 }}
+                      className="overflow-hidden whitespace-nowrap"
+                    >
+                      {short}
+                    </motion.span>
                   )}
-                  <span
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[10px] transition-all"
-                    style={
-                      active
-                        ? { backgroundImage: grad, color: '#ffffff', boxShadow: `0 4px 12px color-mix(in srgb, ${accent} 38%, transparent)` }
-                        : undefined
-                    }
-                  >
-                    <Icon className="h-4.5 w-4.5" />
-                  </span>
-                  <span className="hidden lg:inline truncate">{label}</span>
-                </NavLink>
-              );
-            })}
-
-            <div className="my-3 border-t border-[var(--border)]" />
-
-            {SECONDARY_NAV.map(({ to, label, icon: Icon }) => {
-              const active = isRouteActive(to);
-              return (
-                <NavLink
-                  key={to}
-                  to={to}
-                  title={label}
-                  className={cn(
-                    'relative flex items-center gap-3 rounded-[14px] px-2.5 lg:px-3 py-2.5 text-sm font-medium transition-colors min-h-[42px]',
-                    active
-                      ? 'bg-[var(--surface-alt)] text-[var(--text)] border border-[var(--border)]'
-                      : 'text-[var(--text-muted)] hover:bg-[var(--surface-alt)]/70 hover:text-[var(--text)]',
-                  )}
-                >
-                  <Icon className="h-4.5 w-4.5 shrink-0 ml-1" />
-                  <span className="hidden lg:inline truncate">{label}</span>
                 </NavLink>
               );
             })}
           </nav>
-        </div>
 
-        {/* Sidebar bottom actions */}
-        <div className="flex flex-col gap-2 pt-4 border-t border-[var(--border)]">
-          <button
-            type="button"
-            onClick={() => openQuickAdd('menu')}
-            className="flex items-center justify-center lg:justify-start gap-2 rounded-[14px] bg-[image:var(--grad-primary)] text-white px-2.5 lg:px-3.5 py-2.5 text-sm font-semibold min-h-[44px] shadow-[0_8px_24px_-8px_rgba(99,102,241,0.65)] hover:brightness-110 active:scale-[0.97] transition-all cursor-pointer"
-          >
-            <Plus className="h-4 w-4 shrink-0" />
-            <span className="hidden lg:inline">Quick add</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              void signOut().then(() => navigate('/login'));
-            }}
-            className="flex items-center justify-center lg:justify-start gap-2.5 rounded-[14px] px-2.5 lg:px-3 py-2 text-xs font-medium text-[var(--text-muted)] hover:bg-[var(--surface-alt)] hover:text-[var(--text)] min-h-[40px] cursor-pointer"
-            title="Sign out"
-          >
-            <LogOut className="h-4 w-4 shrink-0" />
-            <span className="hidden lg:inline">Sign out</span>
-          </button>
-        </div>
-      </aside>
-
-      {/* Main area */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Top bar */}
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 h-16 px-4 md:px-6 border-b border-[var(--border)] bg-[var(--glass)] backdrop-blur-2xl">
-          <div className="flex items-center gap-3 min-w-0">
-            <Link to="/" className="flex items-center gap-2 md:hidden shrink-0">
-              <MyDyncLogo size={30} />
-              <span className="font-display font-extrabold text-base tracking-tight">MyDync</span>
-            </Link>
-
+          {/* RIGHT: Search, Quick-Add, Sync dot, Theme, Avatar dropdown */}
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setCommandOpen(true)}
-              className="flex items-center gap-2.5 rounded-full border border-[var(--border)] bg-[var(--surface-alt)]/70 px-3.5 py-2 text-sm text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)] min-w-[40px] sm:min-w-[230px] lg:min-w-[320px] transition-all cursor-pointer"
               aria-label="Open global search and command palette"
+              className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface-alt)]/65 px-2.5 sm:px-3 py-2 text-xs text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)] min-h-[38px] transition-colors cursor-pointer"
             >
               <Search className="h-4 w-4 shrink-0" />
-              <span className="hidden sm:inline flex-1 text-left text-xs">Search or jump to...</span>
-              <kbd className="hidden lg:inline rounded-md border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] font-semibold">
-                ⌘K
-              </kbd>
+              <kbd className="hidden lg:inline text-[10px] font-semibold">⌘K</kbd>
             </button>
-          </div>
 
-          <div className="flex items-center gap-2">
-            {/* Sync pulse indicator */}
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.94 }}
+              onClick={() => openQuickAdd('menu')}
+              aria-label="Quick add"
+              className="hidden md:inline-flex h-9 w-9 items-center justify-center rounded-full bg-[image:var(--grad-primary)] text-white shadow-[0_6px_18px_-4px_rgba(99,102,241,0.65)] hover:brightness-110 transition-all cursor-pointer"
+            >
+              <Plus className="h-4.5 w-4.5" />
+            </motion.button>
+
             <button
               type="button"
               onClick={() => void runSyncNow(userId)}
-              className={cn(
-                'inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface-alt)]/70 px-3 py-1.5 text-xs font-medium transition-colors min-h-[36px] cursor-pointer',
-                syncStatus === 'error'
-                  ? 'border-[var(--danger)]/40 text-[var(--danger)]'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text)]',
-              )}
               title={
                 isLocalPreview
-                  ? 'Local offline preview mode'
-                  : 'Sync status — click to refresh'
+                  ? 'Local offline preview'
+                  : syncStatus === 'error'
+                    ? 'Sync issue — click to retry'
+                    : syncStatus === 'offline'
+                      ? 'Offline — changes will sync'
+                      : 'Synced — click to refresh'
               }
+              aria-label="Sync status"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-alt)]/55 hover:border-[var(--border-strong)] cursor-pointer"
             >
-              <span className="relative flex h-2 w-2 shrink-0">
+              <span className="relative flex h-2.5 w-2.5">
                 {syncStatus === 'idle' && !isLocalPreview && (
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                 )}
                 <span
                   className={cn(
-                    'relative inline-flex rounded-full h-2 w-2',
+                    'relative inline-flex rounded-full h-2.5 w-2.5',
                     syncStatus === 'offline'
                       ? 'bg-amber-400'
                       : syncStatus === 'error'
@@ -303,24 +245,13 @@ export function AppShell() {
                   )}
                 />
               </span>
-              <span className="hidden sm:inline">
-                {syncStatus === 'offline'
-                  ? 'Offline'
-                  : syncStatus === 'syncing'
-                    ? 'Syncing'
-                    : syncStatus === 'error'
-                      ? 'Sync issue'
-                      : isLocalPreview
-                        ? 'Local'
-                        : 'Synced'}
-              </span>
             </button>
 
             <button
               type="button"
               onClick={toggleTheme}
               aria-label="Toggle light or dark theme"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-alt)]/60 text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
+              className="hidden sm:flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-alt)]/55 text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)] cursor-pointer"
             >
               {document.documentElement.classList.contains('dark') ? (
                 <Sun className="h-4 w-4" />
@@ -333,14 +264,14 @@ export function AppShell() {
               <button
                 type="button"
                 onClick={() => setMenuOpen((o) => !o)}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-[image:var(--grad-primary)] text-white text-sm font-bold shadow-sm active:scale-95 transition-transform cursor-pointer"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-[image:var(--grad-primary)] text-white text-xs font-bold shadow-sm active:scale-95 transition-transform cursor-pointer"
                 aria-label="Account menu"
               >
                 {(profile?.display_name || 'U').slice(0, 1).toUpperCase()}
               </button>
               {menuOpen && (
                 <div
-                  className="absolute right-0 mt-2 w-56 rounded-[18px] border border-[var(--border-strong)] bg-[var(--glass-strong)] backdrop-blur-2xl shadow-[var(--shadow-popover)] p-2 z-40"
+                  className="absolute right-0 mt-2.5 w-56 rounded-[20px] border border-[var(--border-strong)] bg-[var(--glass-strong)] backdrop-blur-2xl shadow-[var(--shadow-popover)] p-2 z-50"
                   onMouseLeave={() => setMenuOpen(false)}
                 >
                   <div className="px-3 py-2 border-b border-[var(--border)] mb-1.5">
@@ -374,6 +305,21 @@ export function AppShell() {
                     type="button"
                     onClick={() => {
                       setMenuOpen(false);
+                      toggleTheme();
+                    }}
+                    className="sm:hidden w-full flex items-center gap-2.5 rounded-[12px] px-3 py-2 text-sm hover:bg-[var(--surface-alt)] cursor-pointer"
+                  >
+                    {document.documentElement.classList.contains('dark') ? (
+                      <Sun className="h-4 w-4" />
+                    ) : (
+                      <Moon className="h-4 w-4" />
+                    )}
+                    Toggle theme
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
                       void signOut().then(() => navigate('/login'));
                     }}
                     className="w-full flex items-center gap-2.5 rounded-[12px] px-3 py-2 text-sm text-[var(--danger)] hover:bg-[var(--danger-soft)] mt-1 cursor-pointer"
@@ -384,16 +330,16 @@ export function AppShell() {
               )}
             </div>
           </div>
-        </header>
+        </div>
+      </header>
 
-        <PwaUpdateBanner />
-        <PwaInstallBanner />
+      <PwaUpdateBanner />
+      <PwaInstallBanner />
 
-        {/* Main centered container (max-w-1280px on ultrawide) */}
-        <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 md:px-6 pt-5 md:pt-7 pb-32 md:pb-12">
-          <Outlet />
-        </main>
-      </div>
+      {/* Centered page content (no sidebar — full breathing room!) */}
+      <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 md:px-6 pt-6 md:pt-8 pb-32 md:pb-14">
+        <Outlet />
+      </main>
 
       {/* Luminous floating Quick-Add orb on phone */}
       <motion.button
@@ -430,7 +376,6 @@ export function AppShell() {
                   className="absolute inset-0 -z-10 rounded-[16px]"
                   style={{
                     backgroundColor: `color-mix(in srgb, ${accent} 16%, transparent)`,
-                    boxShadow: `inset 0 1px 0 rgba(255,255,255,0.1)`,
                   }}
                 />
               )}

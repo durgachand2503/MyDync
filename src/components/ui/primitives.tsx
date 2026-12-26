@@ -102,7 +102,7 @@ export function Card({
   className,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('card-surface p-5', className)} {...props} />;
+  return <div className={cn('card-surface p-6', className)} {...props} />;
 }
 
 export function Skeleton({ className }: { className?: string }) {

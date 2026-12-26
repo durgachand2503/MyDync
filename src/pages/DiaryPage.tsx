@@ -405,8 +405,8 @@ export function DiaryPage() {
       </div>
 
       <div
-        className={`grid gap-5 items-start ${
-          focusMode ? 'grid-cols-1 max-w-[780px] mx-auto' : 'grid-cols-1 lg:grid-cols-[1fr_300px]'
+        className={`grid gap-6 items-start ${
+          focusMode ? 'grid-cols-1 max-w-3xl mx-auto' : 'grid-cols-1 lg:grid-cols-[minmax(0,48rem)_310px] justify-center'
         }`}
       >
         <Card className="p-5 sm:p-6 space-y-4">
