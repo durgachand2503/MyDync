@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Droplets, Moon, Smile, Trash2, Undo2 } from 'lucide-react';
+import { Droplets, Moon, Plus, Smile, Trash2, Undo2 } from 'lucide-react';
 import {
   ResponsiveContainer,
   BarChart,
@@ -20,7 +20,7 @@ import {
   todayLocal,
 } from '@/lib/dates';
 import { formatWater } from '@/lib/utils';
-import { Button, Card, Chip, Input, Label } from '@/components/ui/primitives';
+import { Button, Card, Chip, Input, Label, Modal } from '@/components/ui/primitives';
 import { ProgressRing } from '@/components/charts/ProgressRing';
 import { RatingPicker } from '@/components/cards/CommonCards';
 
@@ -37,13 +37,15 @@ export function WellnessPage() {
   const waterGoal = settings?.water_goal_ml ?? 2000;
   const [customWater, setCustomWater] = useState('');
 
-  // Sleep state
+  // Sleep modal & form state
+  const [sleepOpen, setSleepOpen] = useState(false);
   const [bedtime, setBedtime] = useState('23:00');
   const [wakeTime, setWakeTime] = useState('07:00');
   const [sleepQuality, setSleepQuality] = useState<1 | 2 | 3 | 4 | 5>(4);
   const [sleepNote, setSleepNote] = useState('');
 
-  // Mood state
+  // Mood modal & form state
+  const [moodOpen, setMoodOpen] = useState(false);
   const [mood, setMood] = useState<1 | 2 | 3 | 4 | 5>(4);
   const [energy, setEnergy] = useState<1 | 2 | 3 | 4 | 5>(4);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
@@ -84,6 +86,14 @@ export function WellnessPage() {
     [sleepLogs],
   );
 
+  const recentMoodLogs = useMemo(
+    () =>
+      [...moodLogs]
+        .sort((a, b) => b.logged_at.localeCompare(a.logged_at))
+        .slice(0, 8),
+    [moodLogs],
+  );
+
   const todayMoods = moodLogs.filter((m) => toLocalDateStr(new Date(m.logged_at)) === today);
   const avgMood =
     todayMoods.length > 0
@@ -120,6 +130,7 @@ export function WellnessPage() {
       note: sleepNote.trim(),
     });
     setSleepNote('');
+    setSleepOpen(false);
     pushToast({ title: `Logged ${formatDurationMin(durationMin)} of sleep`, variant: 'success' });
   };
 
@@ -135,6 +146,7 @@ export function WellnessPage() {
     });
     setSelectedTags([]);
     setMoodNote('');
+    setMoodOpen(false);
     pushToast({ title: 'Mood check-in saved', variant: 'success' });
   };
 
@@ -212,42 +224,43 @@ export function WellnessPage() {
         </div>
       </Card>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
         {/* Sleep */}
         <Card className="p-5 space-y-4">
-          <div className="flex items-center gap-2">
-            <Moon className="h-5 w-5 text-[var(--accent-wellness)]" />
-            <h2 className="text-base font-semibold">Sleep</h2>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Moon className="h-5 w-5 text-[var(--accent-wellness)]" />
+              <h2 className="text-base font-semibold">Sleep</h2>
+            </div>
+            <Button
+              size="sm"
+              onClick={() => setSleepOpen(true)}
+              style={{ backgroundColor: 'var(--accent-wellness)' }}
+            >
+              <Plus className="h-4 w-4" /> Log sleep
+            </Button>
           </div>
 
-          <form onSubmit={handleSaveSleep} className="space-y-3.5">
-            <div className="grid grid-cols-2 gap-3">
+          {recentSleepLogs[0] ? (
+            <div className="flex items-baseline justify-between gap-2 rounded-[14px] bg-[var(--surface-alt)] px-4 py-3">
               <div>
-                <Label htmlFor="sl-bed">Bedtime</Label>
-                <Input id="sl-bed" type="time" value={bedtime} onChange={(e) => setBedtime(e.target.value)} />
+                <p className="text-xs text-[var(--text-muted)]">Latest sleep</p>
+                <p className="text-2xl font-bold tabular-nums">
+                  {formatDurationMin(recentSleepLogs[0].duration_min)}
+                </p>
               </div>
-              <div>
-                <Label htmlFor="sl-wake">Wake time</Label>
-                <Input id="sl-wake" type="time" value={wakeTime} onChange={(e) => setWakeTime(e.target.value)} />
+              <div className="text-right text-xs text-[var(--text-muted)] tabular-nums">
+                <p className="font-medium text-[var(--text)]">Quality {recentSleepLogs[0].quality}/5</p>
+                <p>{recentSleepLogs[0].sleep_date}</p>
               </div>
             </div>
-            <p className="text-xs text-[var(--text-muted)] tabular-nums">
-              Calculated duration: <strong className="text-[var(--text)]">{formatDurationMin(sleepPreview.durationMin)}</strong>
+          ) : (
+            <p className="text-sm text-[var(--text-muted)]">
+              No sleep logged yet. Click &ldquo;Log sleep&rdquo; to record bedtime and wake time.
             </p>
-            <div>
-              <Label>Quality (1–5)</Label>
-              <RatingPicker value={sleepQuality} onChange={setSleepQuality} color="var(--accent-wellness)" />
-            </div>
-            <div>
-              <Label htmlFor="sl-note">Note (optional)</Label>
-              <Input id="sl-note" value={sleepNote} onChange={(e) => setSleepNote(e.target.value)} placeholder="Restful, woke up early..." />
-            </div>
-            <Button type="submit" className="w-full" style={{ backgroundColor: 'var(--accent-wellness)' }}>
-              Log sleep
-            </Button>
-          </form>
+          )}
 
-          <div className="h-[180px] w-full pt-2">
+          <div className="h-[190px] w-full pt-1">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={sleepChart}>
                 <XAxis dataKey="day" stroke="var(--text-muted)" fontSize={12} />
@@ -264,12 +277,19 @@ export function WellnessPage() {
               {recentSleepLogs.map((s) => (
                 <div
                   key={s.id}
-                  className="flex items-center justify-between gap-2 text-xs rounded-[10px] px-2.5 py-1.5 hover:bg-[var(--surface-alt)]"
+                  className="flex items-center justify-between gap-2 text-xs rounded-[10px] px-2.5 py-2 hover:bg-[var(--surface-alt)]"
                 >
-                  <span className="tabular-nums text-[var(--text-muted)]">{s.sleep_date}</span>
-                  <span className="font-semibold tabular-nums flex-1">
-                    {formatDurationMin(s.duration_min)} · Q{s.quality}/5
-                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="tabular-nums text-[var(--text-muted)]">{s.sleep_date}</span>
+                      <span className="font-semibold tabular-nums">
+                        {formatDurationMin(s.duration_min)} · Q{s.quality}/5
+                      </span>
+                    </div>
+                    {s.note && (
+                      <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">{s.note}</p>
+                    )}
+                  </div>
                   <button
                     type="button"
                     aria-label={`Delete sleep log for ${s.sleep_date}`}
@@ -277,7 +297,7 @@ export function WellnessPage() {
                       void softDeleteAndQueue('sleep_logs', s.id);
                       pushToast({ title: 'Sleep log removed' });
                     }}
-                    className="p-1 rounded-full text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
+                    className="p-1.5 rounded-full text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer shrink-0"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -289,64 +309,200 @@ export function WellnessPage() {
 
         {/* Mood & Energy */}
         <Card className="p-5 space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Smile className="h-5 w-5 text-[var(--accent-wellness)]" />
               <h2 className="text-base font-semibold">Mood & energy</h2>
             </div>
-            <span className="text-xs text-[var(--text-muted)] tabular-nums">
-              Today avg: {avgMood} / {avgEnergy}
-            </span>
+            <Button
+              size="sm"
+              onClick={() => setMoodOpen(true)}
+              style={{ backgroundColor: 'var(--accent-wellness)' }}
+            >
+              <Plus className="h-4 w-4" /> Check-in
+            </Button>
           </div>
 
-          <form onSubmit={handleSaveMood} className="space-y-4">
-            <div>
-              <Label>Mood</Label>
-              <RatingPicker
-                value={mood}
-                onChange={setMood}
-                labels={MOOD_EMOJIS}
-                color="var(--accent-wellness)"
-              />
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-[14px] bg-[var(--surface-alt)] px-4 py-3">
+              <p className="text-xs text-[var(--text-muted)]">Today avg mood</p>
+              <p className="text-2xl font-bold tabular-nums mt-0.5">
+                {avgMood}
+                {todayMoods.length > 0 && <span className="text-sm font-normal text-[var(--text-muted)]"> / 5</span>}
+              </p>
             </div>
-            <div>
-              <Label>Energy (1–5)</Label>
-              <RatingPicker
-                value={energy}
-                onChange={setEnergy}
-                color="var(--accent-habits)"
-              />
+            <div className="rounded-[14px] bg-[var(--surface-alt)] px-4 py-3">
+              <p className="text-xs text-[var(--text-muted)]">Today avg energy</p>
+              <p className="text-2xl font-bold tabular-nums mt-0.5">
+                {avgEnergy}
+                {todayMoods.length > 0 && <span className="text-sm font-normal text-[var(--text-muted)]"> / 5</span>}
+              </p>
             </div>
-            <div>
-              <Label>Tags</Label>
-              <div className="flex flex-wrap gap-1.5">
-                {MOOD_TAGS.map((tag) => (
-                  <Chip
-                    key={tag}
-                    active={selectedTags.includes(tag)}
-                    accent="var(--accent-wellness)"
-                    onClick={() => toggleTag(tag)}
-                  >
-                    {tag}
-                  </Chip>
-                ))}
+          </div>
+
+          {recentMoodLogs.length === 0 ? (
+            <p className="text-sm text-[var(--text-muted)] py-4 text-center">
+              No check-ins yet. Click &ldquo;Check-in&rdquo; to log how you&apos;re feeling.
+            </p>
+          ) : (
+            <div className="space-y-2 pt-2 border-t border-[var(--border)]">
+              <p className="text-xs font-medium text-[var(--text-muted)]">Recent check-ins</p>
+              <div className="space-y-2 max-h-[340px] overflow-y-auto pr-0.5">
+                {recentMoodLogs.map((m) => {
+                  const dt = new Date(m.logged_at);
+                  const dateLabel = toLocalDateStr(dt);
+                  const timeLabel = dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                  return (
+                    <div
+                      key={m.id}
+                      className="rounded-[14px] border border-[var(--border)] px-3.5 py-2.5 space-y-1.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="text-2xl leading-none shrink-0">
+                            {MOOD_EMOJIS[Math.max(0, Math.min(4, m.mood - 1))]}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold tabular-nums">
+                              Mood {m.mood}/5 · Energy {m.energy}/5
+                            </p>
+                            <p className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                              {dateLabel} · {timeLabel}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          aria-label="Delete mood check-in"
+                          onClick={() => {
+                            void softDeleteAndQueue('mood_logs', m.id);
+                            pushToast({ title: 'Check-in removed' });
+                          }}
+                          className="p-1.5 rounded-full text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      {m.tags.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {m.tags.map((tag) => (
+                            <span
+                              key={tag}
+                              className="rounded-full bg-[var(--surface-alt)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-muted)]"
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {m.note && (
+                        <p className="text-xs text-[var(--text-muted)]">{m.note}</p>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
-            <div>
-              <Label htmlFor="md-note">Note (optional)</Label>
-              <Input
-                id="md-note"
-                value={moodNote}
-                onChange={(e) => setMoodNote(e.target.value)}
-                placeholder="What shaped your mood?"
-              />
-            </div>
-            <Button type="submit" className="w-full" style={{ backgroundColor: 'var(--accent-wellness)' }}>
-              Save check-in
-            </Button>
-          </form>
+          )}
         </Card>
       </div>
+
+      {/* Log Sleep Modal */}
+      <Modal
+        open={sleepOpen}
+        onOpenChange={setSleepOpen}
+        title="Log sleep"
+        description="Enter your bedtime and wake time — duration adjusts across midnight automatically."
+      >
+        <form onSubmit={handleSaveSleep} className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="sl-bed">Bedtime</Label>
+              <Input id="sl-bed" type="time" value={bedtime} onChange={(e) => setBedtime(e.target.value)} />
+            </div>
+            <div>
+              <Label htmlFor="sl-wake">Wake time</Label>
+              <Input id="sl-wake" type="time" value={wakeTime} onChange={(e) => setWakeTime(e.target.value)} />
+            </div>
+          </div>
+          <p className="text-xs text-[var(--text-muted)] tabular-nums">
+            Calculated duration:{' '}
+            <strong className="text-[var(--text)]">{formatDurationMin(sleepPreview.durationMin)}</strong>
+          </p>
+          <div>
+            <Label>Quality (1–5)</Label>
+            <RatingPicker value={sleepQuality} onChange={setSleepQuality} color="var(--accent-wellness)" />
+          </div>
+          <div>
+            <Label htmlFor="sl-note">Note (optional)</Label>
+            <Input
+              id="sl-note"
+              value={sleepNote}
+              onChange={(e) => setSleepNote(e.target.value)}
+              placeholder="Restful, woke up early..."
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setSleepOpen(false)}>Cancel</Button>
+            <Button type="submit" style={{ backgroundColor: 'var(--accent-wellness)' }}>
+              Save sleep
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Mood & Energy Check-in Modal */}
+      <Modal open={moodOpen} onOpenChange={setMoodOpen} title="Mood & energy check-in">
+        <form onSubmit={handleSaveMood} className="space-y-4">
+          <div>
+            <Label>Mood</Label>
+            <RatingPicker
+              value={mood}
+              onChange={setMood}
+              labels={MOOD_EMOJIS}
+              color="var(--accent-wellness)"
+            />
+          </div>
+          <div>
+            <Label>Energy (1–5)</Label>
+            <RatingPicker
+              value={energy}
+              onChange={setEnergy}
+              color="var(--accent-habits)"
+            />
+          </div>
+          <div>
+            <Label>Tags</Label>
+            <div className="flex flex-wrap gap-1.5">
+              {MOOD_TAGS.map((tag) => (
+                <Chip
+                  key={tag}
+                  active={selectedTags.includes(tag)}
+                  accent="var(--accent-wellness)"
+                  onClick={() => toggleTag(tag)}
+                >
+                  {tag}
+                </Chip>
+              ))}
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="md-note">Note (optional)</Label>
+            <Input
+              id="md-note"
+              value={moodNote}
+              onChange={(e) => setMoodNote(e.target.value)}
+              placeholder="What shaped your mood?"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setMoodOpen(false)}>Cancel</Button>
+            <Button type="submit" style={{ backgroundColor: 'var(--accent-wellness)' }}>
+              Save check-in
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }
