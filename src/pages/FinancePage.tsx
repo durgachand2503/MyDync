@@ -9,6 +9,7 @@ import {
   Pencil,
   PiggyBank,
   Plus,
+  Repeat,
   Search,
   Trash2,
   Wallet,
@@ -38,6 +39,7 @@ import {
   upsertBudgetItem,
 } from '@/db/actions';
 import { useUIStore } from '@/store';
+import { useFinanceExtrasStore } from '@/store/financeExtras';
 import { checkBudgetAlert, expenseVsSavingsRatio } from '@/lib/analytics';
 import { currentMonthStr, diffDays, todayLocal } from '@/lib/dates';
 import { downloadTextFile, formatMoney, parseMajorToMinor } from '@/lib/utils';
@@ -69,6 +71,13 @@ export function FinancePage() {
   const { userId } = useAuth();
   const { profile, categories, transactions, budgets, budgetItems, savingsGoals } = useUserData();
   const { pushToast } = useUIStore();
+  const { incomes, addIncome, deleteIncome } = useFinanceExtrasStore();
+
+  const [incomeOpen, setIncomeOpen] = useState(false);
+  const [incSource, setIncSource] = useState('');
+  const [incAmount, setIncAmount] = useState('');
+  const [incDate, setIncDate] = useState(todayLocal());
+  const [incNote, setIncNote] = useState('');
 
   const currency = profile?.currency ?? 'INR';
   const today = todayLocal();
@@ -197,6 +206,88 @@ export function FinancePage() {
       dailyBars,
     };
   }, [transactions, budgets, budgetItems, categories, selectedMonth, thisMonth, today, currency]);
+
+  const recurringBills = useMemo(() => {
+    const recurringKw = /\b(rent|netflix|spotify|youtube|prime|icloud|apple|google one|subscription|sub|sip|emi|wifi|broadband|internet|bill|recharge|gym|electricity|insurance)\b/i;
+    const byKey = new Map<
+      string,
+      { label: string; months: Set<string>; latestMinor: number; latestDate: string; categoryId: string | null; keywordMatch: boolean }
+    >();
+
+    for (const tx of transactions) {
+      if (tx.type !== 'expense') continue;
+      const trimmed = tx.note.trim();
+      if (!trimmed) continue;
+      const key = trimmed.toLowerCase().replace(/\s+/g, ' ');
+      const m = tx.occurred_on.slice(0, 7);
+      const existing = byKey.get(key);
+      const kw = recurringKw.test(trimmed);
+      if (!existing) {
+        byKey.set(key, {
+          label: trimmed,
+          months: new Set([m]),
+          latestMinor: tx.amount_minor,
+          latestDate: tx.occurred_on,
+          categoryId: tx.category_id,
+          keywordMatch: kw,
+        });
+      } else {
+        existing.months.add(m);
+        if (kw) existing.keywordMatch = true;
+        if (tx.occurred_on >= existing.latestDate) {
+          existing.latestDate = tx.occurred_on;
+          existing.latestMinor = tx.amount_minor;
+        }
+      }
+    }
+
+    const items = Array.from(byKey.values())
+      .filter((r) => r.months.size >= 2 || r.keywordMatch)
+      .sort((a, b) => b.latestMinor - a.latestMinor)
+      .slice(0, 8)
+      .map((r) => ({
+        ...r,
+        monthCount: r.months.size,
+        categoryName: categories.find((c) => c.id === r.categoryId)?.name ?? 'Expense',
+      }));
+
+    const totalMinor = items.reduce((acc, i) => acc + i.latestMinor, 0);
+    return { items, totalMinor };
+  }, [transactions, categories]);
+
+  const cashFlow = useMemo(() => {
+    const monthIncomes = incomes
+      .filter((i) => i.occurred_on.startsWith(selectedMonth))
+      .sort((a, b) => b.occurred_on.localeCompare(a.occurred_on));
+    const totalIncomeMinor = monthIncomes.reduce((a, b) => a + b.amount_minor, 0);
+    const netMinor = totalIncomeMinor - summary.spent;
+    const trueSavingsRatePct =
+      totalIncomeMinor > 0 ? Math.round((netMinor / totalIncomeMinor) * 100) : null;
+    const unitDiv = currency === 'JPY' ? 1 : 100;
+    const bars = [
+      { label: 'Income', value: totalIncomeMinor / unitDiv, fill: '#10B981' },
+      { label: 'Expenses', value: summary.spent / unitDiv, fill: '#F59E0B' },
+      { label: 'Saved', value: summary.saved / unitDiv, fill: '#6366F1' },
+    ];
+    return { monthIncomes, totalIncomeMinor, netMinor, trueSavingsRatePct, bars };
+  }, [incomes, selectedMonth, summary.spent, summary.saved, currency]);
+
+  const handleAddIncome = (e: React.FormEvent) => {
+    e.preventDefault();
+    const minor = parseMajorToMinor(incAmount, currency);
+    if (!incSource.trim() || minor <= 0) return;
+    addIncome({
+      source: incSource.trim(),
+      amount_minor: minor,
+      occurred_on: incDate || today,
+      note: incNote.trim(),
+    });
+    setIncSource('');
+    setIncAmount('');
+    setIncNote('');
+    setIncomeOpen(false);
+    pushToast({ title: 'Income logged', variant: 'success' });
+  };
 
   const visibleTxs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -671,6 +762,143 @@ export function FinancePage() {
         </Card>
       )}
 
+      {/* Income & Monthly Cash Flow (zero Supabase schema conflict) */}
+      <Card className="p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold">Income & Cash Flow</h2>
+            <p className="text-xs text-[var(--text-muted)]">
+              Track salary, freelance, or allowance locally to see your true net cash flow.
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              setIncDate(selectedMonth === thisMonth ? today : `${selectedMonth}-01`);
+              setIncomeOpen(true);
+            }}
+          >
+            <Plus className="h-3.5 w-3.5" /> Log income
+          </Button>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-4 items-center">
+          <div className="space-y-3">
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="rounded-[14px] border border-[var(--border)] bg-[var(--surface-alt)]/45 p-3">
+                <p className="text-[10px] font-semibold uppercase text-[var(--text-muted)]">Income</p>
+                <p className="font-display text-base sm:text-lg font-bold font-num text-[var(--accent-habits)] mt-0.5 truncate">
+                  {formatMoney(cashFlow.totalIncomeMinor, currency)}
+                </p>
+              </div>
+              <div className="rounded-[14px] border border-[var(--border)] bg-[var(--surface-alt)]/45 p-3">
+                <p className="text-[10px] font-semibold uppercase text-[var(--text-muted)]">Net flow</p>
+                <p
+                  className="font-display text-base sm:text-lg font-bold font-num mt-0.5 truncate"
+                  style={{
+                    color: cashFlow.netMinor < 0 ? 'var(--danger)' : 'var(--text)',
+                  }}
+                >
+                  {formatMoney(cashFlow.netMinor, currency)}
+                </p>
+              </div>
+              <div className="rounded-[14px] border border-[var(--border)] bg-[var(--surface-alt)]/45 p-3">
+                <p className="text-[10px] font-semibold uppercase text-[var(--text-muted)]">Net rate</p>
+                <p className="font-display text-base sm:text-lg font-bold font-num mt-0.5">
+                  {cashFlow.trueSavingsRatePct !== null ? `${cashFlow.trueSavingsRatePct}%` : '—'}
+                </p>
+              </div>
+            </div>
+
+            {cashFlow.monthIncomes.length > 0 && (
+              <ul className="space-y-1.5 max-h-[150px] overflow-y-auto">
+                {cashFlow.monthIncomes.map((inc) => (
+                  <li
+                    key={inc.id}
+                    className="flex items-center justify-between gap-2 rounded-[12px] border border-[var(--border)] px-3 py-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-semibold">{inc.source}</span>
+                      <span className="text-[var(--text-muted)] ml-2 font-num">{inc.occurred_on}</span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="font-bold font-num text-[var(--accent-habits)]">
+                        +{formatMoney(inc.amount_minor, currency)}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Delete income ${inc.source}`}
+                        onClick={() => deleteIncome(inc.id)}
+                        className="p-1 text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="h-[150px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={cashFlow.bars}>
+                <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="label" stroke="var(--text-muted)" fontSize={11} axisLine={false} tickLine={false} />
+                <YAxis stroke="var(--text-muted)" fontSize={10} axisLine={false} tickLine={false} width={44} />
+                <Tooltip
+                  cursor={{ fill: 'var(--surface-alt)', opacity: 0.45 }}
+                  content={
+                    <GlassTooltip
+                      valueFormatter={(v) => `${currency === 'INR' ? '₹' : `${currency} `}${Number(v).toLocaleString()}`}
+                    />
+                  }
+                />
+                <Bar dataKey="value" name="Amount" radius={[8, 8, 4, 4]}>
+                  {cashFlow.bars.map((b) => (
+                    <Cell key={b.label} fill={b.fill} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </Card>
+
+      {/* Likely Recurring Bills & Subscriptions */}
+      {recurringBills.items.length > 0 && (
+        <Card className="p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold flex items-center gap-2">
+              <Repeat className="h-4 w-4 text-[var(--accent-finance)]" /> Likely recurring bills & subscriptions
+            </h2>
+            <span className="text-xs font-semibold tabular-nums text-[var(--text-muted)]">
+              Est. {formatMoney(recurringBills.totalMinor, currency)}/mo
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {recurringBills.items.map((bill) => (
+              <div
+                key={bill.label.toLowerCase()}
+                className="flex items-center gap-2.5 rounded-[14px] border border-[var(--border)] bg-[var(--surface-alt)]/55 px-3 py-2 text-xs"
+              >
+                <div className="min-w-0">
+                  <p className="font-semibold truncate max-w-[160px]">{bill.label}</p>
+                  <p className="text-[10px] text-[var(--text-muted)]">
+                    {bill.categoryName}
+                    {bill.monthCount >= 2 ? ` · ${bill.monthCount} mos` : ''}
+                  </p>
+                </div>
+                <span className="font-bold font-num text-[var(--accent-finance)] shrink-0">
+                  {formatMoney(bill.latestMinor, currency)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
       {/* Savings goals */}
       <Card className="p-5 space-y-3">
         <div className="flex items-center justify-between">
@@ -1087,6 +1315,58 @@ export function FinancePage() {
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setBudgetOpen(false)}>Cancel</Button>
             <Button type="submit">Save budget</Button>
+          </div>
+        </form>
+      </Modal>
+      <Modal open={incomeOpen} onOpenChange={setIncomeOpen} title="Log income">
+        <form onSubmit={handleAddIncome} className="space-y-4">
+          <div>
+            <Label htmlFor="inc-source">Source</Label>
+            <Input
+              id="inc-source"
+              required
+              autoFocus
+              value={incSource}
+              onChange={(e) => setIncSource(e.target.value)}
+              placeholder="e.g., Salary, Freelance, Allowance"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="inc-amt">Amount ({currency})</Label>
+              <Input
+                id="inc-amt"
+                type="number"
+                step="0.01"
+                min="0"
+                required
+                value={incAmount}
+                onChange={(e) => setIncAmount(e.target.value)}
+                placeholder="0"
+              />
+            </div>
+            <div>
+              <Label htmlFor="inc-date">Date</Label>
+              <Input
+                id="inc-date"
+                type="date"
+                value={incDate}
+                onChange={(e) => setIncDate(e.target.value)}
+              />
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="inc-note">Note (optional)</Label>
+            <Input
+              id="inc-note"
+              value={incNote}
+              onChange={(e) => setIncNote(e.target.value)}
+              placeholder="Optional note"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setIncomeOpen(false)}>Cancel</Button>
+            <Button type="submit">Save income</Button>
           </div>
         </form>
       </Modal>

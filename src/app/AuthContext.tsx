@@ -1,11 +1,76 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { db, requestPersistentStorage, wipeLocalDatabase } from '@/db';
+import { dedupeCategoriesAndSubjects } from '@/db/actions';
 import { ensureUserDefaults } from '@/db/seed';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { getBrowserCurrency, getBrowserTimezone, uuid } from '@/lib/utils';
-import { runSyncNow, startSyncLifecycle } from '@/sync/engine';
+import { runSyncNow, startSyncLifecycle, SYNC_TABLES } from '@/sync/engine';
 import { useUIStore } from '@/store';
-import type { Profile } from '@/types';
+import type { Profile, SyncTableName } from '@/types';
+
+const GUEST_MIGRATE_TABLES: SyncTableName[] = [
+  'subjects',
+  'habits',
+  'habit_logs',
+  'tasks',
+  'focus_sessions',
+  'transaction_categories',
+  'savings_goals',
+  'transactions',
+  'budgets',
+  'budget_items',
+  'water_logs',
+  'sleep_logs',
+  'mood_logs',
+  'diary_entries',
+];
+
+async function migrateGuestDataToAccount(guestUid: string, targetUid: string): Promise<number> {
+  if (!guestUid || !guestUid.startsWith('local-') || guestUid === targetUid) return 0;
+  const now = new Date().toISOString();
+  let migratedCount = 0;
+
+  for (const tableName of GUEST_MIGRATE_TABLES) {
+    const table = db.table(tableName);
+    const rows = (await table
+      .where('user_id')
+      .equals(guestUid)
+      .filter((r: { deleted_at?: string | null }) => !r.deleted_at)
+      .toArray()) as Array<Record<string, unknown> & { id: string }>;
+
+    if (rows.length === 0) continue;
+
+    // Skip untouched default categories/subjects unless the user added real data
+    const stamped = rows.map((row) => ({
+      ...row,
+      user_id: targetUid,
+      updated_at: now,
+    }));
+
+    await table.bulkPut(stamped as never[]);
+    if (SYNC_TABLES.includes(tableName)) {
+      await db.outbox.bulkAdd(
+        stamped.map((row) => ({
+          operation: 'upsert' as const,
+          table: tableName,
+          row_id: row.id,
+          payload: row,
+          attempt_count: 0,
+          created_at: now,
+        })),
+      );
+    }
+
+    // Count meaningful user rows (exclude seeded default category/subject rows from toast count)
+    if (tableName === 'transaction_categories' || tableName === 'subjects') {
+      migratedCount += rows.filter((r) => !r.is_default).length;
+    } else {
+      migratedCount += rows.length;
+    }
+  }
+
+  return migratedCount;
+}
 
 interface AuthContextValue {
   userId: string | null;
@@ -59,6 +124,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const loadUserWorkspace = useCallback(async (uid: string, fallbackName: string, localMode: boolean) => {
     let p = await ensureLocalProfile(uid, fallbackName);
+    let canSeedDefaults = true;
     if (!localMode && isSupabaseConfigured && supabase) {
       const { data: remoteProfile } = await supabase
         .from('profiles')
@@ -90,6 +156,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         supabase.from('subjects').select('*').eq('user_id', uid),
         supabase.from('user_settings').select('*').eq('user_id', uid),
       ]);
+      if (remoteCats.error || remoteSubjects.error || remoteSettings.error) {
+        // Avoid minting duplicate default UUIDs while offline / unreachable
+        canSeedDefaults = false;
+      }
       if (remoteCats.data && remoteCats.data.length > 0) {
         await db.transaction_categories.bulkPut(remoteCats.data as never[]);
       }
@@ -100,7 +170,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await db.user_settings.bulkPut(remoteSettings.data as never[]);
       }
     }
-    await ensureUserDefaults(uid, !localMode && isSupabaseConfigured);
+    if (canSeedDefaults) {
+      await ensureUserDefaults(uid, !localMode && isSupabaseConfigured);
+    }
+    await dedupeCategoriesAndSubjects(uid);
     setUserId(uid);
     setProfile(p);
     setIsLocalPreview(localMode);
@@ -125,13 +198,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         if (!mounted) return;
         if (session?.user) {
+          const guestUid = localStorage.getItem('lt-local-user-id');
           localStorage.removeItem('lt-local-user-id');
+          let importedCount = 0;
+          if (guestUid && guestUid.startsWith('local-')) {
+            importedCount = await migrateGuestDataToAccount(guestUid, session.user.id);
+          }
           setEmail(session.user.email ?? null);
           const name =
             (session.user.user_metadata?.full_name as string | undefined) ||
             session.user.email?.split('@')[0] ||
             'Friend';
           await loadUserWorkspace(session.user.id, name, false);
+          if (importedCount > 0) {
+            useUIStore.getState().pushToast({
+              title: `Imported ${importedCount} guest item${importedCount === 1 ? '' : 's'}`,
+              description: 'Your guest progress is now synced to your account.',
+              variant: 'success',
+            });
+          }
         } else {
           // Restore active guest session across refreshes even when Supabase is configured
           const savedLocal = localStorage.getItem('lt-local-user-id');
@@ -163,12 +248,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             return;
           }
           activeUid = nextSession.user.id;
+          const guestUid = localStorage.getItem('lt-local-user-id');
+          localStorage.removeItem('lt-local-user-id');
+          let importedCount = 0;
+          if (guestUid && guestUid.startsWith('local-')) {
+            importedCount = await migrateGuestDataToAccount(guestUid, nextSession.user.id);
+          }
           setEmail(nextSession.user.email ?? null);
           const name =
             (nextSession.user.user_metadata?.full_name as string | undefined) ||
             nextSession.user.email?.split('@')[0] ||
             'Friend';
           await loadUserWorkspace(nextSession.user.id, name, false);
+          if (importedCount > 0) {
+            useUIStore.getState().pushToast({
+              title: `Imported ${importedCount} guest item${importedCount === 1 ? '' : 's'}`,
+              description: 'Your guest progress is now synced to your account.',
+              variant: 'success',
+            });
+          }
         });
 
         return () => subscription.unsubscribe();

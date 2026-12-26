@@ -48,6 +48,29 @@ const PROMPTS = [
   'If today were a chapter title, what would it be?',
 ];
 
+const REFLECTION_TEMPLATES: Array<{ id: string; label: string; html: string }> = [
+  {
+    id: 'gratitude',
+    label: 'Gratitude',
+    html: '<h2>Three things I appreciate today</h2><ul><li></li><li></li><li></li></ul><p><strong>A person or moment that helped me:</strong> </p>',
+  },
+  {
+    id: 'wins',
+    label: 'Wins & Lessons',
+    html: '<h2>Wins & Lessons</h2><p><strong>Biggest win today:</strong> </p><p><strong>One thing I learned:</strong> </p><p><strong>What I will try differently tomorrow:</strong> </p>',
+  },
+  {
+    id: 'reset',
+    label: 'Evening Reset',
+    html: '<h2>Evening Reset</h2><p><strong>What drained my energy:</strong> </p><p><strong>What recharged me:</strong> </p><p><strong>Top priority for tomorrow morning:</strong> </p>',
+  },
+  {
+    id: 'stoic',
+    label: 'Stoic Check-in',
+    html: '<h2>Stoic Check-in</h2><p><strong>What was inside my control today?</strong> </p><p><strong>What can I let go of tonight?</strong> </p><p><strong>Where did I act with calm and patience?</strong> </p>',
+  },
+];
+
 function getEntryVideoUrl(entry?: DiaryEntry): string {
   if (!entry?.body_json) return '';
   const val = (entry.body_json as { videoUrl?: unknown }).videoUrl;
@@ -346,6 +369,12 @@ export function DiaryPage() {
     editor.chain().focus().insertContent(`<p><strong>${prompt}</strong></p><p></p>`).run();
   };
 
+  const insertTemplate = (html: string) => {
+    if (!editor) return;
+    editor.chain().focus().insertContent(html).run();
+    scheduleSave(title, editor.getJSON(), editor.getText(), mood, tags, videoUrl);
+  };
+
   const ToolbarBtn = ({
     label,
     active,
@@ -505,15 +534,27 @@ export function DiaryPage() {
             className="w-full bg-transparent text-xl font-bold outline-none placeholder:text-[var(--text-muted)]"
           />
 
-          {/* Daily prompt helper when empty */}
+          {/* Daily prompt & reflection templates when empty */}
           {wordCount === 0 && (
-            <button
-              type="button"
-              onClick={insertPrompt}
-              className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-[var(--border)] px-3 py-1.5 text-xs text-[var(--text-muted)] hover:border-[var(--accent-diary)] hover:text-[var(--accent-diary)] transition-colors cursor-pointer no-print"
-            >
-              <Sparkles className="h-3.5 w-3.5" /> Need a prompt? Click to insert
-            </button>
+            <div className="flex flex-wrap items-center gap-2 no-print">
+              <button
+                type="button"
+                onClick={insertPrompt}
+                className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-[var(--border)] px-3 py-1.5 text-xs text-[var(--text-muted)] hover:border-[var(--accent-diary)] hover:text-[var(--accent-diary)] transition-colors cursor-pointer"
+              >
+                <Sparkles className="h-3.5 w-3.5" /> Prompt
+              </button>
+              {REFLECTION_TEMPLATES.map((tpl) => (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  onClick={() => insertTemplate(tpl.html)}
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-alt)]/60 px-3 py-1.5 text-xs font-medium text-[var(--text-muted)] hover:border-[var(--accent-diary)] hover:text-[var(--text)] transition-colors cursor-pointer"
+                >
+                  {tpl.label}
+                </button>
+              ))}
+            </div>
           )}
 
           {/* Rich Text Toolbar */}

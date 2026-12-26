@@ -177,7 +177,7 @@ export function SegmentedControl<T extends string>({
             aria-selected={selected}
             onClick={() => onChange(opt.value)}
             className={cn(
-              'relative z-10 rounded-[12px] px-4 py-2 text-xs sm:text-sm font-semibold transition-colors min-h-[38px] cursor-pointer',
+              'relative z-10 rounded-[12px] px-2.5 sm:px-4 py-2 text-[11px] sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-colors min-h-[36px] sm:min-h-[38px] cursor-pointer text-center',
               selected ? 'text-[var(--text)]' : 'text-[var(--text-muted)] hover:text-[var(--text)]',
             )}
             style={selected && accent ? { color: accent } : undefined}

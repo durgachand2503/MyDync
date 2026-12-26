@@ -30,6 +30,12 @@ export default defineConfig({
             purpose: 'maskable',
           },
         ],
+        shortcuts: [
+          { name: 'Log Water', short_name: 'Water', url: '/wellness', icons: [{ src: '/pwa-192.png', sizes: '192x192' }] },
+          { name: 'Add Task', short_name: 'Tasks', url: '/tasks', icons: [{ src: '/pwa-192.png', sizes: '192x192' }] },
+          { name: 'Focus Timer', short_name: 'Focus', url: '/tasks?tab=focus', icons: [{ src: '/pwa-192.png', sizes: '192x192' }] },
+          { name: "Today's Diary", short_name: 'Diary', url: '/diary', icons: [{ src: '/pwa-192.png', sizes: '192x192' }] },
+        ],
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
@@ -41,6 +47,24 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),
+    },
+  },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'vendor-charts', test: /node_modules[\\/]recharts/ },
+            { name: 'vendor-editor', test: /node_modules[\\/]@tiptap/ },
+            { name: 'vendor-motion', test: /node_modules[\\/]framer-motion/ },
+            { name: 'vendor-supabase', test: /node_modules[\\/]@supabase/ },
+            { name: 'vendor-db', test: /node_modules[\\/]dexie/ },
+            { name: 'vendor-icons', test: /node_modules[\\/]lucide-react/ },
+            { name: 'vendor-dates', test: /node_modules[\\/]date-fns/ },
+            { name: 'theme-characters', test: /src[\\/]components[\\/]scene[\\/]ThemeCharacter/ },
+          ],
+        },
+      },
     },
   },
 });

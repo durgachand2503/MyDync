@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./tokens.css";
+@import "./themeWorlds.css";
 
 @theme inline {
   --color-bg: var(--bg);

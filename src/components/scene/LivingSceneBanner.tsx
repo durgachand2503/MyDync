@@ -10,6 +10,8 @@ import {
   type TimeOfDay,
 } from '@/themes/themes';
 import { cn } from '@/lib/utils';
+import { renderExtraWorldScene } from './WorldScenes';
+import { ThemeCharacter } from './ThemeCharacter';
 
 interface LivingSceneBannerProps {
   greeting: string;
@@ -97,10 +99,10 @@ function SanctuaryScene({ tod, tx, ty }: { tod: TimeOfDay; tx: number; ty: numbe
 
       <rect width="1200" height="260" fill="url(#sanc-sky)" />
 
-      {/* Sun / Moon disc with soft parallax */}
+      {/* Sun / Moon disc centered cleanly in the open canvas */}
       <g style={{ transform: `translate3d(${tx * -10}px, ${ty * -6}px, 0)`, transition: 'transform 280ms ease-out' }}>
-        <circle cx="930" cy={p.orbY} r="105" fill="url(#sanc-orb-glow)" />
-        <circle cx="930" cy={p.orbY} r={tod === 'night' ? 24 : 30} fill={p.orb} opacity="0.9" />
+        <circle cx="800" cy={p.orbY} r="108" fill="url(#sanc-orb-glow)" />
+        <circle cx="800" cy={p.orbY} r={tod === 'night' ? 24 : 30} fill={p.orb} opacity="0.92" />
       </g>
 
       {/* Soft drifting clouds */}
@@ -131,9 +133,9 @@ function SanctuaryScene({ tod, tx, ty }: { tod: TimeOfDay; tx: number; ty: numbe
       />
 
       {/* Reflective pond shimmer */}
-      <ellipse cx="890" cy="232" rx="340" ry="44" fill="url(#sanc-water)" />
-      <rect x="850" y="218" width="140" height="2" rx="1" fill="#FFFDF8" opacity="0.45" className="animate-water-shimmer" />
-      <rect x="885" y="232" width="90" height="1.5" rx="0.75" fill="#FFFDF8" opacity="0.35" className="animate-water-shimmer" />
+      <ellipse cx="790" cy="232" rx="340" ry="44" fill="url(#sanc-water)" />
+      <rect x="735" y="218" width="140" height="2" rx="1" fill="#FFFDF8" opacity="0.45" className="animate-water-shimmer" />
+      <rect x="765" y="232" width="90" height="1.5" rx="0.75" fill="#FFFDF8" opacity="0.35" className="animate-water-shimmer" />
 
       {/* Foreground botanical contour */}
       <path
@@ -296,10 +298,10 @@ function SolsticeScene({ tx, ty }: { tx: number; ty: number }) {
 
       <rect width="1200" height="260" fill="url(#sol-sky)" />
 
-      {/* Sunlit Mediterranean disc */}
+      {/* Sunlit Mediterranean disc centered cleanly in open horizon */}
       <g style={{ transform: `translate3d(${tx * -10}px, ${ty * -5}px, 0)`, transition: 'transform 280ms ease-out' }}>
-        <circle cx="955" cy="96" r="118" fill="url(#sol-sun)" />
-        <circle cx="955" cy="96" r="28" fill="#FBE6C2" opacity="0.95" />
+        <circle cx="795" cy="96" r="122" fill="url(#sol-sun)" />
+        <circle cx="795" cy="96" r="29" fill="#FBE6C2" opacity="0.95" />
       </g>
 
       {/* Soft drifting clouds */}
@@ -325,10 +327,10 @@ function SolsticeScene({ tx, ty }: { tx: number; ty: number }) {
       />
 
       {/* Sun glint path on water */}
-      <g className="animate-sea-glint" style={{ transformOrigin: '955px 210px' }}>
-        <rect x="890" y="192" width="130" height="2.5" rx="1.2" fill="#FFFFFF" opacity="0.7" />
-        <rect x="912" y="206" width="88" height="2" rx="1" fill="#FFFFFF" opacity="0.58" />
-        <rect x="932" y="220" width="52" height="2" rx="1" fill="#FFFFFF" opacity="0.46" />
+      <g className="animate-sea-glint" style={{ transformOrigin: '795px 210px' }}>
+        <rect x="730" y="192" width="130" height="2.5" rx="1.2" fill="#FFFFFF" opacity="0.72" />
+        <rect x="752" y="206" width="88" height="2" rx="1" fill="#FFFFFF" opacity="0.6" />
+        <rect x="772" y="220" width="52" height="2" rx="1" fill="#FFFFFF" opacity="0.48" />
       </g>
     </svg>
   );
@@ -372,11 +374,11 @@ function SakuraScene({ tx, ty }: { tx: number; ty: number }) {
       <rect width="1200" height="260" fill="url(#sak-sky)" />
       <rect width="1200" height="260" fill="url(#sak-glow)" />
 
-      {/* Crescent moon */}
+      {/* Crescent moon framed in open sky */}
       <g style={{ transform: `translate3d(${tx * -10}px, ${ty * -5}px, 0)`, transition: 'transform 280ms ease-out' }}>
-        <circle cx="965" cy="78" r="88" fill="url(#sak-moon)" />
-        <circle cx="965" cy="78" r="24" fill="#FCE7F1" opacity="0.95" />
-        <circle cx="975" cy="71" r="22" fill="#201329" />
+        <circle cx="805" cy="92" r="96" fill="url(#sak-moon)" />
+        <circle cx="805" cy="92" r="26" fill="#FCE7F1" opacity="0.96" />
+        <circle cx="816" cy="84" r="24" fill="#201329" />
       </g>
 
       {/* Twilight ridge layers */}
@@ -435,10 +437,10 @@ function NordicScene({ tx, ty }: { tx: number; ty: number }) {
 
       <rect width="1200" height="260" fill="url(#nor-sky)" />
 
-      {/* Low winter amber sun */}
+      {/* Low winter amber sun centered in open sky */}
       <g style={{ transform: `translate3d(${tx * -8}px, ${ty * -4}px, 0)`, transition: 'transform 280ms ease-out' }}>
-        <circle cx="945" cy="96" r="102" fill="url(#nor-sun)" />
-        <circle cx="945" cy="96" r="24" fill="#F2D7B9" opacity="0.92" />
+        <circle cx="790" cy="92" r="106" fill="url(#nor-sun)" />
+        <circle cx="790" cy="92" r="25" fill="#F2D7B9" opacity="0.94" />
       </g>
 
       {/* Architectural alpine peaks */}
@@ -473,12 +475,19 @@ export function LivingSceneBanner({
   const setThemeShowcaseOpen = useUIStore((s) => s.setThemeShowcaseOpen);
   const containerRef = useRef<HTMLDivElement>(null);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
-  const [tod, setTod] = useState<TimeOfDay>(() => getTimeOfDay());
+  const [now, setNow] = useState(() => new Date());
+  const tod: TimeOfDay = getTimeOfDay(now);
 
   useEffect(() => {
-    const id = window.setInterval(() => setTod(getTimeOfDay()), 5 * 60 * 1000);
+    const id = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(id);
   }, []);
+
+  const hours24 = now.getHours();
+  const hours12 = hours24 % 12 || 12;
+  const minutesStr = String(now.getMinutes()).padStart(2, '0');
+  const dayPeriod = hours24 >= 12 ? 'PM' : 'AM';
+  const timeMain = `${String(hours12).padStart(2, '0')}:${minutesStr}`;
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const el = containerRef.current;
@@ -499,7 +508,8 @@ export function LivingSceneBanner({
     if (w === 'nordic') return <NordicScene tx={tilt.x} ty={tilt.y} />;
     if (w === 'sakura') return <SakuraScene tx={tilt.x} ty={tilt.y} />;
     if (w === 'atelier') return <AtelierScene tx={tilt.x} ty={tilt.y} />;
-    return <ObservatoryScene tx={tilt.x} ty={tilt.y} />;
+    if (w === 'observatory') return <ObservatoryScene tx={tilt.x} ty={tilt.y} />;
+    return renderExtraWorldScene(w, tilt.x, tilt.y);
   };
 
   return (
@@ -537,13 +547,11 @@ export function LivingSceneBanner({
             className={cn(
               'inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-semibold backdrop-blur-md',
               isLightWorld
-                ? 'border-[var(--border)] bg-white/70 text-[var(--text)]'
-                : 'border-white/12 bg-black/25 text-white/85',
+                ? 'border-[var(--border)] bg-white/75 text-[var(--text)]'
+                : 'border-white/14 bg-black/28 text-white/90',
             )}
           >
             <TodIcon className="h-3.5 w-3.5 text-[var(--primary)]" />
-            <span>{dateLabel}</span>
-            <span className="opacity-45">·</span>
             <span>{TIME_OF_DAY_LABEL[tod]}</span>
           </div>
 
@@ -560,29 +568,77 @@ export function LivingSceneBanner({
               )}
             >
               <Palette className="h-3.5 w-3.5 text-[var(--primary)]" />
+              <span aria-hidden="true">{worldMeta.emoji}</span>
               <span>{worldMeta.name}</span>
             </motion.button>
           </div>
         </div>
 
-        {/* Hero Greeting */}
-        <div className="max-w-2xl space-y-2">
-          <h1
-            className={cn(
-              'font-display text-[1.95rem] sm:text-[2.45rem] font-bold tracking-tight leading-[1.1]',
-              isLightWorld ? 'text-[var(--text)]' : 'text-white',
-            )}
-          >
-            {greeting}, {displayName || 'friend'}
-          </h1>
-          <p
-            className={cn(
-              'text-sm sm:text-[15px] leading-relaxed max-w-xl',
-              isLightWorld ? 'text-[var(--text-muted)]' : 'text-white/74',
-            )}
-          >
-            {worldMeta.tagline} — your daily habits, focus, wellness, and reflections in one calm rhythm.
-          </p>
+        {/* Main Hero Content: Clean left column + lively animated ThemeCharacter in the open heart */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="max-w-xl space-y-2.5 flex-1 min-w-0">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h1
+                className={cn(
+                  'font-display text-[1.95rem] sm:text-[2.45rem] font-bold tracking-tight leading-[1.08]',
+                  isLightWorld ? 'text-[var(--text)]' : 'text-white',
+                )}
+              >
+                {greeting}, {displayName || 'friend'}
+              </h1>
+            </div>
+
+            {/* Crisp, boxless Live Time & Date — super readable without covering any scene artwork */}
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+              <span
+                className={cn(
+                  'font-display text-xl sm:text-2xl font-bold font-num tracking-tight leading-none',
+                  isLightWorld ? 'text-[var(--primary)]' : 'text-white',
+                )}
+              >
+                {timeMain}
+                <span
+                  className={cn(
+                    'text-xs font-bold uppercase tracking-wider ml-1',
+                    isLightWorld ? 'text-[var(--primary)]/80' : 'text-white/75',
+                  )}
+                >
+                  {dayPeriod}
+                </span>
+              </span>
+              <span
+                className={cn(
+                  'text-sm font-semibold',
+                  isLightWorld ? 'text-[var(--text)]/40' : 'text-white/40',
+                )}
+                aria-hidden="true"
+              >
+                ·
+              </span>
+              <span
+                className={cn(
+                  'text-sm sm:text-[15px] font-semibold tracking-tight',
+                  isLightWorld ? 'text-[var(--text)]/88' : 'text-white/90',
+                )}
+              >
+                {dateLabel}
+              </span>
+            </div>
+
+            <p
+              className={cn(
+                'text-sm leading-relaxed max-w-md',
+                isLightWorld ? 'text-[var(--text-muted)]' : 'text-white/72',
+              )}
+            >
+              {worldMeta.tagline} — your daily habits, focus, wellness, and reflections in one calm rhythm.
+            </p>
+          </div>
+
+          {/* Animated themed character gleaming cleanly in the open banner stage */}
+          <div className="hidden sm:flex items-center justify-center pr-2 lg:pr-8 shrink-0">
+            <ThemeCharacter world={themeWorld} size={146} />
+          </div>
         </div>
 
         {/* Compact Status Pills */}

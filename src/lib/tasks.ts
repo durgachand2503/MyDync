@@ -1,5 +1,7 @@
 import type { Task, TaskPriority } from '@/types';
-import { addDays, setHours, setMinutes, setSeconds, setMilliseconds } from 'date-fns';
+import { addDays, addMonths, setHours, setMinutes, setSeconds, setMilliseconds } from 'date-fns';
+
+export type TaskRecurrence = 'none' | 'daily' | 'weekdays' | 'weekly' | 'monthly';
 
 export interface SubtaskItem {
   id: string;
@@ -8,18 +10,31 @@ export interface SubtaskItem {
 }
 
 const CHECKBOX_RE = /^\s*[-*]\s+\[([ xX])\]\s+(.*)$/;
+const REPEAT_RE = /^\[repeat:(daily|weekdays|weekly|monthly)\]$/i;
 
 /**
- * Extracts plain notes and Markdown checklist subtasks (- [ ] / - [x])
- * from a task's existing `notes` text field (zero DB migration required).
+ * Extracts plain notes, optional recurrence tag ([repeat:...]), and Markdown
+ * checklist subtasks (- [ ] / - [x]) from a task's existing `notes` text field
+ * (zero DB migration required, syncs cleanly across devices).
  */
-export function parseTaskNotes(raw: string): { text: string; subtasks: SubtaskItem[] } {
+export function parseTaskNotes(raw: string): {
+  text: string;
+  subtasks: SubtaskItem[];
+  recurrence: TaskRecurrence;
+} {
   const lines = (raw || '').split('\n');
   const noteLines: string[] = [];
   const subtasks: SubtaskItem[] = [];
+  let recurrence: TaskRecurrence = 'none';
   let idx = 0;
 
   for (const line of lines) {
+    const trimmed = line.trim();
+    const repMatch = trimmed.match(REPEAT_RE);
+    if (repMatch) {
+      recurrence = repMatch[1].toLowerCase() as TaskRecurrence;
+      continue;
+    }
     const match = line.match(CHECKBOX_RE);
     if (match) {
       subtasks.push({
@@ -35,17 +50,41 @@ export function parseTaskNotes(raw: string): { text: string; subtasks: SubtaskIt
   return {
     text: noteLines.join('\n').trim(),
     subtasks,
+    recurrence,
   };
 }
 
-export function serializeTaskNotes(text: string, subtasks: SubtaskItem[]): string {
+export function serializeTaskNotes(
+  text: string,
+  subtasks: SubtaskItem[],
+  recurrence: TaskRecurrence = 'none',
+): string {
+  const parts: string[] = [];
+  if (recurrence !== 'none') parts.push(`[repeat:${recurrence}]`);
   const cleanText = text.trim();
+  if (cleanText) parts.push(cleanText);
   const cleanSubs = subtasks
     .filter((s) => s.text.trim().length > 0)
     .map((s) => `- [${s.done ? 'x' : ' '}] ${s.text.trim()}`);
-  if (cleanText && cleanSubs.length > 0) return `${cleanText}\n${cleanSubs.join('\n')}`;
-  if (cleanSubs.length > 0) return cleanSubs.join('\n');
-  return cleanText;
+  if (cleanSubs.length > 0) parts.push(...cleanSubs);
+  return parts.join('\n');
+}
+
+export function getNextRecurrenceIso(
+  baseIso: string | null,
+  recurrence: TaskRecurrence,
+): string | null {
+  if (recurrence === 'none') return null;
+  let d = baseIso ? new Date(baseIso) : new Date();
+  if (Number.isNaN(d.getTime())) d = new Date();
+  if (recurrence === 'daily') d = addDays(d, 1);
+  else if (recurrence === 'weekly') d = addDays(d, 7);
+  else if (recurrence === 'monthly') d = addMonths(d, 1);
+  else if (recurrence === 'weekdays') {
+    d = addDays(d, 1);
+    while (d.getDay() === 0 || d.getDay() === 6) d = addDays(d, 1);
+  }
+  return d.toISOString();
 }
 
 export interface ParsedNaturalTask {

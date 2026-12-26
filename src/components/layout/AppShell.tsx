@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -8,6 +8,7 @@ import {
   Wallet,
   Droplets,
   BookOpen,
+  CalendarClock,
   CalendarDays,
   BarChart3,
   Trophy,
@@ -16,18 +17,31 @@ import {
   Search,
   LogOut,
   Palette,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { useAuth } from '@/app/AuthContext';
 import { useUIStore, useTimerStore } from '@/store';
 import { runSyncNow } from '@/sync/engine';
 import { formatTimerSec } from '@/lib/dates';
 import { playSoftChime, showLocalNotification } from '@/lib/notifications';
+import { useNotificationScheduler } from '@/hooks/useNotificationScheduler';
+import { useNotificationStore } from '@/store/notifications';
+import {
+  AMBIENT_LABELS,
+  AMBIENT_OPTIONS,
+  ambientAudio,
+  isValidAmbientKind,
+  type AmbientKind,
+} from '@/lib/ambientAudio';
 import { THEMES } from '@/themes/themes';
 import { cn } from '@/lib/utils';
 import { MyDyncLogo } from '@/components/ui/MyDyncLogo';
 import { ThemeShowcaseModal } from '@/components/ui/ThemeShowcaseModal';
+import { ThemeBackdrop } from '@/components/scene/ThemeBackdrop';
 import { QuickAddModal } from './QuickAddModal';
 import { CommandPalette } from './CommandPalette';
+import { NotificationCenter } from './NotificationCenter';
 import { ToastHost } from './ToastHost';
 import { PwaUpdateBanner } from './PwaUpdateBanner';
 import { PwaInstallBanner } from './PwaInstallBanner';
@@ -53,6 +67,12 @@ export function AppShell() {
   const { userId, profile, isLocalPreview, signOut } = useAuth();
   const {
     themeWorld,
+    ambientOverride,
+    setAmbientOverride,
+    ambientVolume,
+    setAmbientVolume,
+    ambiencePlaying,
+    setAmbiencePlaying,
     setThemeShowcaseOpen,
     syncStatus,
     openQuickAdd,
@@ -62,8 +82,83 @@ export function AppShell() {
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [audioOpen, setAudioOpen] = useState(false);
+  const audioRef = useRef<HTMLDivElement | null>(null);
   const currentWorld = THEMES[themeWorld];
   const searchShortcut = getSearchShortcutLabel();
+
+  useNotificationScheduler();
+
+  const activeAmbientKind: AmbientKind =
+    ambientOverride !== 'auto' && isValidAmbientKind(ambientOverride)
+      ? ambientOverride
+      : currentWorld.ambientDefault;
+
+  useEffect(() => {
+    if (!audioOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (audioRef.current && !audioRef.current.contains(e.target as Node)) {
+        setAudioOpen(false);
+      }
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAudioOpen(false);
+    };
+    document.addEventListener('mousedown', onOutside);
+    document.addEventListener('keydown', onEsc);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('keydown', onEsc);
+    };
+  }, [audioOpen]);
+
+  // Seamlessly switch ambient soundscape or volume while audio is playing,
+  // and unlock Web Audio automatically on the first user gesture (browser autoplay policy).
+  useEffect(() => {
+    if (!ambiencePlaying || activeAmbientKind === 'off') {
+      ambientAudio.stop();
+      return;
+    }
+
+    ambientAudio.play(activeAmbientKind, ambientVolume);
+
+    const unlock = () => {
+      if (useUIStore.getState().ambiencePlaying) {
+        ambientAudio.play(activeAmbientKind, useUIStore.getState().ambientVolume);
+      }
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock);
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, [ambiencePlaying, activeAmbientKind, ambientVolume]);
+
+  useEffect(() => {
+    return () => {
+      ambientAudio.stop();
+    };
+  }, []);
+
+  const toggleAmbience = () => {
+    if (activeAmbientKind === 'off') {
+      setAudioOpen((o) => !o);
+      return;
+    }
+    setAmbiencePlaying(!ambiencePlaying);
+  };
+
+  const quickPickAmbient = (id: AmbientKind | 'auto') => {
+    setAmbientOverride(id);
+    if (id === 'off') {
+      setAmbiencePlaying(false);
+    } else {
+      setAmbiencePlaying(true);
+    }
+  };
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -119,12 +214,23 @@ export function AppShell() {
         document.title = `${formatTimerSec(remaining)} · ${t.phase === 'focus' ? 'Focus' : 'Break'} — MyDync`;
         if (remaining <= 0) {
           t.pause();
-          if (t.soundEnabled) playSoftChime();
+          const notifStore = useNotificationStore.getState();
+          if (t.soundEnabled) playSoftChime(notifStore.schedule.chimeStyle);
           const msg =
             t.phase === 'focus'
               ? 'Focus session complete! Take a short break.'
               : 'Break is over. Ready for the next round?';
-          showLocalNotification('MyDync', msg);
+          notifStore.addNotification({
+            dedupeKey: `focus-${Date.now()}`,
+            topic: 'focus',
+            title: 'Timer complete',
+            body: msg,
+            route: '/tasks?tab=focus',
+          });
+          void showLocalNotification('MyDync', msg, {
+            tag: 'mydync-focus-timer',
+            route: '/tasks?tab=focus',
+          });
           pushToast({ title: 'Timer complete', description: msg, variant: 'success' });
         }
       }
@@ -136,7 +242,8 @@ export function AppShell() {
     to === '/' ? location.pathname === '/' : location.pathname.startsWith(to);
 
   return (
-    <div className="min-h-dvh bg-transparent text-[var(--text)] flex flex-col">
+    <div className="min-h-dvh bg-transparent text-[var(--text)] flex flex-col relative">
+      <ThemeBackdrop />
       {/* STICKY SINGLE TOP HEADER WITH TRUE DEAD-CENTER FLOATING PILL NAV */}
       <header className="sticky top-0 z-30 h-16 md:h-[74px] w-full bg-[var(--glass)] backdrop-blur-2xl border-b border-[var(--border)]">
         <div className="h-full max-w-[1280px] mx-auto px-4 md:px-6 flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] gap-3">
@@ -204,7 +311,7 @@ export function AppShell() {
           </nav>
 
           {/* RIGHT: Search, Quick-Add, Sync dot, Theme, Avatar dropdown (flush with right edge) */}
-          <div className="flex items-center gap-2 shrink-0 justify-self-end">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 justify-self-end">
             <button
               type="button"
               onClick={() => setCommandOpen(true)}
@@ -261,6 +368,129 @@ export function AppShell() {
               </span>
             </button>
 
+            <NotificationCenter />
+
+            <div ref={audioRef} className="relative hidden sm:block">
+              <button
+                type="button"
+                onClick={() => setAudioOpen((o) => !o)}
+                aria-label="Ambient sound controls"
+                aria-expanded={audioOpen}
+                title={`Ambient sound: ${AMBIENT_LABELS[activeAmbientKind]}`}
+                className={cn(
+                  'flex h-9 w-9 items-center justify-center rounded-full border transition-colors cursor-pointer',
+                  ambiencePlaying && activeAmbientKind !== 'off'
+                    ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
+                    : 'border-[var(--border)] bg-[var(--surface-alt)]/55 text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)]',
+                )}
+              >
+                {ambiencePlaying && activeAmbientKind !== 'off' ? (
+                  <Volume2 className="h-4 w-4" />
+                ) : (
+                  <VolumeX className="h-4 w-4" />
+                )}
+              </button>
+
+              {audioOpen && (
+                <div className="absolute right-0 mt-2.5 w-72 rounded-[22px] border border-[var(--border-strong)] bg-[var(--glass-strong)] backdrop-blur-2xl shadow-[var(--shadow-popover)] p-4 z-50 space-y-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                        Ambient Sound
+                      </p>
+                      <p className="text-sm font-bold truncate">
+                        {AMBIENT_LABELS[activeAmbientKind]}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={toggleAmbience}
+                      className={cn(
+                        'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors',
+                        ambiencePlaying && activeAmbientKind !== 'off'
+                          ? 'bg-[var(--primary)] text-[var(--primary-foreground)]'
+                          : 'bg-[var(--surface-alt)] text-[var(--text)] border border-[var(--border)]',
+                      )}
+                    >
+                      {ambiencePlaying && activeAmbientKind !== 'off' ? (
+                        <>
+                          <Volume2 className="h-3.5 w-3.5" /> On
+                        </>
+                      ) : (
+                        <>
+                          <VolumeX className="h-3.5 w-3.5" /> Muted
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                      <span>Volume</span>
+                      <span className="font-num font-semibold">
+                        {Math.round((ambientVolume / 0.6) * 100)}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.02}
+                      max={0.6}
+                      step={0.02}
+                      value={ambientVolume}
+                      onChange={(e) => setAmbientVolume(Number(e.target.value))}
+                      aria-label="Ambient volume"
+                      className="w-full accent-[var(--primary)] cursor-pointer"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                      <span>Quick soundscapes</span>
+                      <button
+                        type="button"
+                        onClick={() => quickPickAmbient('auto')}
+                        className={cn(
+                          'font-semibold cursor-pointer hover:underline',
+                          ambientOverride === 'auto' ? 'text-[var(--primary)]' : 'text-[var(--text-muted)]',
+                        )}
+                      >
+                        Auto ({AMBIENT_LABELS[currentWorld.ambientDefault]})
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {AMBIENT_OPTIONS.slice(1, 9).map((opt) => {
+                        const selected = ambientOverride === opt.id || (ambientOverride === 'auto' && currentWorld.ambientDefault === opt.id);
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => quickPickAmbient(opt.id)}
+                            className={cn(
+                              'rounded-full px-2.5 py-1 text-[11px] font-semibold border transition-colors cursor-pointer',
+                              selected
+                                ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
+                                : 'border-[var(--border)] bg-[var(--surface-alt)]/55 text-[var(--text-muted)] hover:text-[var(--text)]',
+                            )}
+                          >
+                            {opt.short}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <Link
+                    to="/settings?tab=themes"
+                    onClick={() => setAudioOpen(false)}
+                    className="flex items-center justify-between rounded-[12px] border border-[var(--border)] bg-[var(--surface-alt)]/50 px-3 py-2 text-xs font-semibold text-[var(--text)] hover:border-[var(--border-strong)] transition-colors"
+                  >
+                    <span>All 12 soundscapes</span>
+                    <span className="text-[var(--primary)]">Open Studio →</span>
+                  </Link>
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
               onClick={() => setThemeShowcaseOpen(true)}
@@ -292,6 +522,13 @@ export function AppShell() {
                       Level {profile?.level ?? 1} · {profile?.xp ?? 0} XP
                     </p>
                   </div>
+                  <Link
+                    to="/schedule"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-2.5 rounded-[12px] px-3 py-2 text-sm hover:bg-[var(--surface-alt)]"
+                  >
+                    <CalendarClock className="h-4 w-4 text-[var(--primary)]" /> Daily Scheduler
+                  </Link>
                   <Link
                     to="/calendar"
                     onClick={() => setMenuOpen(false)}
@@ -369,9 +606,9 @@ export function AppShell() {
         whileTap={{ scale: 0.92 }}
         onClick={() => openQuickAdd('menu')}
         aria-label="Quick add"
-        className="md:hidden fixed right-4 bottom-[calc(86px+env(safe-area-inset-bottom))] z-30 flex h-14 w-14 items-center justify-center rounded-full bg-[image:var(--grad-primary)] text-white shadow-[0_10px_28px_-4px_color-mix(in_srgb,var(--primary)_70%,transparent)] border border-white/25 cursor-pointer"
+        className="md:hidden fixed right-4 bottom-[calc(80px+env(safe-area-inset-bottom))] z-30 flex h-12 w-12 items-center justify-center rounded-full bg-[image:var(--grad-primary)] text-white shadow-[0_8px_24px_-4px_color-mix(in_srgb,var(--primary)_70%,transparent)] border border-white/25 cursor-pointer"
       >
-        <Plus className="h-6 w-6" />
+        <Plus className="h-5 w-5" />
       </motion.button>
 
       {/* Floating frosted-glass bottom dock on phone */}

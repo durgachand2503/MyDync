@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { Repeat, Sparkles, Clock, Share2, TrendingUp, Wallet } from 'lucide-react';
 import {
   ResponsiveContainer,
   LineChart,
@@ -16,11 +16,15 @@ import {
   habitCompletionRatio,
   isHabitScheduledOnDate,
 } from '@/lib/analytics';
-import { currentMonthStr, shiftDateStr, toLocalDateStr, todayLocal } from '@/lib/dates';
+import { currentMonthStr, formatReadableDate, shiftDateStr, toLocalDateStr, todayLocal } from '@/lib/dates';
 import { formatMoney } from '@/lib/utils';
-import { Card, SegmentedControl } from '@/components/ui/primitives';
+import { useUIStore } from '@/store';
+import { THEMES } from '@/themes/themes';
+import { Button, Card, SegmentedControl } from '@/components/ui/primitives';
 import { ProgressRing } from '@/components/charts/ProgressRing';
 import { GlassTooltip } from '@/components/charts/GlassTooltip';
+import { WeeklyReportModal, type WeeklyReportData } from '@/components/cards/WeeklyReportModal';
+import { WeeklyReviewModal } from '@/components/cards/WeeklyReviewModal';
 
 type RangeKey = '7' | '30' | '90' | '365';
 
@@ -36,10 +40,14 @@ export function InsightsPage() {
     sleepLogs,
     moodLogs,
     transactions,
+    categories,
     budgets,
   } = useUserData();
+  const { themeWorld } = useUIStore();
 
   const [range, setRange] = useState<RangeKey>('30');
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const today = todayLocal();
   const numDays = Number(range);
   const waterGoal = settings?.water_goal_ml ?? 2000;
@@ -157,7 +165,127 @@ export function InsightsPage() {
       .reduce((a, b) => a + b.amount_minor, 0);
     const budgetMonth = budgets.find((b) => b.month === month)?.total_minor ?? 0;
 
-    return { series, lifeScore, insights, last7FocusHours, bestStreak, spentMonth, budgetMonth };
+    // Actionable smart insights (works immediately even on newer accounts)
+    const smartHighlights: Array<{ id: string; title: string; detail: string; icon: 'sleep' | 'focus' | 'spend' }> = [];
+
+    // 1. Sleep vs Habits comparison across logged days
+    const sleepGood: number[] = [];
+    const sleepShort: number[] = [];
+    for (const day of series) {
+      if (day.sleepHours === null) continue;
+      if (day.sleepHours >= sleepGoal / 60 - 0.5) sleepGood.push(day.habits);
+      else sleepShort.push(day.habits);
+    }
+    if (sleepGood.length >= 2 && sleepShort.length >= 2) {
+      const avgGood = Math.round(sleepGood.reduce((a, b) => a + b, 0) / sleepGood.length);
+      const avgShort = Math.round(sleepShort.reduce((a, b) => a + b, 0) / sleepShort.length);
+      const diff = avgGood - avgShort;
+      smartHighlights.push({
+        id: 'sleep-habits',
+        icon: 'sleep',
+        title: diff >= 0 ? `Habits jump +${diff}% after solid sleep` : 'Habit rhythm stays steady regardless of sleep',
+        detail: `Avg ${avgGood}% habit completion on well-rested days vs ${avgShort}% on shorter nights.`,
+      });
+    }
+
+    // 2. Peak focus hour bucket
+    const hourBuckets = [0, 0, 0, 0]; // Morning, Afternoon, Evening, Night
+    const bucketNames = ['Morning (5–12)', 'Afternoon (12–17)', 'Evening (17–21)', 'Night (21–5)'];
+    for (const s of focusSessions) {
+      const h = new Date(s.started_at).getHours();
+      const idx = h >= 5 && h < 12 ? 0 : h >= 12 && h < 17 ? 1 : h >= 17 && h < 21 ? 2 : 3;
+      hourBuckets[idx] += s.duration_sec;
+    }
+    const peakIdx = hourBuckets.indexOf(Math.max(...hourBuckets));
+    if (hourBuckets[peakIdx] > 0) {
+      const peakMins = Math.round(hourBuckets[peakIdx] / 60);
+      smartHighlights.push({
+        id: 'peak-focus',
+        icon: 'focus',
+        title: `Peak focus window: ${bucketNames[peakIdx]}`,
+        detail: `You logged ${peakMins} min of deep focus in this window — protect it for hard work.`,
+      });
+    }
+
+    // 3. Top spending category this month
+    const byCat = new Map<string, number>();
+    for (const tx of transactions) {
+      if (tx.type !== 'expense' || !tx.occurred_on.startsWith(month)) continue;
+      const key = tx.category_id ?? 'other';
+      byCat.set(key, (byCat.get(key) ?? 0) + tx.amount_minor);
+    }
+    if (byCat.size > 0 && spentMonth > 0) {
+      const [topId, topMinor] = Array.from(byCat.entries()).sort((a, b) => b[1] - a[1])[0];
+      const topName = categories.find((c) => c.id === topId)?.name ?? 'Other';
+      const pct = Math.round((topMinor / spentMonth) * 100);
+      smartHighlights.push({
+        id: 'top-spend',
+        icon: 'spend',
+        title: `Top spend category: ${topName} (${pct}%)`,
+        detail: `${formatMoney(topMinor, currency)} of ${formatMoney(spentMonth, currency)} spent this month.`,
+      });
+    }
+
+    // 7-day Weekly Report card data
+    const weekStart = shiftDateStr(today, -6);
+    const last7HabitDays = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = shiftDateStr(today, -i);
+      const sched = buildHabits.filter((h) => isHabitScheduledOnDate(h, d));
+      if (sched.length === 0) continue;
+      last7HabitDays.push(
+        (sched.reduce((a, h) => {
+          const l = habitLogs.find((x) => x.habit_id === h.id && x.log_date === d);
+          return a + habitCompletionRatio(h, l);
+        }, 0) /
+          sched.length) *
+          100,
+      );
+    }
+    const weekHabitAvgPct =
+      last7HabitDays.length > 0
+        ? Math.round(last7HabitDays.reduce((a, b) => a + b, 0) / last7HabitDays.length)
+        : 0;
+    const weekWaterTotal = waterLogs
+      .filter((w) => toLocalDateStr(new Date(w.logged_at)) >= weekStart)
+      .reduce((a, b) => a + b.amount_ml, 0);
+    const weekSleeps = sleepLogs.filter((s) => s.sleep_date >= weekStart);
+    const weekSleepAvgHours =
+      weekSleeps.length > 0
+        ? (weekSleeps.reduce((a, b) => a + b.duration_min, 0) / weekSleeps.length / 60).toFixed(1)
+        : null;
+    const weekTasksDone = tasks.filter(
+      (t) => t.completed_at && toLocalDateStr(new Date(t.completed_at)) >= weekStart,
+    ).length;
+    const weekSpentMinor = transactions
+      .filter((t) => t.type === 'expense' && t.occurred_on >= weekStart)
+      .reduce((a, b) => a + b.amount_minor, 0);
+
+    const reportData: WeeklyReportData = {
+      displayName: profile?.display_name || 'Friend',
+      themeName: THEMES[themeWorld].name,
+      dateRange: `${formatReadableDate(weekStart)} – ${formatReadableDate(today)}`,
+      lifeScore: lifeScore.total,
+      habitAvgPct: weekHabitAvgPct,
+      focusHours: last7FocusHours,
+      bestStreak,
+      waterAvgMl: Math.round(weekWaterTotal / 7),
+      sleepAvgHours: weekSleepAvgHours,
+      spentLabel: formatMoney(weekSpentMinor, currency),
+      tasksDone: weekTasksDone,
+    };
+
+    return {
+      series,
+      lifeScore,
+      insights,
+      smartHighlights,
+      reportData,
+      last7FocusHours,
+      bestStreak,
+      spentMonth,
+      budgetMonth,
+    };
   }, [
     habits,
     habitLogs,
@@ -167,12 +295,16 @@ export function InsightsPage() {
     sleepLogs,
     moodLogs,
     transactions,
+    categories,
     budgets,
     numDays,
     today,
     waterGoal,
     sleepGoal,
     studyGoal,
+    currency,
+    profile?.display_name,
+    themeWorld,
   ]);
 
   return (
@@ -184,16 +316,24 @@ export function InsightsPage() {
             Spot patterns across habits, sleep, hydration, focus, and spending.
           </p>
         </div>
-        <SegmentedControl
-          value={range}
-          onChange={setRange}
-          options={[
-            { value: '7', label: '7d' },
-            { value: '30', label: '30d' },
-            { value: '90', label: '90d' },
-            { value: '365', label: '365d' },
-          ]}
-        />
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button variant="secondary" size="sm" onClick={() => setReviewOpen(true)}>
+            <Repeat className="h-3.5 w-3.5" /> Weekly review
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setReportOpen(true)}>
+            <Share2 className="h-3.5 w-3.5" /> Report card
+          </Button>
+          <SegmentedControl
+            value={range}
+            onChange={setRange}
+            options={[
+              { value: '7', label: '7d' },
+              { value: '30', label: '30d' },
+              { value: '90', label: '90d' },
+              { value: '365', label: '365d' },
+            ]}
+          />
+        </div>
       </div>
 
       {/* Life Score Breakdown */}
@@ -290,6 +430,34 @@ export function InsightsPage() {
         </div>
       </Card>
 
+      {/* Actionable Highlights */}
+      {analytics.smartHighlights.length > 0 && (
+        <div className="space-y-3">
+          <h2 className="text-base font-semibold flex items-center gap-2">
+            <TrendingUp className="h-4 w-4 text-[var(--primary)]" /> Actionable highlights
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {analytics.smartHighlights.map((h) => (
+              <Card key={h.id} className="p-4.5 space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--primary-soft)] text-[var(--primary)] shrink-0">
+                    {h.icon === 'focus' ? (
+                      <Clock className="h-3.5 w-3.5" />
+                    ) : h.icon === 'spend' ? (
+                      <Wallet className="h-3.5 w-3.5" />
+                    ) : (
+                      <Sparkles className="h-3.5 w-3.5" />
+                    )}
+                  </span>
+                  <p className="text-sm font-semibold leading-snug">{h.title}</p>
+                </div>
+                <p className="text-xs text-[var(--text-muted)] leading-relaxed">{h.detail}</p>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Plain-language correlation cards */}
       <div className="space-y-3">
         <h2 className="text-base font-semibold flex items-center gap-2">
@@ -314,6 +482,13 @@ export function InsightsPage() {
           </div>
         )}
       </div>
+
+      <WeeklyReportModal
+        open={reportOpen}
+        onClose={() => setReportOpen(false)}
+        data={analytics.reportData}
+      />
+      <WeeklyReviewModal open={reviewOpen} onClose={() => setReviewOpen(false)} />
     </div>
   );
 }

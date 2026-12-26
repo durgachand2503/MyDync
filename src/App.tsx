@@ -9,6 +9,7 @@ import { useUIStore } from '@/store';
 import {
   applyThemeWorldToDom,
   getTimeOfDay,
+  readAmbientFromPrefs,
   readThemeWorldFromPrefs,
 } from '@/themes/themes';
 import { AppShell } from '@/components/layout/AppShell';
@@ -20,15 +21,25 @@ import {
   SignupPage,
 } from '@/pages/AuthPages';
 import { OnboardingPage } from '@/pages/OnboardingPage';
-import { DashboardPage } from '@/pages/DashboardPage';
-import { HabitsPage } from '@/pages/HabitsPage';
-import { HabitDetailPage } from '@/pages/HabitDetailPage';
-import { SettingsPage } from '@/pages/SettingsPage';
-import { AchievementsPage } from '@/pages/AchievementsPage';
 import { PrivacyPage } from '@/pages/PrivacyPage';
 import { PinGate } from '@/components/ui/PinGate';
 
-// Route-based code splitting for heavier modules (charts & TipTap editor — Spec Section 6.10)
+// Route-based code splitting across all feature modules for faster mobile startup
+const DashboardPage = lazy(() =>
+  import('@/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })),
+);
+const HabitsPage = lazy(() =>
+  import('@/pages/HabitsPage').then((m) => ({ default: m.HabitsPage })),
+);
+const HabitDetailPage = lazy(() =>
+  import('@/pages/HabitDetailPage').then((m) => ({ default: m.HabitDetailPage })),
+);
+const SettingsPage = lazy(() =>
+  import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
+);
+const AchievementsPage = lazy(() =>
+  import('@/pages/AchievementsPage').then((m) => ({ default: m.AchievementsPage })),
+);
 const TasksFocusPage = lazy(() =>
   import('@/pages/TasksFocusPage').then((m) => ({ default: m.TasksFocusPage })),
 );
@@ -47,12 +58,16 @@ const InsightsPage = lazy(() =>
 const CalendarPage = lazy(() =>
   import('@/pages/CalendarPage').then((m) => ({ default: m.CalendarPage })),
 );
+const SchedulePage = lazy(() =>
+  import('@/pages/SchedulePage').then((m) => ({ default: m.SchedulePage })),
+);
 
 const queryClient = new QueryClient();
 
 function ThemeManager() {
   const themeWorld = useUIStore((s) => s.themeWorld);
   const setThemeWorld = useUIStore((s) => s.setThemeWorld);
+  const setAmbientOverride = useUIStore((s) => s.setAmbientOverride);
   const { userId, profile } = useAuth();
 
   const userSettings = useLiveQuery(
@@ -60,11 +75,15 @@ function ThemeManager() {
     [userId],
   );
 
-  // Restore synced world preference from Supabase-backed user_settings when available
+  // Restore synced world & ambient sound preference from Supabase-backed user_settings
   useEffect(() => {
     const syncedWorld = readThemeWorldFromPrefs(userSettings?.notification_prefs);
     if (syncedWorld && syncedWorld !== themeWorld) {
       setThemeWorld(syncedWorld);
+    }
+    const syncedAmbient = readAmbientFromPrefs(userSettings?.notification_prefs);
+    if (syncedAmbient) {
+      setAmbientOverride(syncedAmbient);
     }
     // Intentionally react only when userSettings changes to avoid fighting local switches
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -142,7 +161,14 @@ export function App() {
                 </ProtectedRoute>
               }
             >
-              <Route index element={<DashboardPage />} />
+              <Route
+                index
+                element={
+                  <Suspense fallback={<PageFallback />}>
+                    <DashboardPage />
+                  </Suspense>
+                }
+              />
               <Route
                 path="tasks"
                 element={
@@ -151,8 +177,22 @@ export function App() {
                   </Suspense>
                 }
               />
-              <Route path="habits" element={<HabitsPage />} />
-              <Route path="habits/:id" element={<HabitDetailPage />} />
+              <Route
+                path="habits"
+                element={
+                  <Suspense fallback={<PageFallback />}>
+                    <HabitsPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="habits/:id"
+                element={
+                  <Suspense fallback={<PageFallback />}>
+                    <HabitDetailPage />
+                  </Suspense>
+                }
+              />
               <Route
                 path="finance"
                 element={
@@ -200,6 +240,14 @@ export function App() {
                 }
               />
               <Route
+                path="schedule"
+                element={
+                  <Suspense fallback={<PageFallback />}>
+                    <SchedulePage />
+                  </Suspense>
+                }
+              />
+              <Route
                 path="insights"
                 element={
                   <Suspense fallback={<PageFallback />}>
@@ -207,8 +255,22 @@ export function App() {
                   </Suspense>
                 }
               />
-              <Route path="achievements" element={<AchievementsPage />} />
-              <Route path="settings/*" element={<SettingsPage />} />
+              <Route
+                path="achievements"
+                element={
+                  <Suspense fallback={<PageFallback />}>
+                    <AchievementsPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="settings/*"
+                element={
+                  <Suspense fallback={<PageFallback />}>
+                    <SettingsPage />
+                  </Suspense>
+                }
+              />
             </Route>
 
             <Route path="*" element={<Navigate to="/" replace />} />

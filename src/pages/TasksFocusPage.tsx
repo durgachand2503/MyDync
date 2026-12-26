@@ -31,10 +31,12 @@ import {
   Pencil,
   Play,
   Plus,
+  Repeat,
   RotateCcw,
   Save,
   Search,
   Sparkles,
+  Timer,
   Trash2,
   Volume2,
   VolumeX,
@@ -72,10 +74,12 @@ import {
 } from '@/lib/dates';
 import {
   buildTaskIcs,
+  getNextRecurrenceIso,
   parseNaturalTask,
   parseTaskNotes,
   serializeTaskNotes,
   type SubtaskItem,
+  type TaskRecurrence,
 } from '@/lib/tasks';
 import { ambientAudio, type AmbientKind } from '@/lib/ambientAudio';
 import { downloadTextFile, uuid } from '@/lib/utils';
@@ -93,6 +97,7 @@ import {
 } from '@/components/ui/primitives';
 import { ProgressRing } from '@/components/charts/ProgressRing';
 import { CalendarPage } from '@/pages/CalendarPage';
+import { SchedulePage } from '@/pages/SchedulePage';
 
 type TaskView = 'today' | 'upcoming' | 'inbox' | 'all' | 'completed';
 
@@ -106,6 +111,7 @@ function SortableTaskRow({
   task,
   today,
   subject,
+  focusMin,
   onToggle,
   onEdit,
   onFocusNow,
@@ -117,6 +123,7 @@ function SortableTaskRow({
   task: Task;
   today: string;
   subject?: { name: string; color: string };
+  focusMin: number;
   onToggle: () => void;
   onEdit: () => void;
   onFocusNow: () => void;
@@ -139,7 +146,7 @@ function SortableTaskRow({
     ? new Date(task.due_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     : null;
   const isOverdue = Boolean(dueDateStr && dueDateStr < today && task.status !== 'done');
-  const { subtasks } = parseTaskNotes(task.notes);
+  const { subtasks, recurrence } = parseTaskNotes(task.notes);
   const subDone = subtasks.filter((s) => s.done).length;
 
   const style: React.CSSProperties = {
@@ -224,6 +231,16 @@ function SortableTaskRow({
                 <ListChecks className="h-3 w-3" /> {subDone}/{subtasks.length}
               </span>
             )}
+            {recurrence !== 'none' && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] px-2 py-0.5 text-[10px] font-semibold capitalize">
+                <Repeat className="h-2.5 w-2.5" /> {recurrence}
+              </span>
+            )}
+            {focusMin > 0 && (
+              <span className="inline-flex items-center gap-1 tabular-nums rounded-full bg-[color-mix(in_srgb,var(--accent-tasks)_14%,transparent)] text-[var(--accent-tasks)] px-2 py-0.5 text-[10px] font-semibold">
+                <Timer className="h-2.5 w-2.5" /> {formatDurationMin(focusMin)}
+              </span>
+            )}
           </div>
         </button>
 
@@ -298,50 +315,56 @@ function SortableTaskRow({
 export function TasksFocusPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const param = searchParams.get('tab');
-  const initialTab: 'tasks' | 'calendar' | 'focus' | 'stats' =
-    param === 'calendar'
-      ? 'calendar'
-      : param === 'focus'
-        ? 'focus'
-        : param === 'stats'
-          ? 'stats'
-          : 'tasks';
-  const [tab, setTab] = useState<'tasks' | 'calendar' | 'focus' | 'stats'>(initialTab);
+  const initialTab: 'tasks' | 'schedule' | 'calendar' | 'focus' | 'stats' =
+    param === 'schedule'
+      ? 'schedule'
+      : param === 'calendar'
+        ? 'calendar'
+        : param === 'focus'
+          ? 'focus'
+          : param === 'stats'
+            ? 'stats'
+            : 'tasks';
+  const [tab, setTab] = useState<'tasks' | 'schedule' | 'calendar' | 'focus' | 'stats'>(initialTab);
 
   useEffect(() => {
     const p = searchParams.get('tab');
-    if (p === 'calendar' || p === 'focus' || p === 'stats' || p === 'tasks') setTab(p);
+    if (p === 'schedule' || p === 'calendar' || p === 'focus' || p === 'stats' || p === 'tasks') {
+      setTab(p);
+    }
   }, [searchParams]);
 
-  const handleTabChange = (next: 'tasks' | 'calendar' | 'focus' | 'stats') => {
+  const handleTabChange = (next: 'tasks' | 'schedule' | 'calendar' | 'focus' | 'stats') => {
     setTab(next);
     setSearchParams(next === 'tasks' ? {} : { tab: next }, { replace: true });
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-4 sm:space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-[1.75rem] font-bold tracking-tight">Tasks & Focus</h1>
-          <p className="text-sm text-[var(--text-muted)]">
-            Capture tasks with natural dates, plan on your calendar, and stay deep with focus.
+          <h1 className="font-display text-2xl sm:text-[1.75rem] font-bold tracking-tight">Tasks & Focus</h1>
+          <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
+            Capture tasks with natural dates, time-block your day, and stay deep with focus.
           </p>
         </div>
         <SegmentedControl
           value={tab}
           onChange={handleTabChange}
           layoutId="tasks-focus-tabs"
-          className="overflow-x-auto max-w-full"
+          className="w-full sm:w-auto grid grid-cols-5 sm:inline-flex"
           options={[
             { value: 'tasks', label: 'Tasks' },
+            { value: 'schedule', label: 'Schedule' },
             { value: 'calendar', label: 'Calendar' },
-            { value: 'focus', label: 'Focus timer' },
-            { value: 'stats', label: 'Study stats' },
+            { value: 'focus', label: 'Focus' },
+            { value: 'stats', label: 'Stats' },
           ]}
         />
       </div>
 
       {tab === 'tasks' && <TasksTab onOpenFocus={() => handleTabChange('focus')} />}
+      {tab === 'schedule' && <SchedulePage embedded />}
       {tab === 'calendar' && <CalendarPage embedded />}
       {tab === 'focus' && <FocusTab />}
       {tab === 'stats' && <StudyStatsTab />}
@@ -351,10 +374,19 @@ export function TasksFocusPage() {
 
 function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
   const { userId } = useAuth();
-  const { tasks, subjects } = useUserData();
+  const { tasks, subjects, focusSessions } = useUserData();
   const { pushToast } = useUIStore();
   const timer = useTimerStore();
   const today = todayLocal();
+
+  const focusMinByTask = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const s of focusSessions) {
+      if (!s.task_id) continue;
+      map.set(s.task_id, (map.get(s.task_id) ?? 0) + s.duration_sec / 60);
+    }
+    return map;
+  }, [focusSessions]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -382,6 +414,7 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
   const [editDueDate, setEditDueDate] = useState('');
   const [editDueTime, setEditDueTime] = useState('');
   const [editSubjectId, setEditSubjectId] = useState('');
+  const [editRecurrence, setEditRecurrence] = useState<TaskRecurrence>('none');
 
   const naturalPreview = useMemo(() => {
     if (!inlineTitle.trim()) return null;
@@ -449,6 +482,7 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
     setEditTitle(task.title);
     setEditNoteText(parsedNotes.text);
     setEditSubtasks(parsedNotes.subtasks);
+    setEditRecurrence(parsedNotes.recurrence);
     setNewSubText('');
     setEditPriority(task.priority);
     setEditStatus(task.status);
@@ -474,7 +508,7 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
     await putAndQueue('tasks', {
       ...editingTask,
       title: editTitle.trim(),
-      notes: serializeTaskNotes(editNoteText, editSubtasks),
+      notes: serializeTaskNotes(editNoteText, editSubtasks, editRecurrence),
       priority: editPriority,
       status: editStatus,
       completed_at: editStatus === 'done' ? editingTask.completed_at ?? new Date().toISOString() : null,
@@ -511,6 +545,32 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
       due_at: new Date(`${tmr}T${timePart}:00`).toISOString(),
     });
     pushToast({ title: 'Snoozed to tomorrow' });
+  };
+
+  const handleToggleWithRecurrence = async (task: Task) => {
+    if (!userId) return;
+    const wasOpen = task.status !== 'done';
+    await toggleTaskComplete(userId, task);
+    if (wasOpen) {
+      const parsed = parseTaskNotes(task.notes);
+      if (parsed.recurrence !== 'none') {
+        const nextDue = getNextRecurrenceIso(task.due_at, parsed.recurrence);
+        const resetSubs = parsed.subtasks.map((s) => ({ ...s, done: false }));
+        await createTask(userId, {
+          title: task.title,
+          priority: task.priority,
+          status: 'todo',
+          due_at: nextDue,
+          subject_id: task.subject_id,
+          notes: serializeTaskNotes(parsed.text, resetSubs, parsed.recurrence),
+        });
+        pushToast({
+          title: `Next ${parsed.recurrence} task scheduled`,
+          description: task.title,
+          variant: 'success',
+        });
+      }
+    }
   };
 
   const handleFocusNow = (task: Task) => {
@@ -701,7 +761,8 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
                     task={task}
                     today={today}
                     subject={subject}
-                    onToggle={() => userId && void toggleTaskComplete(userId, task)}
+                    focusMin={Math.round(focusMinByTask.get(task.id) ?? 0)}
+                    onToggle={() => void handleToggleWithRecurrence(task)}
                     onEdit={() => openEditTask(task)}
                     onFocusNow={() => handleFocusNow(task)}
                     onMoveToday={() => void handleMoveToday(task)}
@@ -779,18 +840,34 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
               />
             </div>
           </div>
-          <div>
-            <Label htmlFor="et-sub">Subject tag</Label>
-            <Select
-              id="et-sub"
-              value={editSubjectId}
-              onChange={(e) => setEditSubjectId(e.target.value)}
-            >
-              <option value="">None</option>
-              {subjects.map((s) => (
-                <option key={s.id} value={s.id}>{s.name}</option>
-              ))}
-            </Select>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="et-sub">Subject tag</Label>
+              <Select
+                id="et-sub"
+                value={editSubjectId}
+                onChange={(e) => setEditSubjectId(e.target.value)}
+              >
+                <option value="">None</option>
+                {subjects.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="et-repeat">Repeat</Label>
+              <Select
+                id="et-repeat"
+                value={editRecurrence}
+                onChange={(e) => setEditRecurrence(e.target.value as TaskRecurrence)}
+              >
+                <option value="none">Does not repeat</option>
+                <option value="daily">Daily</option>
+                <option value="weekdays">Weekdays (Mon–Fri)</option>
+                <option value="weekly">Weekly</option>
+                <option value="monthly">Monthly</option>
+              </Select>
+            </div>
           </div>
           <div>
             <Label htmlFor="et-notes">Notes</Label>

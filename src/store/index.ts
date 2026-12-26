@@ -2,7 +2,13 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { FocusMode, ThemeMode } from '@/types';
 import { uuid } from '@/lib/utils';
-import { getSavedThemeWorld, saveThemeWorld, type ThemeWorld } from '@/themes/themes';
+import {
+  getSavedAmbientOverride,
+  getSavedThemeWorld,
+  saveAmbientOverride,
+  saveThemeWorld,
+  type ThemeWorld,
+} from '@/themes/themes';
 
 export interface ToastItem {
   id: string;
@@ -13,11 +19,71 @@ export interface ToastItem {
   onUndo?: () => void;
 }
 
+export type DashboardWidgetKey =
+  | 'briefing'
+  | 'rings'
+  | 'agenda'
+  | 'habits'
+  | 'hydration'
+  | 'sleep'
+  | 'mood'
+  | 'focus'
+  | 'money'
+  | 'breathe';
+
+export const DASHBOARD_WIDGET_LABELS: Array<{ key: DashboardWidgetKey; label: string }> = [
+  { key: 'briefing', label: 'Daily Briefing' },
+  { key: 'rings', label: 'Life Balance Rings' },
+  { key: 'agenda', label: "Today's Agenda" },
+  { key: 'habits', label: "Today's Habits" },
+  { key: 'hydration', label: 'Hydration' },
+  { key: 'sleep', label: 'Sleep' },
+  { key: 'mood', label: 'Mood & Energy' },
+  { key: 'focus', label: 'Study & Focus' },
+  { key: 'money', label: 'Money Snapshot' },
+  { key: 'breathe', label: 'Box Breathing' },
+];
+
+const DEFAULT_DASHBOARD_WIDGETS: Record<DashboardWidgetKey, boolean> = {
+  briefing: true,
+  rings: true,
+  agenda: true,
+  habits: true,
+  hydration: true,
+  sleep: true,
+  mood: true,
+  focus: true,
+  money: true,
+  breathe: true,
+};
+
+const WIDGETS_STORAGE_KEY = 'mydync-dashboard-widgets';
+
+function loadDashboardWidgets(): Record<DashboardWidgetKey, boolean> {
+  try {
+    const raw = localStorage.getItem(WIDGETS_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_DASHBOARD_WIDGETS };
+    const parsed = JSON.parse(raw) as Partial<Record<DashboardWidgetKey, boolean>>;
+    return { ...DEFAULT_DASHBOARD_WIDGETS, ...parsed };
+  } catch {
+    return { ...DEFAULT_DASHBOARD_WIDGETS };
+  }
+}
+
 interface UIState {
   theme: ThemeMode;
   setTheme: (theme: ThemeMode) => void;
   themeWorld: ThemeWorld;
   setThemeWorld: (world: ThemeWorld) => void;
+  ambientOverride: string; // 'auto' or AmbientKind
+  setAmbientOverride: (ambient: string) => void;
+  ambientVolume: number;
+  setAmbientVolume: (vol: number) => void;
+  ambiencePlaying: boolean;
+  setAmbiencePlaying: (playing: boolean) => void;
+  dashboardWidgets: Record<DashboardWidgetKey, boolean>;
+  toggleDashboardWidget: (key: DashboardWidgetKey) => void;
+  resetDashboardWidgets: () => void;
   themeShowcaseOpen: boolean;
   setThemeShowcaseOpen: (open: boolean) => void;
   quickAddOpen: boolean;
@@ -53,6 +119,50 @@ export const useUIStore = create<UIState>((set) => ({
   setThemeWorld: (themeWorld) => {
     saveThemeWorld(themeWorld);
     set({ themeWorld });
+  },
+  ambientOverride: getSavedAmbientOverride(),
+  setAmbientOverride: (ambientOverride) => {
+    saveAmbientOverride(ambientOverride);
+    set({ ambientOverride });
+  },
+  ambientVolume: 0.22,
+  setAmbientVolume: (ambientVolume) => set({ ambientVolume: Math.max(0.02, Math.min(0.6, ambientVolume)) }),
+  ambiencePlaying: (() => {
+    try {
+      const saved = localStorage.getItem('mydync-ambience-enabled');
+      if (saved === 'false') return false;
+    } catch {
+      // ignore storage errors
+    }
+    return true;
+  })(),
+  setAmbiencePlaying: (ambiencePlaying) => {
+    try {
+      localStorage.setItem('mydync-ambience-enabled', String(ambiencePlaying));
+    } catch {
+      // ignore storage errors
+    }
+    set({ ambiencePlaying });
+  },
+  dashboardWidgets: loadDashboardWidgets(),
+  toggleDashboardWidget: (key) =>
+    set((s) => {
+      const next = { ...s.dashboardWidgets, [key]: !s.dashboardWidgets[key] };
+      try {
+        localStorage.setItem(WIDGETS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return { dashboardWidgets: next };
+    }),
+  resetDashboardWidgets: () => {
+    const next = { ...DEFAULT_DASHBOARD_WIDGETS };
+    try {
+      localStorage.setItem(WIDGETS_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+    set({ dashboardWidgets: next });
   },
   themeShowcaseOpen: false,
   setThemeShowcaseOpen: (themeShowcaseOpen) => set({ themeShowcaseOpen }),

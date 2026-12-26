@@ -29,6 +29,8 @@ import {
   EyeOff,
   Flame,
   GripVertical,
+  LayoutGrid,
+  List,
   Minus,
   Moon,
   Pencil,
@@ -498,6 +500,7 @@ export function HabitsPage() {
   const [routineFilter, setRoutineFilter] = useState<'all' | HabitRoutine>('all');
   const [hideCompleted, setHideCompleted] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
+  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
   const [slipTarget, setSlipTarget] = useState<{ habit: Habit; date: string } | null>(null);
@@ -881,6 +884,28 @@ export function HabitsPage() {
             </div>
 
             <div className="flex items-center gap-2">
+              <div className="inline-flex rounded-full border border-[var(--border)] bg-[var(--surface-alt)]/65 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('list')}
+                  aria-label="List view"
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold cursor-pointer transition-colors ${
+                    viewMode === 'list' ? 'bg-[var(--surface)] text-[var(--text)] shadow-xs' : 'text-[var(--text-muted)]'
+                  }`}
+                >
+                  <List className="h-3.5 w-3.5" /> List
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('grid')}
+                  aria-label="Weekly grid view"
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold cursor-pointer transition-colors ${
+                    viewMode === 'grid' ? 'bg-[var(--surface)] text-[var(--text)] shadow-xs' : 'text-[var(--text-muted)]'
+                  }`}
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" /> Week
+                </button>
+              </div>
               <Chip
                 active={hideCompleted}
                 accent="var(--primary)"
@@ -900,8 +925,74 @@ export function HabitsPage() {
             </div>
           </div>
 
+          {/* Week Matrix Grid View */}
+          {viewMode === 'grid' && (
+            <Card className="p-4 sm:p-5 overflow-x-auto">
+              <table className="w-full min-w-[540px] text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[var(--border)]">
+                    <th className="py-2 pr-3 text-xs font-semibold text-[var(--text-muted)]">Habit</th>
+                    {Array.from({ length: 7 }, (_, i) => shiftDateStr(today, i - 6)).map((d) => (
+                      <th
+                        key={d}
+                        className={`py-2 px-1 text-center text-[11px] font-num ${
+                          d === today ? 'font-bold text-[var(--primary)]' : 'text-[var(--text-muted)]'
+                        }`}
+                      >
+                        <div>{WEEKDAY_LABELS[dayOfWeekFromDateStr(d)]}</div>
+                        <div className="text-[10px] opacity-75">{d.slice(8)}</div>
+                      </th>
+                    ))}
+                    <th className="py-2 pl-3 text-right text-xs font-semibold text-[var(--text-muted)]">
+                      Streak
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border)]">
+                  {habits.map((h) => (
+                    <tr key={h.id} className="hover:bg-[var(--surface-alt)]/40 transition-colors">
+                      <td className="py-2.5 pr-3">
+                        <Link
+                          to={`/habits/${h.id}`}
+                          className="text-sm font-semibold hover:text-[var(--primary)] truncate block max-w-[180px]"
+                        >
+                          {h.name}
+                        </Link>
+                      </td>
+                      {Array.from({ length: 7 }, (_, i) => shiftDateStr(today, i - 6)).map((d) => {
+                        const log = habitLogs.find((l) => l.habit_id === h.id && l.log_date === d);
+                        const done = isHabitDoneForDay(h, log);
+                        const accent = h.color || '#10B981';
+                        return (
+                          <td key={d} className="py-2.5 px-1 text-center">
+                            <button
+                              type="button"
+                              aria-label={`Toggle ${h.name} on ${d}`}
+                              onClick={() => void handleToggleDate(h, d)}
+                              className="mx-auto flex h-7 w-7 items-center justify-center rounded-full border transition-all cursor-pointer active:scale-90"
+                              style={{
+                                backgroundColor: done ? accent : 'transparent',
+                                borderColor: done ? accent : 'var(--border-strong)',
+                                color: done ? '#fff' : 'transparent',
+                              }}
+                            >
+                              <Check className="h-3.5 w-3.5" strokeWidth={2.75} />
+                            </button>
+                          </td>
+                        );
+                      })}
+                      <td className="py-2.5 pl-3 text-right">
+                        <StreakBadge count={h.current_streak} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Card>
+          )}
+
           {/* Routine sections */}
-          <div className="space-y-6">
+          <div className={viewMode === 'grid' ? 'hidden' : 'space-y-6'}>
             {visibleRoutines.map(({ key, label, icon: Icon, tint }) => {
               const allInRoutine = habits.filter((h) => h.routine === key);
               const list = hideCompleted

@@ -468,3 +468,114 @@ export async function addSubject(userId: string, name: string, color: string): P
     deleted_at: null,
   });
 }
+
+/**
+ * Safely merges duplicate finance categories (same kind + lowercased name) and
+ * duplicate subjects (same lowercased name). Re-points existing transactions,
+ * budget items, tasks, and focus sessions to the oldest canonical record before
+ * soft-deleting duplicates so cleanup syncs across Supabase and all devices.
+ */
+export async function dedupeCategoriesAndSubjects(
+  userId: string,
+): Promise<{ removedCategories: number; removedSubjects: number }> {
+  let removedCategories = 0;
+  let removedSubjects = 0;
+
+  // 1. Dedupe transaction_categories
+  const activeCats = (
+    await db.transaction_categories.where('user_id').equals(userId).toArray()
+  )
+    .filter((c) => !c.deleted_at)
+    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+
+  const catGroups = new Map<string, TransactionCategory[]>();
+  for (const cat of activeCats) {
+    const key = `${cat.kind}::${cat.name.trim().toLowerCase()}`;
+    const list = catGroups.get(key) ?? [];
+    list.push(cat);
+    catGroups.set(key, list);
+  }
+
+  const catRemap = new Map<string, string>();
+  for (const group of catGroups.values()) {
+    if (group.length <= 1) continue;
+    const keeper = group[0];
+    for (let i = 1; i < group.length; i++) {
+      catRemap.set(group[i].id, keeper.id);
+    }
+  }
+
+  if (catRemap.size > 0) {
+    const txRows = await db.transactions.where('user_id').equals(userId).toArray();
+    for (const tx of txRows) {
+      if (!tx.deleted_at && tx.category_id && catRemap.has(tx.category_id)) {
+        await putAndQueue('transactions', { ...tx, category_id: catRemap.get(tx.category_id)! });
+      }
+    }
+    const biRows = await db.budget_items.where('user_id').equals(userId).toArray();
+    for (const bi of biRows) {
+      if (!bi.deleted_at && catRemap.has(bi.category_id)) {
+        const targetCatId = catRemap.get(bi.category_id)!;
+        const alreadyExists = biRows.some(
+          (other) =>
+            !other.deleted_at &&
+            other.budget_id === bi.budget_id &&
+            other.category_id === targetCatId &&
+            other.id !== bi.id,
+        );
+        if (alreadyExists) {
+          await softDeleteAndQueue('budget_items', bi.id);
+        } else {
+          await putAndQueue('budget_items', { ...bi, category_id: targetCatId });
+        }
+      }
+    }
+    for (const dupId of catRemap.keys()) {
+      await softDeleteAndQueue('transaction_categories', dupId);
+      removedCategories += 1;
+    }
+  }
+
+  // 2. Dedupe subjects
+  const activeSubs = (await db.subjects.where('user_id').equals(userId).toArray())
+    .filter((s) => !s.deleted_at)
+    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+
+  const subGroups = new Map<string, Subject[]>();
+  for (const sub of activeSubs) {
+    const key = sub.name.trim().toLowerCase();
+    const list = subGroups.get(key) ?? [];
+    list.push(sub);
+    subGroups.set(key, list);
+  }
+
+  const subRemap = new Map<string, string>();
+  for (const group of subGroups.values()) {
+    if (group.length <= 1) continue;
+    const keeper = group[0];
+    for (let i = 1; i < group.length; i++) {
+      subRemap.set(group[i].id, keeper.id);
+    }
+  }
+
+  if (subRemap.size > 0) {
+    const taskRows = await db.tasks.where('user_id').equals(userId).toArray();
+    for (const t of taskRows) {
+      if (!t.deleted_at && t.subject_id && subRemap.has(t.subject_id)) {
+        await putAndQueue('tasks', { ...t, subject_id: subRemap.get(t.subject_id)! });
+      }
+    }
+    const focusRows = await db.focus_sessions.where('user_id').equals(userId).toArray();
+    for (const f of focusRows) {
+      if (!f.deleted_at && f.subject_id && subRemap.has(f.subject_id)) {
+        await putAndQueue('focus_sessions', { ...f, subject_id: subRemap.get(f.subject_id)! });
+      }
+    }
+    for (const dupId of subRemap.keys()) {
+      await softDeleteAndQueue('subjects', dupId);
+      removedSubjects += 1;
+    }
+  }
+
+  return { removedCategories, removedSubjects };
+}

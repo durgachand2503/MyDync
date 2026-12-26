@@ -40,6 +40,8 @@ import { WaterFillBackground } from '@/components/ui/WaterFillBackground';
 import { LivingSceneBanner } from '@/components/scene/LivingSceneBanner';
 import { BalanceRings, type BalanceRingItem } from '@/components/charts/BalanceRings';
 import { BreatheWidget } from '@/components/cards/BreatheWidget';
+import { DailyBriefingCard } from '@/components/cards/DailyBriefingCard';
+import { ThemeCharacter } from '@/components/scene/ThemeCharacter';
 
 const cardAnim = (idx: number) => ({
   initial: { opacity: 0, y: 12 },
@@ -94,10 +96,12 @@ export function DashboardPage() {
     waterLogs,
     sleepLogs,
     moodLogs,
+    diaryEntries,
     transactions,
     budgets,
   } = useUserData();
-  const { openQuickAdd, pushToast } = useUIStore();
+  const { openQuickAdd, pushToast, themeWorld, dashboardWidgets } = useUIStore();
+  const show = (k: keyof typeof dashboardWidgets) => dashboardWidgets[k] !== false;
   const [habitFilter, setHabitFilter] = useState<HabitFilter>('all');
 
   const today = todayLocal();
@@ -319,19 +323,35 @@ export function DashboardPage() {
         xp={profile?.xp ?? 0}
       />
 
+      {show('briefing') && (
+        <DailyBriefingCard
+          today={today}
+          habits={habits}
+          habitLogs={habitLogs}
+          tasks={tasks}
+          moodLogs={moodLogs}
+          diaryEntries={diaryEntries}
+          waterPct={stats.waterPct}
+        />
+      )}
+
       {/* 12-COLUMN BALANCED BENTO GRID */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-        {/* ROW 1 — CONCENTRIC BALANCE RINGS (8 cols) */}
-        <motion.div {...cardAnim(0)} className="md:col-span-12 lg:col-span-8">
+        {/* ROW 1 — CONCENTRIC BALANCE RINGS */}
+        {show('rings') && (
+        <motion.div {...cardAnim(0)} className={show('agenda') ? 'md:col-span-12 lg:col-span-8' : 'md:col-span-12'}>
           <Card className="p-6 h-full flex flex-col justify-between gap-4">
             <div className="flex items-center justify-between gap-3">
-              <div>
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                  Life Balance Rings
-                </h2>
-                <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                  Hover or tap any ring to inspect your daily pillar.
-                </p>
+              <div className="flex items-center gap-2.5 min-w-0">
+                <ThemeCharacter world={themeWorld} size={36} className="hidden sm:inline-flex" />
+                <div>
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    Life Balance Rings
+                  </h2>
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                    Hover or tap any ring to inspect your daily pillar.
+                  </p>
+                </div>
               </div>
               <Link
                 to="/insights"
@@ -348,15 +368,20 @@ export function DashboardPage() {
             />
           </Card>
         </motion.div>
+        )}
 
-        {/* ROW 1 — TODAY'S AGENDA (4 cols) */}
-        <motion.div {...cardAnim(1)} className="md:col-span-12 lg:col-span-4">
+        {/* ROW 1 — TODAY'S AGENDA */}
+        {show('agenda') && (
+        <motion.div {...cardAnim(1)} className={show('rings') ? 'md:col-span-12 lg:col-span-4' : 'md:col-span-12'}>
           <Card className="p-6 h-full flex flex-col justify-between gap-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 Today&apos;s Agenda
               </h2>
               <div className="flex items-center gap-2.5 text-xs font-semibold">
+                <Link to="/schedule" className="text-[var(--text-muted)] hover:text-[var(--text)]">
+                  Schedule
+                </Link>
                 <Link to="/calendar" className="text-[var(--text-muted)] hover:text-[var(--text)]">
                   Calendar
                 </Link>
@@ -427,12 +452,15 @@ export function DashboardPage() {
             </Link>
           </Card>
         </motion.div>
+        )}
 
         {/* ROW 2 — TACTILE HABIT TILES WITH SLIDING FILTER PILL (12 cols) */}
+        {show('habits') && (
         <motion.div {...cardAnim(2)} className="md:col-span-12">
           <Card className="p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
+                <ThemeCharacter world={themeWorld} size={30} />
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                   Today&apos;s Habits
                 </h2>
@@ -535,8 +563,10 @@ export function DashboardPage() {
             )}
           </Card>
         </motion.div>
+        )}
 
-        {/* ROW 3 — HYDRATION (4 cols, true 0%–100% liquid fill!) */}
+        {/* ROW 3 — HYDRATION (true 0%–100% liquid fill!) */}
+        {show('hydration') && (
         <motion.div {...cardAnim(3)} className="md:col-span-4">
           <Card
             className={`relative overflow-hidden p-6 h-full flex flex-col justify-between gap-4 ${
@@ -581,8 +611,10 @@ export function DashboardPage() {
             </div>
           </Card>
         </motion.div>
+        )}
 
-        {/* ROW 3 — SLEEP (4 cols) */}
+        {/* ROW 3 — SLEEP */}
+        {show('sleep') && (
         <motion.div {...cardAnim(4)} className="md:col-span-4">
           <Link
             to="/wellness"
@@ -633,8 +665,10 @@ export function DashboardPage() {
             )}
           </Link>
         </motion.div>
+        )}
 
-        {/* ROW 3 — MOOD & ENERGY (4 cols) */}
+        {/* ROW 3 — MOOD & ENERGY */}
+        {show('mood') && (
         <motion.div {...cardAnim(5)} className="md:col-span-4">
           <Card className="p-6 h-full flex flex-col justify-between gap-4">
             <div className="flex items-center justify-between">
@@ -692,10 +726,13 @@ export function DashboardPage() {
             )}
           </Card>
         </motion.div>
+        )}
 
-        {/* ROW 4 — COMPACT STUDY & FOCUS + MONEY SNAPSHOT (5 cols stacked) & BOX BREATHING (7 cols) */}
-        <motion.div {...cardAnim(6)} className="md:col-span-5 flex flex-col gap-4">
+        {/* ROW 4 — COMPACT STUDY & FOCUS + MONEY SNAPSHOT & BOX BREATHING */}
+        {(show('focus') || show('money')) && (
+        <motion.div {...cardAnim(6)} className={show('breathe') ? 'md:col-span-5 flex flex-col gap-4' : 'md:col-span-12 grid grid-cols-1 md:grid-cols-2 gap-4'}>
           {/* Compact Study & Focus */}
+          {show('focus') && (
           <Card className="p-4 sm:px-5 sm:py-4 flex-1 flex flex-col justify-between gap-2.5">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -732,8 +769,10 @@ export function DashboardPage() {
               </div>
             </div>
           </Card>
+          )}
 
           {/* Compact Money Snapshot */}
+          {show('money') && (
           <Link
             to="/finance"
             className="card-surface p-4 sm:px-5 sm:py-4 flex-1 flex flex-col justify-between gap-2.5"
@@ -780,12 +819,16 @@ export function DashboardPage() {
               </p>
             </div>
           </Link>
+          )}
         </motion.div>
+        )}
 
-        {/* BOX BREATHING RESET (7 cols) */}
-        <motion.div {...cardAnim(7)} className="md:col-span-7">
+        {/* BOX BREATHING RESET */}
+        {show('breathe') && (
+        <motion.div {...cardAnim(7)} className={show('focus') || show('money') ? 'md:col-span-7' : 'md:col-span-12'}>
           <BreatheWidget />
         </motion.div>
+        )}
       </div>
     </div>
   );

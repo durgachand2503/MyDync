@@ -11,7 +11,6 @@ import {
   Download,
   Lock,
   LogOut,
-  Moon,
   Palette,
   Pencil,
   Plus,
@@ -19,7 +18,6 @@ import {
   Shield,
   SlidersHorizontal,
   Sparkles,
-  Sun,
   Tag,
   Target,
   Trash2,
@@ -31,17 +29,17 @@ import { db } from '@/db';
 import {
   addFinanceCategory,
   addSubject,
+  dedupeCategoriesAndSubjects,
   putAndQueue,
   restoreSoftDeleted,
   softDeleteAndQueue,
 } from '@/db/actions';
-import { useTimerStore, useUIStore } from '@/store';
+import { DASHBOARD_WIDGET_LABELS, useTimerStore, useUIStore } from '@/store';
 import {
-  THEME_LIST,
-  applyThemeWorldToDom,
+  readAmbientFromPrefs,
   readThemeWorldFromPrefs,
+  withAmbientPref,
   withThemeWorldPref,
-  type ThemeWorld,
 } from '@/themes/themes';
 import { runSyncNow, SYNC_TABLES } from '@/sync/engine';
 import { levelFromXp } from '@/lib/analytics';
@@ -60,10 +58,13 @@ import type { TransactionCategory, TransactionType, WaterUnit } from '@/types';
 import { Button, Card, Input, Label, Modal, Select } from '@/components/ui/primitives';
 import { ProgressRing } from '@/components/charts/ProgressRing';
 import { clearPinSession, hasConfiguredPin, PIN_HASH_KEY } from '@/components/ui/PinGate';
+import { ThemesSettingsTab } from '@/components/settings/ThemesSettingsTab';
+import { NotificationsSettingsTab } from '@/components/settings/NotificationsSettingsTab';
 import { THEMES } from '@/themes/themes';
 
 type SettingsTab =
   | 'general'
+  | 'themes'
   | 'goals'
   | 'categories'
   | 'calendar'
@@ -73,21 +74,13 @@ type SettingsTab =
 
 const TABS: Array<{ key: SettingsTab; label: string; icon: typeof SlidersHorizontal }> = [
   { key: 'general', label: 'General', icon: SlidersHorizontal },
+  { key: 'themes', label: 'Themes', icon: Palette },
   { key: 'goals', label: 'Goals & Timer', icon: Target },
   { key: 'categories', label: 'Categories', icon: Tag },
   { key: 'calendar', label: 'Calendar', icon: Calendar },
   { key: 'notifications', label: 'Notifications', icon: Bell },
   { key: 'security', label: 'Security', icon: Lock },
   { key: 'data', label: 'Data & Backup', icon: Database },
-];
-
-const ACCENT_OPTIONS = [
-  { key: 'indigo', label: 'Indigo', swatch: '#5B5BD6' },
-  { key: 'emerald', label: 'Emerald', swatch: '#2FB67C' },
-  { key: 'sky', label: 'Sky', swatch: '#3AA7E8' },
-  { key: 'amber', label: 'Amber', swatch: '#D98218' },
-  { key: 'rose', label: 'Rose', swatch: '#E5648B' },
-  { key: 'violet', label: 'Violet', swatch: '#8E4EC6' },
 ];
 
 const CATEGORY_COLORS = [
@@ -120,16 +113,6 @@ const TIMEZONE_OPTIONS = [
   'UTC',
 ];
 
-const NOTIFICATION_TOPICS: Array<{ key: string; label: string; description: string }> = [
-  { key: 'habits', label: 'Habit reminders', description: 'Gentle nudges for scheduled habits' },
-  { key: 'water', label: 'Hydration reminders', description: 'Spaced reminders until you hit your goal' },
-  { key: 'tasks', label: 'Task due alerts', description: 'Heads up before tasks are due' },
-  { key: 'focus', label: 'Focus timer phases', description: 'When a Pomodoro or break finishes' },
-  { key: 'mood', label: 'Daily mood check-in', description: 'One quiet prompt to log mood & energy' },
-  { key: 'budget', label: 'Budget alerts', description: 'Warn at 80% and 100% of monthly limits' },
-  { key: 'weekly_review', label: 'Weekly review', description: 'Sunday summary of your week' },
-];
-
 function getNotifPermission(): NotificationPermission | 'unsupported' {
   if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
   return Notification.permission;
@@ -142,7 +125,9 @@ export function SettingsPage() {
   const {
     theme,
     themeWorld,
-    setThemeWorld,
+    dashboardWidgets,
+    toggleDashboardWidget,
+    resetDashboardWidgets,
     setThemeShowcaseOpen,
     syncStatus,
     lastSyncedAt,
@@ -179,11 +164,20 @@ export function SettingsPage() {
   const [weekStart, setWeekStart] = useState<0 | 1>(profile?.week_start ?? 1);
   const [timezone, setTimezone] = useState(profile?.timezone ?? getBrowserTimezone());
   const [savingGeneral, setSavingGeneral] = useState(false);
+  const [editingGeneral, setEditingGeneral] = useState(false);
 
   // Goals & timer state
   const [waterGoal, setWaterGoal] = useState(String(settings?.water_goal_ml ?? 2000));
   const [sleepGoal, setSleepGoal] = useState(String((settings?.sleep_goal_min ?? 480) / 60));
   const [studyGoal, setStudyGoal] = useState(String(settings?.study_goal_min ?? 120));
+  const [editingGoals, setEditingGoals] = useState(false);
+
+  const [editingTimer, setEditingTimer] = useState(false);
+  const [draftFocusMin, setDraftFocusMin] = useState(String(timer.focusMinutes));
+  const [draftShortMin, setDraftShortMin] = useState(String(timer.shortBreakMinutes));
+  const [draftLongMin, setDraftLongMin] = useState(String(timer.longBreakMinutes));
+  const [draftSound, setDraftSound] = useState(timer.soundEnabled);
+  const [draftWake, setDraftWake] = useState(timer.wakeLockEnabled);
   const [consistency, setConsistency] = useState(String(settings?.consistency_threshold ?? 80));
 
   // Notification state
@@ -211,6 +205,20 @@ export function SettingsPage() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deleting, setDeleting] = useState(false);
+
+  // Backup preview state
+  const [pendingImport, setPendingImport] = useState<{
+    fileName: string;
+    parsed: Record<string, unknown[]>;
+    counts: Array<{ table: string; count: number }>;
+  } | null>(null);
+  const [lastBackupAt, setLastBackupAt] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem('mydync-last-backup-at');
+    } catch {
+      return null;
+    }
+  });
 
   useEffect(() => {
     if (profile) {
@@ -274,22 +282,19 @@ export function SettingsPage() {
     });
     await refreshProfile();
     setSavingGeneral(false);
+    setEditingGeneral(false);
     pushToast({ title: 'Preferences saved', variant: 'success' });
   };
 
-  const handleThemeWorldPick = async (world: ThemeWorld) => {
-    setThemeWorld(world);
-    applyThemeWorldToDom(world);
-    if (settings) {
-      await putAndQueue('user_settings', {
-        ...settings,
-        notification_prefs: withThemeWorldPref(settings.notification_prefs, world),
-      });
+  const handleCancelGeneral = () => {
+    if (profile) {
+      setDisplayName(profile.display_name);
+      setCurrency(profile.currency);
+      setUnits(profile.units);
+      setWeekStart(profile.week_start);
+      setTimezone(profile.timezone || getBrowserTimezone());
     }
-    pushToast({
-      title: `Theme set to ${THEME_LIST.find((t) => t.id === world)?.name ?? world}`,
-      variant: 'success',
-    });
+    setEditingGeneral(false);
   };
 
   const handleAccentQuickPick = async (nextAccent: string) => {
@@ -312,7 +317,40 @@ export function SettingsPage() {
       study_goal_min: Math.max(15, Number(studyGoal) || 120),
       consistency_threshold: Math.min(100, Math.max(1, Number(consistency) || 80)),
     });
+    setEditingGoals(false);
     pushToast({ title: 'Daily goals updated', variant: 'success' });
+  };
+
+  const handleCancelGoals = () => {
+    if (settings) {
+      setWaterGoal(String(settings.water_goal_ml));
+      setSleepGoal(String(settings.sleep_goal_min / 60));
+      setStudyGoal(String(settings.study_goal_min));
+      setConsistency(String(settings.consistency_threshold));
+    }
+    setEditingGoals(false);
+  };
+
+  const handleStartEditTimer = () => {
+    setDraftFocusMin(String(timer.focusMinutes));
+    setDraftShortMin(String(timer.shortBreakMinutes));
+    setDraftLongMin(String(timer.longBreakMinutes));
+    setDraftSound(timer.soundEnabled);
+    setDraftWake(timer.wakeLockEnabled);
+    setEditingTimer(true);
+  };
+
+  const handleSaveTimer = (e: React.FormEvent) => {
+    e.preventDefault();
+    timer.setConfig({
+      focusMinutes: Math.max(5, Math.min(120, Number(draftFocusMin) || 25)),
+      shortBreakMinutes: Math.max(1, Math.min(30, Number(draftShortMin) || 5)),
+      longBreakMinutes: Math.max(5, Math.min(60, Number(draftLongMin) || 15)),
+      soundEnabled: draftSound,
+      wakeLockEnabled: draftWake,
+    });
+    setEditingTimer(false);
+    pushToast({ title: 'Timer defaults saved', variant: 'success' });
   };
 
   const handleAddCategory = async (e: React.FormEvent) => {
@@ -394,16 +432,30 @@ export function SettingsPage() {
     pushToast({ title: 'All calendar feed links revoked', variant: 'success' });
   };
 
-  const handleSaveNotifications = async () => {
+  const handleSaveNotifications = async (override?: {
+    quietStart?: string;
+    quietEnd?: string;
+    notifPrefs?: Record<string, boolean>;
+  }) => {
     if (!settings) return;
+    const qStart = override?.quietStart ?? quietStart;
+    const qEnd = override?.quietEnd ?? quietEnd;
+    const rawPrefs = override?.notifPrefs ?? notifPrefs;
     const existingWorld = readThemeWorldFromPrefs(settings.notification_prefs);
-    const nextPrefs = existingWorld
-      ? withThemeWorldPref(notifPrefs, existingWorld)
-      : notifPrefs;
+    const existingAmbient = readAmbientFromPrefs(settings.notification_prefs);
+    let nextPrefs = existingWorld
+      ? withThemeWorldPref(rawPrefs, existingWorld)
+      : rawPrefs;
+    if (existingAmbient) {
+      nextPrefs = withAmbientPref(nextPrefs, existingAmbient);
+    }
+    setQuietStart(qStart);
+    setQuietEnd(qEnd);
+    setNotifPrefs(rawPrefs);
     await putAndQueue('user_settings', {
       ...settings,
-      quiet_hours_start: quietStart || null,
-      quiet_hours_end: quietEnd || null,
+      quiet_hours_start: qStart || null,
+      quiet_hours_end: qEnd || null,
       notification_prefs: nextPrefs,
     });
     pushToast({ title: 'Notification settings saved', variant: 'success' });
@@ -455,6 +507,13 @@ export function SettingsPage() {
       dump[table.name] = await table.toArray();
     }
     downloadTextFile('mydync-backup.json', JSON.stringify(dump, null, 2));
+    const nowIso = new Date().toISOString();
+    try {
+      localStorage.setItem('mydync-last-backup-at', nowIso);
+    } catch {
+      // ignore storage errors
+    }
+    setLastBackupAt(nowIso);
     pushToast({ title: 'JSON backup downloaded', variant: 'success' });
   };
 
@@ -478,6 +537,30 @@ export function SettingsPage() {
     try {
       const text = await file.text();
       const parsed = JSON.parse(text) as Record<string, unknown[]>;
+      const counts = db.tables
+        .filter((t) => t.name !== 'outbox' && t.name !== 'sync_meta')
+        .map((t) => ({
+          table: t.name,
+          count: Array.isArray(parsed[t.name]) ? parsed[t.name].length : 0,
+        }))
+        .filter((c) => c.count > 0);
+      if (counts.length === 0) {
+        pushToast({ title: 'No restorable records found in this JSON file.', variant: 'danger' });
+        return;
+      }
+      setPendingImport({ fileName: file.name, parsed, counts });
+    } catch {
+      pushToast({
+        title: 'Could not read file. Make sure it is a valid JSON export.',
+        variant: 'danger',
+      });
+    }
+  };
+
+  const confirmImportJson = async () => {
+    if (!pendingImport) return;
+    try {
+      const { parsed } = pendingImport;
       const syncable = new Set<string>(SYNC_TABLES);
       const now = new Date().toISOString();
       for (const table of db.tables) {
@@ -502,12 +585,10 @@ export function SettingsPage() {
       if (userId && !isLocalPreview) {
         void runSyncNow(userId, { fullRepair: true });
       }
+      setPendingImport(null);
       pushToast({ title: 'Backup imported and queued to sync', variant: 'success' });
     } catch {
-      pushToast({
-        title: 'Could not import file. Make sure it is a valid JSON export.',
-        variant: 'danger',
-      });
+      pushToast({ title: 'Import failed — please verify your backup file.', variant: 'danger' });
     }
   };
 
@@ -550,7 +631,7 @@ export function SettingsPage() {
           className="inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-2 text-xs font-semibold text-[var(--text)] hover:border-[var(--primary)] shadow-xs transition-colors cursor-pointer min-h-[38px]"
         >
           <Palette className="h-3.5 w-3.5 text-[var(--primary)]" />
-          Explore 6 Themes
+          Explore 19 Themes
         </motion.button>
       </div>
 
@@ -676,337 +757,484 @@ export function SettingsPage() {
           transition={{ duration: 0.2 }}
           className="min-w-0 space-y-5"
         >
+          {activeTab === 'themes' && (
+            <ThemesSettingsTab
+              accent={accent}
+              onPickAccent={(k) => void handleAccentQuickPick(k)}
+            />
+          )}
+
           {activeTab === 'general' && (
             <div className="space-y-5">
-              {/* 5-World Theme Studio Card */}
-              <Card className="p-5 sm:p-6 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="font-display text-lg font-bold flex items-center gap-2">
-                      <Palette className="h-4.5 w-4.5 text-[var(--primary)]" />
-                      Theme Studio
-                    </h2>
-                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                      6 handcrafted worlds — three daylight and three dark, each transforming typography, surfaces, parallax headers, and motion.
-                    </p>
-                  </div>
-                  <span className="rounded-full bg-[var(--surface-alt)] px-3 py-1 text-[11px] font-semibold font-num text-[var(--text-muted)]">
-                    Active: {currentWorldMeta.name}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
-                  {THEME_LIST.map((w) => {
-                    const active = themeWorld === w.id;
-                    return (
-                      <motion.button
-                        key={w.id}
-                        type="button"
-                        whileHover={{ y: -2 }}
-                        whileTap={{ scale: 0.97 }}
-                        onClick={() => void handleThemeWorldPick(w.id)}
-                        aria-pressed={active}
-                        className={`group text-left overflow-hidden rounded-[20px] border transition-all cursor-pointer flex flex-col ${
-                          active
-                            ? 'border-[var(--primary)] ring-2 ring-[var(--primary)]/28 shadow-[0_12px_28px_-14px_color-mix(in_srgb,var(--primary)_55%,transparent)]'
-                            : 'border-[var(--border)] hover:border-[var(--border-strong)]'
-                        }`}
-                      >
-                        <div
-                          className="relative h-20 px-3.5 py-2.5 flex items-end justify-between"
-                          style={{ background: w.previewBg }}
-                        >
-                          <div className="flex items-center gap-1.5">
-                            {w.swatches.map((hex) => (
-                              <span
-                                key={hex}
-                                className="h-3.5 w-3.5 rounded-full border border-white/40 shadow-xs"
-                                style={{ backgroundColor: hex }}
-                              />
-                            ))}
-                          </div>
-                          <span
-                            className={`absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold backdrop-blur-md ${
-                              active
-                                ? 'text-white'
-                                : w.mode === 'light'
-                                  ? 'bg-white/75 text-slate-700'
-                                  : 'bg-black/35 text-white/85'
-                            }`}
-                            style={active ? { backgroundColor: w.previewAccent } : undefined}
-                          >
-                            {active ? (
-                              <>
-                                <Check className="h-3 w-3" /> Active
-                              </>
-                            ) : w.mode === 'light' ? (
-                              <>
-                                <Sun className="h-3 w-3" /> Light
-                              </>
-                            ) : (
-                              <>
-                                <Moon className="h-3 w-3" /> Dark
-                              </>
-                            )}
-                          </span>
-                        </div>
-                        <div className="p-3 bg-[var(--surface)] space-y-1 flex-1">
-                          <p className="text-sm font-bold">{w.name}</p>
-                          <p className="text-[11px] text-[var(--text-muted)] line-clamp-1">
-                            {w.tagline}
-                          </p>
-                          <p className="text-[10px] font-medium text-[var(--text-muted)]/80 pt-0.5">
-                            {w.fontSummary}
-                          </p>
-                        </div>
-                      </motion.button>
-                    );
-                  })}
-                </div>
-              </Card>
-
-              {/* Profile & Regional Preferences Card */}
-              <Card className="p-5 sm:p-6">
-                <form onSubmit={handleSaveGeneral} className="space-y-5">
+              {/* Profile & Regional Preferences Card (Read -> Edit -> Save/Cancel) */}
+              <Card className="p-5 sm:p-6 space-y-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h2 className="font-display text-lg font-bold">Profile & regional</h2>
                     <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                      Changes to accent color apply right away; save to persist name, currency, and timezone.
+                      {editingGeneral
+                        ? 'Update your details below and save changes.'
+                        : 'Your display name, currency, measurement units, and timezone.'}
                     </p>
                   </div>
-
-                  <div>
-                    <Label htmlFor="st-name">Display name</Label>
-                    <Input
-                      id="st-name"
-                      value={displayName}
-                      onChange={(e) => setDisplayName(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label>Accent override (Observatory)</Label>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {ACCENT_OPTIONS.map((opt) => {
-                        const selected = accent === opt.key;
-                        return (
-                          <button
-                            key={opt.key}
-                            type="button"
-                            onClick={() => void handleAccentQuickPick(opt.key)}
-                            aria-pressed={selected}
-                            className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-                              selected
-                                ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--text)]'
-                                : 'border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-alt)]'
-                            }`}
-                          >
-                            <span
-                              className="h-3 w-3 rounded-full"
-                              style={{ backgroundColor: opt.swatch }}
-                            />
-                            {opt.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                    <div>
-                      <Label htmlFor="st-curr">Currency</Label>
-                      <Select
-                        id="st-curr"
-                        value={currency}
-                        onChange={(e) => setCurrency(e.target.value)}
-                      >
-                        <option value="INR">INR (₹)</option>
-                        <option value="USD">USD ($)</option>
-                        <option value="EUR">EUR (€)</option>
-                        <option value="GBP">GBP (£)</option>
-                        <option value="AED">AED (د.إ)</option>
-                        <option value="SGD">SGD ($)</option>
-                        <option value="CAD">CAD ($)</option>
-                        <option value="AUD">AUD ($)</option>
-                        <option value="NZD">NZD ($)</option>
-                        <option value="CHF">CHF (Fr)</option>
-                        <option value="JPY">JPY (¥)</option>
-                      </Select>
-                    </div>
-                    <div>
-                      <Label htmlFor="st-unit">Water unit</Label>
-                      <Select
-                        id="st-unit"
-                        value={units}
-                        onChange={(e) => setUnits(e.target.value as WaterUnit)}
-                      >
-                        <option value="ml">Milliliters (ml)</option>
-                        <option value="oz">Fluid ounces (oz)</option>
-                      </Select>
-                    </div>
-                    <div>
-                      <Label htmlFor="st-week">First day of week</Label>
-                      <Select
-                        id="st-week"
-                        value={String(weekStart)}
-                        onChange={(e) => setWeekStart(Number(e.target.value) as 0 | 1)}
-                      >
-                        <option value="1">Monday</option>
-                        <option value="0">Sunday</option>
-                      </Select>
-                    </div>
-                    <div>
-                      <Label htmlFor="st-tz">Timezone</Label>
-                      <Select
-                        id="st-tz"
-                        value={timezone}
-                        onChange={(e) => setTimezone(e.target.value)}
-                      >
-                        {tzList.map((tz) => (
-                          <option key={tz} value={tz}>{tz}</option>
-                        ))}
-                      </Select>
-                    </div>
-                  </div>
-
-                  <div className="flex justify-end pt-2">
-                    <Button type="submit" disabled={savingGeneral}>
-                      {savingGeneral ? 'Saving...' : 'Save preferences'}
+                  {!editingGeneral && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setEditingGeneral(true)}
+                    >
+                      <Pencil className="h-3.5 w-3.5" /> Edit
                     </Button>
+                  )}
+                </div>
+
+                {editingGeneral ? (
+                  <form onSubmit={handleSaveGeneral} className="space-y-5">
+                    <div>
+                      <Label htmlFor="st-name">Display name</Label>
+                      <Input
+                        id="st-name"
+                        value={displayName}
+                        onChange={(e) => setDisplayName(e.target.value)}
+                        autoFocus
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                      <div>
+                        <Label htmlFor="st-curr">Currency</Label>
+                        <Select
+                          id="st-curr"
+                          value={currency}
+                          onChange={(e) => setCurrency(e.target.value)}
+                        >
+                          <option value="INR">INR (₹)</option>
+                          <option value="USD">USD ($)</option>
+                          <option value="EUR">EUR (€)</option>
+                          <option value="GBP">GBP (£)</option>
+                          <option value="AED">AED (د.إ)</option>
+                          <option value="SGD">SGD ($)</option>
+                          <option value="CAD">CAD ($)</option>
+                          <option value="AUD">AUD ($)</option>
+                          <option value="NZD">NZD ($)</option>
+                          <option value="CHF">CHF (Fr)</option>
+                          <option value="JPY">JPY (¥)</option>
+                        </Select>
+                      </div>
+                      <div>
+                        <Label htmlFor="st-unit">Water unit</Label>
+                        <Select
+                          id="st-unit"
+                          value={units}
+                          onChange={(e) => setUnits(e.target.value as WaterUnit)}
+                        >
+                          <option value="ml">Milliliters (ml)</option>
+                          <option value="oz">Fluid ounces (oz)</option>
+                        </Select>
+                      </div>
+                      <div>
+                        <Label htmlFor="st-week">First day of week</Label>
+                        <Select
+                          id="st-week"
+                          value={String(weekStart)}
+                          onChange={(e) => setWeekStart(Number(e.target.value) as 0 | 1)}
+                        >
+                          <option value="1">Monday</option>
+                          <option value="0">Sunday</option>
+                        </Select>
+                      </div>
+                      <div>
+                        <Label htmlFor="st-tz">Timezone</Label>
+                        <Select
+                          id="st-tz"
+                          value={timezone}
+                          onChange={(e) => setTimezone(e.target.value)}
+                        >
+                          {tzList.map((tz) => (
+                            <option key={tz} value={tz}>{tz}</option>
+                          ))}
+                        </Select>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border)]">
+                      <Button variant="ghost" size="sm" onClick={handleCancelGeneral}>
+                        Cancel
+                      </Button>
+                      <Button type="submit" size="sm" disabled={savingGeneral}>
+                        <Check className="h-3.5 w-3.5" />
+                        {savingGeneral ? 'Saving...' : 'Save changes'}
+                      </Button>
+                    </div>
+                  </form>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <div className="rounded-[16px] border border-[var(--border)] bg-[var(--surface-alt)]/45 p-3.5 sm:col-span-2 lg:col-span-1">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                        Display name
+                      </p>
+                      <p className="text-sm font-bold mt-1 truncate">{displayName || 'User'}</p>
+                    </div>
+                    <div className="rounded-[16px] border border-[var(--border)] bg-[var(--surface-alt)]/45 p-3.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                        Currency
+                      </p>
+                      <p className="text-sm font-bold font-num mt-1">{currency}</p>
+                    </div>
+                    <div className="rounded-[16px] border border-[var(--border)] bg-[var(--surface-alt)]/45 p-3.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                        Water unit
+                      </p>
+                      <p className="text-sm font-bold mt-1">
+                        {units === 'ml' ? 'Milliliters (ml)' : 'Fluid ounces (oz)'}
+                      </p>
+                    </div>
+                    <div className="rounded-[16px] border border-[var(--border)] bg-[var(--surface-alt)]/45 p-3.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                        First day of week
+                      </p>
+                      <p className="text-sm font-bold mt-1">
+                        {weekStart === 1 ? 'Monday' : 'Sunday'}
+                      </p>
+                    </div>
+                    <div className="rounded-[16px] border border-[var(--border)] bg-[var(--surface-alt)]/45 p-3.5 sm:col-span-2">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                        Timezone
+                      </p>
+                      <p className="text-sm font-bold font-num mt-1 truncate">{timezone}</p>
+                    </div>
                   </div>
-                </form>
+                )}
+              </Card>
+
+              {/* Dashboard Card Visibility */}
+              <Card className="p-5 sm:p-6 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-lg font-bold">Dashboard cards</h2>
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                      Choose which widgets appear on your Home dashboard.
+                    </p>
+                  </div>
+                  <Button size="sm" variant="ghost" onClick={resetDashboardWidgets}>
+                    Show all
+                  </Button>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {DASHBOARD_WIDGET_LABELS.map(({ key, label }) => {
+                    const enabled = dashboardWidgets[key] !== false;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => toggleDashboardWidget(key)}
+                        aria-pressed={enabled}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer min-h-[38px] ${
+                          enabled
+                            ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
+                            : 'border-[var(--border)] bg-[var(--surface-alt)]/45 text-[var(--text-muted)] hover:text-[var(--text)]'
+                        }`}
+                      >
+                        {enabled && <Check className="h-3.5 w-3.5" />}
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
               </Card>
             </div>
           )}
 
           {activeTab === 'goals' && (
             <div className="space-y-5">
-              <Card className="p-6">
-                <form onSubmit={handleSaveGoals} className="space-y-4">
+              {/* Daily goals card (Read -> Edit -> Save/Cancel) */}
+              <Card className="p-5 sm:p-6 space-y-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <h2 className="text-base font-semibold">Daily goals</h2>
+                    <h2 className="font-display text-lg font-bold">Daily goals</h2>
                     <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                      Used across your Dashboard rings, Life Score, and correlation insights.
+                      {editingGoals
+                        ? 'Adjust your targets and click Save goals.'
+                        : 'Used across your Dashboard rings, Life Score, and insights.'}
                     </p>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <Label htmlFor="st-water">Daily water goal (ml)</Label>
-                      <Input
-                        id="st-water"
-                        type="number"
-                        min={500}
-                        step={100}
-                        value={waterGoal}
-                        onChange={(e) => setWaterGoal(e.target.value)}
-                      />
+                  {!editingGoals && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setEditingGoals(true)}
+                    >
+                      <Pencil className="h-3.5 w-3.5" /> Edit
+                    </Button>
+                  )}
+                </div>
+
+                {editingGoals ? (
+                  <form onSubmit={handleSaveGoals} className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <Label htmlFor="st-water">Daily water goal (ml)</Label>
+                        <Input
+                          id="st-water"
+                          type="number"
+                          min={500}
+                          step={100}
+                          value={waterGoal}
+                          onChange={(e) => setWaterGoal(e.target.value)}
+                          autoFocus
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="st-sleep">Sleep goal (hours)</Label>
+                        <Input
+                          id="st-sleep"
+                          type="number"
+                          min={3}
+                          max={14}
+                          step={0.5}
+                          value={sleepGoal}
+                          onChange={(e) => setSleepGoal(e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="st-study">Daily study / focus goal (min)</Label>
+                        <Input
+                          id="st-study"
+                          type="number"
+                          min={15}
+                          step={15}
+                          value={studyGoal}
+                          onChange={(e) => setStudyGoal(e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="st-cons">Habit consistency threshold (%)</Label>
+                        <Input
+                          id="st-cons"
+                          type="number"
+                          min={1}
+                          max={100}
+                          value={consistency}
+                          onChange={(e) => setConsistency(e.target.value)}
+                        />
+                      </div>
                     </div>
-                    <div>
-                      <Label htmlFor="st-sleep">Sleep goal (hours)</Label>
-                      <Input
-                        id="st-sleep"
-                        type="number"
-                        min={3}
-                        max={14}
-                        step={0.5}
-                        value={sleepGoal}
-                        onChange={(e) => setSleepGoal(e.target.value)}
-                      />
+                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border)]">
+                      <Button variant="ghost" size="sm" onClick={handleCancelGoals}>
+                        Cancel
+                      </Button>
+                      <Button type="submit" size="sm">
+                        <Check className="h-3.5 w-3.5" /> Save goals
+                      </Button>
                     </div>
-                    <div>
-                      <Label htmlFor="st-study">Daily study / focus goal (min)</Label>
-                      <Input
-                        id="st-study"
-                        type="number"
-                        min={15}
-                        step={15}
-                        value={studyGoal}
-                        onChange={(e) => setStudyGoal(e.target.value)}
-                      />
+                  </form>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="rounded-[16px] border border-[var(--border)] bg-[var(--surface-alt)]/45 p-3.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                        Hydration
+                      </p>
+                      <p className="font-display text-xl font-bold font-num mt-1">
+                        {Number(waterGoal).toLocaleString()}
+                        <span className="text-xs font-medium text-[var(--text-muted)] ml-1">ml</span>
+                      </p>
                     </div>
-                    <div>
-                      <Label htmlFor="st-cons">Habit consistency threshold (%)</Label>
-                      <Input
-                        id="st-cons"
-                        type="number"
-                        min={1}
-                        max={100}
-                        value={consistency}
-                        onChange={(e) => setConsistency(e.target.value)}
-                      />
+                    <div className="rounded-[16px] border border-[var(--border)] bg-[var(--surface-alt)]/45 p-3.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                        Sleep
+                      </p>
+                      <p className="font-display text-xl font-bold font-num mt-1">
+                        {sleepGoal}
+                        <span className="text-xs font-medium text-[var(--text-muted)] ml-1">hrs</span>
+                      </p>
+                    </div>
+                    <div className="rounded-[16px] border border-[var(--border)] bg-[var(--surface-alt)]/45 p-3.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                        Study / Focus
+                      </p>
+                      <p className="font-display text-xl font-bold font-num mt-1">
+                        {studyGoal}
+                        <span className="text-xs font-medium text-[var(--text-muted)] ml-1">min</span>
+                      </p>
+                    </div>
+                    <div className="rounded-[16px] border border-[var(--border)] bg-[var(--surface-alt)]/45 p-3.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                        Consistency
+                      </p>
+                      <p className="font-display text-xl font-bold font-num mt-1">
+                        {consistency}
+                        <span className="text-xs font-medium text-[var(--text-muted)] ml-0.5">%</span>
+                      </p>
                     </div>
                   </div>
-                  <div className="flex justify-end pt-1">
-                    <Button type="submit">Save goals</Button>
-                  </div>
-                </form>
+                )}
               </Card>
 
-              <Card className="p-6 space-y-4">
-                <div>
-                  <h2 className="text-base font-semibold">Focus timer defaults</h2>
-                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                    Changes save automatically to this device.
-                  </p>
+              {/* Focus timer defaults card (Read -> Edit -> Save/Cancel) */}
+              <Card className="p-5 sm:p-6 space-y-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-lg font-bold">Focus timer defaults</h2>
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                      {editingTimer
+                        ? 'Customize session durations and click Save timer.'
+                        : 'Saved durations used whenever you open the Focus timer.'}
+                    </p>
+                  </div>
+                  {!editingTimer && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={handleStartEditTimer}
+                    >
+                      <Pencil className="h-3.5 w-3.5" /> Edit
+                    </Button>
+                  )}
                 </div>
-                <div className="grid grid-cols-3 gap-3">
-                  <div>
-                    <Label htmlFor="tm-focus">Focus (min)</Label>
-                    <Input
-                      id="tm-focus"
-                      type="number"
-                      min={5}
-                      max={120}
-                      value={timer.focusMinutes}
-                      onChange={(e) =>
-                        timer.setConfig({ focusMinutes: Math.max(5, Number(e.target.value) || 25) })
-                      }
-                    />
+
+                {editingTimer ? (
+                  <form onSubmit={handleSaveTimer} className="space-y-4">
+                    <div className="grid grid-cols-3 gap-3">
+                      <div>
+                        <Label htmlFor="tm-focus">Focus (min)</Label>
+                        <Input
+                          id="tm-focus"
+                          type="number"
+                          min={5}
+                          max={120}
+                          value={draftFocusMin}
+                          onChange={(e) => setDraftFocusMin(e.target.value)}
+                          autoFocus
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="tm-short">Short break (min)</Label>
+                        <Input
+                          id="tm-short"
+                          type="number"
+                          min={1}
+                          max={30}
+                          value={draftShortMin}
+                          onChange={(e) => setDraftShortMin(e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="tm-long">Long break (min)</Label>
+                        <Input
+                          id="tm-long"
+                          type="number"
+                          min={5}
+                          max={60}
+                          value={draftLongMin}
+                          onChange={(e) => setDraftLongMin(e.target.value)}
+                        />
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-5 pt-1 text-sm">
+                      <label className="inline-flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={draftSound}
+                          onChange={(e) => setDraftSound(e.target.checked)}
+                        />
+                        Play chime when phase ends
+                      </label>
+                      <label className="inline-flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={draftWake}
+                          onChange={(e) => setDraftWake(e.target.checked)}
+                        />
+                        Keep screen awake while focusing
+                      </label>
+                    </div>
+                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border)]">
+                      <Button variant="ghost" size="sm" onClick={() => setEditingTimer(false)}>
+                        Cancel
+                      </Button>
+                      <Button type="submit" size="sm">
+                        <Check className="h-3.5 w-3.5" /> Save timer
+                      </Button>
+                    </div>
+                  </form>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-3 gap-3">
+                      <div className="rounded-[16px] border border-[var(--border)] bg-[var(--surface-alt)]/45 p-3.5">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                          Focus
+                        </p>
+                        <p className="font-display text-xl font-bold font-num mt-1">
+                          {timer.focusMinutes}
+                          <span className="text-xs font-medium text-[var(--text-muted)] ml-1">min</span>
+                        </p>
+                      </div>
+                      <div className="rounded-[16px] border border-[var(--border)] bg-[var(--surface-alt)]/45 p-3.5">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                          Short break
+                        </p>
+                        <p className="font-display text-xl font-bold font-num mt-1">
+                          {timer.shortBreakMinutes}
+                          <span className="text-xs font-medium text-[var(--text-muted)] ml-1">min</span>
+                        </p>
+                      </div>
+                      <div className="rounded-[16px] border border-[var(--border)] bg-[var(--surface-alt)]/45 p-3.5">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                          Long break
+                        </p>
+                        <p className="font-display text-xl font-bold font-num mt-1">
+                          {timer.longBreakMinutes}
+                          <span className="text-xs font-medium text-[var(--text-muted)] ml-1">min</span>
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-alt)]/60 px-3 py-1 text-[11px] font-medium text-[var(--text-muted)]">
+                        End chime: <strong className="text-[var(--text)]">{timer.soundEnabled ? 'On' : 'Off'}</strong>
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-alt)]/60 px-3 py-1 text-[11px] font-medium text-[var(--text-muted)]">
+                        Screen wake lock: <strong className="text-[var(--text)]">{timer.wakeLockEnabled ? 'On' : 'Off'}</strong>
+                      </span>
+                    </div>
                   </div>
+                )}
+              </Card>
+
+              {/* Dashboard Card Visibility */}
+              <Card className="p-5 sm:p-6 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <Label htmlFor="tm-short">Short break (min)</Label>
-                    <Input
-                      id="tm-short"
-                      type="number"
-                      min={1}
-                      max={30}
-                      value={timer.shortBreakMinutes}
-                      onChange={(e) =>
-                        timer.setConfig({ shortBreakMinutes: Math.max(1, Number(e.target.value) || 5) })
-                      }
-                    />
+                    <h2 className="font-display text-lg font-bold">Dashboard cards</h2>
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                      Choose which widgets appear on your Home dashboard.
+                    </p>
                   </div>
-                  <div>
-                    <Label htmlFor="tm-long">Long break (min)</Label>
-                    <Input
-                      id="tm-long"
-                      type="number"
-                      min={5}
-                      max={60}
-                      value={timer.longBreakMinutes}
-                      onChange={(e) =>
-                        timer.setConfig({ longBreakMinutes: Math.max(5, Number(e.target.value) || 15) })
-                      }
-                    />
-                  </div>
+                  <Button size="sm" variant="ghost" onClick={resetDashboardWidgets}>
+                    Show all
+                  </Button>
                 </div>
-                <div className="flex flex-wrap gap-5 pt-1 text-sm">
-                  <label className="inline-flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={timer.soundEnabled}
-                      onChange={(e) => timer.setConfig({ soundEnabled: e.target.checked })}
-                    />
-                    Play chime when phase ends
-                  </label>
-                  <label className="inline-flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={timer.wakeLockEnabled}
-                      onChange={(e) => timer.setConfig({ wakeLockEnabled: e.target.checked })}
-                    />
-                    Keep screen awake while focusing
-                  </label>
+
+                <div className="flex flex-wrap gap-2">
+                  {DASHBOARD_WIDGET_LABELS.map(({ key, label }) => {
+                    const enabled = dashboardWidgets[key] !== false;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => toggleDashboardWidget(key)}
+                        aria-pressed={enabled}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer min-h-[38px] ${
+                          enabled
+                            ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
+                            : 'border-[var(--border)] bg-[var(--surface-alt)]/45 text-[var(--text-muted)] hover:text-[var(--text)]'
+                        }`}
+                      >
+                        {enabled && <Check className="h-3.5 w-3.5" />}
+                        {label}
+                      </button>
+                    );
+                  })}
                 </div>
               </Card>
             </div>
@@ -1015,11 +1243,41 @@ export function SettingsPage() {
           {activeTab === 'categories' && (
             <div className="space-y-5">
               <Card className="p-6 space-y-4">
-                <div>
-                  <h2 className="text-base font-semibold">Finance categories</h2>
-                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                    Add, edit, or delete custom expense and savings categories.
-                  </p>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-semibold">Finance categories</h2>
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                      Add, edit, or delete custom expense and savings categories.
+                    </p>
+                  </div>
+                  {(() => {
+                    const seen = new Set<string>();
+                    let dups = 0;
+                    for (const c of categories) {
+                      const k = `${c.kind}::${c.name.trim().toLowerCase()}`;
+                      if (seen.has(k)) dups += 1;
+                      else seen.add(k);
+                    }
+                    if (dups === 0) return null;
+                    return (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={async () => {
+                          if (!userId) return;
+                          const res = await dedupeCategoriesAndSubjects(userId);
+                          pushToast({
+                            title: `Cleaned up ${res.removedCategories + res.removedSubjects} duplicate${
+                              res.removedCategories + res.removedSubjects === 1 ? '' : 's'
+                            }`,
+                            variant: 'success',
+                          });
+                        }}
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" /> Clean up {dups} duplicates
+                      </Button>
+                    );
+                  })()}
                 </div>
 
                 <form onSubmit={handleAddCategory} className="space-y-3">
@@ -1291,80 +1549,19 @@ export function SettingsPage() {
           )}
 
           {activeTab === 'notifications' && (
-            <Card className="p-6 space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-semibold">Notifications & quiet hours</h2>
-                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                    Browser status:{' '}
-                    <strong className="text-[var(--text)] capitalize">
-                      {notifPerm === 'granted'
-                        ? 'Allowed'
-                        : notifPerm === 'denied'
-                          ? 'Blocked in browser'
-                          : notifPerm === 'unsupported'
-                            ? 'Not supported'
-                            : 'Not enabled'}
-                    </strong>
-                  </p>
-                </div>
-                {notifPerm !== 'granted' && notifPerm !== 'unsupported' && (
-                  <Button variant="secondary" size="sm" onClick={() => void handleEnableNotifications()}>
-                    <Bell className="h-4 w-4" /> Enable browser alerts
-                  </Button>
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 max-w-[340px]">
-                <div>
-                  <Label htmlFor="nq-start">Quiet hours start</Label>
-                  <Input
-                    id="nq-start"
-                    type="time"
-                    value={quietStart}
-                    onChange={(e) => setQuietStart(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="nq-end">Quiet hours end</Label>
-                  <Input
-                    id="nq-end"
-                    type="time"
-                    value={quietEnd}
-                    onChange={(e) => setQuietEnd(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2 pt-1 border-t border-[var(--border)]">
-                {NOTIFICATION_TOPICS.map((topic) => {
-                  const enabled = notifPrefs[topic.key] !== false;
-                  return (
-                    <label
-                      key={topic.key}
-                      className="flex items-center justify-between gap-3 rounded-[14px] px-3 py-2.5 hover:bg-[var(--surface-alt)] cursor-pointer"
-                    >
-                      <div>
-                        <p className="text-sm font-medium">{topic.label}</p>
-                        <p className="text-xs text-[var(--text-muted)]">{topic.description}</p>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={enabled}
-                        onChange={(e) =>
-                          setNotifPrefs((prev) => ({ ...prev, [topic.key]: e.target.checked }))
-                        }
-                        className="h-4 w-4 accent-[var(--primary)]"
-                      />
-                    </label>
-                  );
-                })}
-              </div>
-
-              <div className="flex justify-end">
-                <Button onClick={() => void handleSaveNotifications()}>Save notifications</Button>
-              </div>
-            </Card>
+            <NotificationsSettingsTab
+              notifPerm={notifPerm}
+              quietStart={quietStart}
+              quietEnd={quietEnd}
+              notifPrefs={notifPrefs}
+              onQuietStartChange={setQuietStart}
+              onQuietEndChange={setQuietEnd}
+              onToggleTopic={(key, enabled) =>
+                setNotifPrefs((prev) => ({ ...prev, [key]: enabled }))
+              }
+              onEnableBrowser={handleEnableNotifications}
+              onSave={handleSaveNotifications}
+            />
           )}
 
           {activeTab === 'security' && (
@@ -1487,9 +1684,32 @@ export function SettingsPage() {
               </Card>
 
               <Card className="p-6 space-y-3">
-                <h2 className="text-base font-semibold">Export & import</h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-base font-semibold">Export & import</h2>
+                  {(() => {
+                    if (!lastBackupAt) {
+                      return (
+                        <span className="rounded-full bg-[color-mix(in_srgb,var(--accent-finance)_14%,transparent)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-finance)]">
+                          No backup exported yet
+                        </span>
+                      );
+                    }
+                    const daysAgo = Math.floor((Date.now() - new Date(lastBackupAt).getTime()) / 86_400_000);
+                    return (
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold font-num ${
+                          daysAgo >= 30
+                            ? 'bg-[var(--danger-soft)] text-[var(--danger)]'
+                            : 'bg-[var(--surface-alt)] text-[var(--text-muted)]'
+                        }`}
+                      >
+                        Last backup: {daysAgo === 0 ? 'today' : `${daysAgo}d ago`}
+                      </span>
+                    );
+                  })()}
+                </div>
                 <p className="text-xs text-[var(--text-muted)]">
-                  Keep your own copy of everything or restore from a previous JSON export.
+                  Keep your own copy of everything or preview & restore from a previous JSON export.
                 </p>
                 <div className="flex flex-wrap gap-2.5">
                   <Button variant="outline" size="sm" onClick={() => void handleExportJson()}>
@@ -1576,6 +1796,43 @@ export function SettingsPage() {
             <Button type="submit">Save</Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Backup Import Preview Modal */}
+      <Modal
+        open={Boolean(pendingImport)}
+        onOpenChange={(open) => {
+          if (!open) setPendingImport(null);
+        }}
+        title="Preview backup restore"
+        description={pendingImport ? `File: ${pendingImport.fileName}` : undefined}
+      >
+        {pendingImport && (
+          <div className="space-y-4">
+            <p className="text-xs text-[var(--text-muted)]">
+              Review the records found before merging them into your workspace:
+            </p>
+            <div className="grid grid-cols-2 gap-2 max-h-[240px] overflow-y-auto">
+              {pendingImport.counts.map((c) => (
+                <div
+                  key={c.table}
+                  className="flex items-center justify-between rounded-[12px] border border-[var(--border)] bg-[var(--surface-alt)]/50 px-3 py-2 text-xs"
+                >
+                  <span className="capitalize truncate">{c.table.replaceAll('_', ' ')}</span>
+                  <strong className="font-num ml-2">{c.count}</strong>
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border)]">
+              <Button variant="ghost" size="sm" onClick={() => setPendingImport(null)}>
+                Cancel
+              </Button>
+              <Button size="sm" onClick={() => void confirmImportJson()}>
+                <Upload className="h-3.5 w-3.5" /> Confirm import
+              </Button>
+            </div>
+          </div>
+        )}
       </Modal>
 
       {/* Delete Account Confirmation Modal */}
