@@ -316,7 +316,7 @@ export function AppShell() {
               type="button"
               onClick={() => setCommandOpen(true)}
               aria-label="Open global search and command palette"
-              className="inline-flex h-9 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface-alt)]/65 px-2.5 sm:px-3 text-xs text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+              className="inline-flex h-8 sm:h-9 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface-alt)]/65 px-2 sm:px-3 text-xs text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
             >
               <Search className="h-4 w-4 shrink-0" />
               <kbd className="hidden lg:inline text-[10px] font-semibold font-num">{searchShortcut}</kbd>
@@ -345,7 +345,7 @@ export function AppShell() {
                       : 'Synced — click to refresh'
               }
               aria-label="Sync status"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-alt)]/55 hover:border-[var(--border-strong)] cursor-pointer"
+              className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-alt)]/55 hover:border-[var(--border-strong)] cursor-pointer"
             >
               <span className="relative flex h-2.5 w-2.5">
                 {syncStatus === 'idle' && !isLocalPreview && (
@@ -370,7 +370,7 @@ export function AppShell() {
 
             <NotificationCenter />
 
-            <div ref={audioRef} className="relative hidden sm:block">
+            <div ref={audioRef} className="relative">
               <button
                 type="button"
                 onClick={() => setAudioOpen((o) => !o)}
@@ -378,7 +378,7 @@ export function AppShell() {
                 aria-expanded={audioOpen}
                 title={`Ambient sound: ${AMBIENT_LABELS[activeAmbientKind]}`}
                 className={cn(
-                  'flex h-9 w-9 items-center justify-center rounded-full border transition-colors cursor-pointer',
+                  'flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border transition-colors cursor-pointer',
                   ambiencePlaying && activeAmbientKind !== 'off'
                     ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
                     : 'border-[var(--border)] bg-[var(--surface-alt)]/55 text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)]',
@@ -392,7 +392,7 @@ export function AppShell() {
               </button>
 
               {audioOpen && (
-                <div className="absolute right-0 mt-2.5 w-72 rounded-[22px] border border-[var(--border-strong)] bg-[var(--glass-strong)] backdrop-blur-2xl shadow-[var(--shadow-popover)] p-4 z-50 space-y-3.5">
+                <div className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto top-[68px] sm:top-[calc(100%+10px)] sm:w-72 rounded-[22px] border border-[var(--border-strong)] bg-[var(--glass-strong)] backdrop-blur-2xl shadow-[var(--shadow-popover)] p-4 z-50 space-y-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
@@ -506,7 +506,7 @@ export function AppShell() {
               <button
                 type="button"
                 onClick={() => setMenuOpen((o) => !o)}
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-[image:var(--grad-primary)] text-white text-xs font-bold shadow-sm active:scale-95 transition-transform cursor-pointer"
+                className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-[image:var(--grad-primary)] text-white text-xs font-bold shadow-sm active:scale-95 transition-transform cursor-pointer"
                 aria-label="Account menu"
               >
                 {(profile?.display_name || 'U').slice(0, 1).toUpperCase()}

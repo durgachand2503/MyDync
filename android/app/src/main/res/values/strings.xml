@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MyDync</string>
+    <string name="title_activity_main">MyDync</string>
+    <string name="package_name">com.mydync.app</string>
+    <string name="custom_url_scheme">com.mydync.app</string>
+</resources>

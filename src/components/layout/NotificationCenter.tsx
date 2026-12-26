@@ -99,7 +99,7 @@ export function NotificationCenter() {
               : 'Notifications'
         }
         className={cn(
-          'relative flex h-9 w-9 items-center justify-center rounded-full border transition-colors cursor-pointer',
+          'relative flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border transition-colors cursor-pointer',
           open
             ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
             : 'border-[var(--border)] bg-[var(--surface-alt)]/55 text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)]',
