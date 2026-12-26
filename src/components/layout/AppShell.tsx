@@ -245,8 +245,8 @@ export function AppShell() {
     <div className="min-h-dvh bg-transparent text-[var(--text)] flex flex-col relative">
       <ThemeBackdrop />
       {/* STICKY SINGLE TOP HEADER WITH TRUE DEAD-CENTER FLOATING PILL NAV */}
-      <header className="sticky top-0 z-30 h-16 md:h-[74px] w-full bg-[var(--glass)] backdrop-blur-2xl border-b border-[var(--border)]">
-        <div className="h-full max-w-[1280px] mx-auto px-4 md:px-6 flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] gap-3">
+      <header className="sticky top-0 z-30 w-full bg-[var(--glass)] backdrop-blur-2xl border-b border-[var(--border)] pt-[env(safe-area-inset-top)]">
+        <div className="h-16 md:h-[74px] max-w-[1280px] mx-auto px-4 md:px-6 flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] gap-3">
           {/* LEFT: Logo + clean wordmark (flush with left edge of page content) */}
           <Link to="/" className="flex items-center gap-2.5 shrink-0 justify-self-start">
             <MyDyncLogo size={32} />
@@ -392,7 +392,7 @@ export function AppShell() {
               </button>
 
               {audioOpen && (
-                <div className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto top-[68px] sm:top-[calc(100%+10px)] sm:w-72 rounded-[22px] border border-[var(--border-strong)] bg-[var(--glass-strong)] backdrop-blur-2xl shadow-[var(--shadow-popover)] p-4 z-50 space-y-3.5">
+                <div className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto top-[calc(68px+env(safe-area-inset-top))] sm:top-[calc(100%+10px)] sm:w-72 rounded-[22px] border border-[var(--border-strong)] bg-[var(--glass-strong)] backdrop-blur-2xl shadow-[var(--shadow-popover)] p-4 z-50 space-y-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">

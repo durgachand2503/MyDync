@@ -120,7 +120,7 @@ export function NotificationCenter() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 6, scale: 0.98 }}
             transition={{ duration: 0.16 }}
-            className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto top-[68px] sm:top-[calc(100%+10px)] sm:w-[360px] rounded-[24px] border border-[var(--border-strong)] bg-[var(--glass-strong)] backdrop-blur-2xl shadow-[var(--shadow-popover)] z-50 overflow-hidden"
+            className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto top-[calc(68px+env(safe-area-inset-top))] sm:top-[calc(100%+10px)] sm:w-[360px] rounded-[24px] border border-[var(--border-strong)] bg-[var(--glass-strong)] backdrop-blur-2xl shadow-[var(--shadow-popover)] z-50 overflow-hidden"
           >
             {/* Header */}
             <div className="px-4 pt-4 pb-3 border-b border-[var(--border)] flex items-center justify-between gap-2">
