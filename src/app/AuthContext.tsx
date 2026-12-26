@@ -1,0 +1,264 @@
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { db, requestPersistentStorage, wipeLocalDatabase } from '@/db';
+import { ensureUserDefaults } from '@/db/seed';
+import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { getBrowserCurrency, getBrowserTimezone, uuid } from '@/lib/utils';
+import { startSyncLifecycle } from '@/sync/engine';
+import { useUIStore } from '@/store';
+import type { Profile } from '@/types';
+
+interface AuthContextValue {
+  userId: string | null;
+  email: string | null;
+  isLocalPreview: boolean;
+  loading: boolean;
+  profile: Profile | null;
+  signInWithEmail: (email: string, password: string) => Promise<{ error?: string }>;
+  signUpWithEmail: (displayName: string, email: string, password: string) => Promise<{ error?: string; needsVerification?: boolean }>;
+  signInWithGoogle: () => Promise<{ error?: string }>;
+  sendPasswordReset: (email: string) => Promise<{ error?: string }>;
+  updatePassword: (password: string) => Promise<{ error?: string }>;
+  enterLocalPreview: () => Promise<void>;
+  signOut: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+async function ensureLocalProfile(userId: string, displayName: string): Promise<Profile> {
+  const existing = await db.profiles.get(userId);
+  if (existing) return existing;
+  const now = new Date().toISOString();
+  const profile: Profile = {
+    id: userId,
+    display_name: displayName || 'Friend',
+    avatar_url: null,
+    timezone: getBrowserTimezone(),
+    currency: getBrowserCurrency(),
+    week_start: 1,
+    theme: 'system',
+    accent: 'indigo',
+    units: 'ml',
+    xp: 0,
+    level: 1,
+    onboarding_done: false,
+    created_at: now,
+    updated_at: now,
+    deleted_at: null,
+  };
+  await db.profiles.put(profile);
+  return profile;
+}
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [userId, setUserId] = useState<string | null>(null);
+  const [email, setEmail] = useState<string | null>(null);
+  const [isLocalPreview, setIsLocalPreview] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [profile, setProfile] = useState<Profile | null>(null);
+
+  const loadUserWorkspace = useCallback(async (uid: string, fallbackName: string, localMode: boolean) => {
+    await ensureUserDefaults(uid);
+    let p = await ensureLocalProfile(uid, fallbackName);
+    if (!localMode && isSupabaseConfigured && supabase) {
+      const { data: remoteProfile } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', uid)
+        .maybeSingle();
+      if (remoteProfile) {
+        p = remoteProfile as Profile;
+        if (!p.onboarding_done && p.created_at === p.updated_at) {
+          const detectedCurrency = getBrowserCurrency();
+          const detectedTz = getBrowserTimezone();
+          if (p.currency !== detectedCurrency || p.timezone !== detectedTz) {
+            const { data: patched } = await supabase
+              .from('profiles')
+              .update({ currency: detectedCurrency, timezone: detectedTz })
+              .eq('id', uid)
+              .select('*')
+              .maybeSingle();
+            if (patched) p = patched as Profile;
+          }
+        }
+        await db.profiles.put(p);
+      }
+    }
+    setUserId(uid);
+    setProfile(p);
+    setIsLocalPreview(localMode);
+    useUIStore.getState().setTheme(p.theme);
+    void requestPersistentStorage();
+  }, []);
+
+  const refreshProfile = useCallback(async () => {
+    if (!userId) return;
+    const p = await db.profiles.get(userId);
+    if (p) setProfile(p);
+  }, [userId]);
+
+  useEffect(() => {
+    let mounted = true;
+
+    async function init() {
+      if (isSupabaseConfigured && supabase) {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+
+        if (!mounted) return;
+        if (session?.user) {
+          setEmail(session.user.email ?? null);
+          const name =
+            (session.user.user_metadata?.full_name as string | undefined) ||
+            session.user.email?.split('@')[0] ||
+            'Friend';
+          await loadUserWorkspace(session.user.id, name, false);
+        }
+        setLoading(false);
+
+        const {
+          data: { subscription },
+        } = supabase.auth.onAuthStateChange(async (event, nextSession) => {
+          if (!mounted) return;
+          if (event === 'SIGNED_OUT' || !nextSession?.user) {
+            setUserId(null);
+            setEmail(null);
+            setProfile(null);
+            setIsLocalPreview(false);
+            await wipeLocalDatabase();
+            return;
+          }
+          setEmail(nextSession.user.email ?? null);
+          const name =
+            (nextSession.user.user_metadata?.full_name as string | undefined) ||
+            nextSession.user.email?.split('@')[0] ||
+            'Friend';
+          await loadUserWorkspace(nextSession.user.id, name, false);
+        });
+
+        return () => subscription.unsubscribe();
+      } else {
+        // Supabase env vars not yet configured — check for existing local preview session
+        const savedLocal = localStorage.getItem('lt-local-user-id');
+        if (savedLocal) {
+          setEmail('local@offline.device');
+          await loadUserWorkspace(savedLocal, 'Local User', true);
+        }
+        if (mounted) setLoading(false);
+      }
+      return undefined;
+    }
+
+    const cleanupPromise = init();
+    return () => {
+      mounted = false;
+      void cleanupPromise.then((fn) => fn?.());
+    };
+  }, [loadUserWorkspace]);
+
+  // Start offline sync lifecycle when signed in to a Supabase account
+  useEffect(() => {
+    if (!userId || isLocalPreview) return;
+    return startSyncLifecycle(() => userId);
+  }, [userId, isLocalPreview]);
+
+  const signInWithEmail = useCallback(async (addr: string, password: string) => {
+    if (!supabase) return { error: 'Supabase is not configured yet. Add .env keys or use Local Preview.' };
+    const { error } = await supabase.auth.signInWithPassword({ email: addr, password });
+    // Generic error message so account existence isn't leaked (Spec Section 3.5)
+    if (error) return { error: 'Invalid email or password.' };
+    return {};
+  }, []);
+
+  const signUpWithEmail = useCallback(async (displayName: string, addr: string, password: string) => {
+    if (!supabase) return { error: 'Supabase is not configured yet. Add .env keys or use Local Preview.' };
+    const { data, error } = await supabase.auth.signUp({
+      email: addr,
+      password,
+      options: { data: { full_name: displayName.trim() } },
+    });
+    if (error) return { error: 'Could not create account. Please check your details and try again.' };
+    if (data.user && !data.session) {
+      return { needsVerification: true };
+    }
+    return {};
+  }, []);
+
+  const signInWithGoogle = useCallback(async () => {
+    if (!supabase) return { error: 'Supabase is not configured yet.' };
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback`,
+      },
+    });
+    if (error) return { error: 'Could not start Google sign-in.' };
+    return {};
+  }, []);
+
+  const sendPasswordReset = useCallback(async (addr: string) => {
+    if (!supabase) return { error: 'Supabase is not configured yet.' };
+    const { error } = await supabase.auth.resetPasswordForEmail(addr, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    if (error) return { error: 'Could not send reset email right now.' };
+    return {};
+  }, []);
+
+  const updatePassword = useCallback(async (password: string) => {
+    if (!supabase) return { error: 'Supabase is not configured yet.' };
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) return { error: 'Could not update password.' };
+    return {};
+  }, []);
+
+  const enterLocalPreview = useCallback(async () => {
+    let uid = localStorage.getItem('lt-local-user-id');
+    if (!uid) {
+      uid = `local-${uuid()}`;
+      localStorage.setItem('lt-local-user-id', uid);
+    }
+    setEmail('local@offline.device');
+    await loadUserWorkspace(uid, 'Local User', true);
+  }, [loadUserWorkspace]);
+
+  const signOut = useCallback(async () => {
+    if (isSupabaseConfigured && supabase && !isLocalPreview) {
+      await supabase.auth.signOut();
+    }
+    await wipeLocalDatabase();
+    setUserId(null);
+    setEmail(null);
+    setProfile(null);
+    setIsLocalPreview(false);
+  }, [isLocalPreview]);
+
+  return (
+    <AuthContext.Provider
+      value={{
+        userId,
+        email,
+        isLocalPreview,
+        loading,
+        profile,
+        signInWithEmail,
+        signUpWithEmail,
+        signInWithGoogle,
+        sendPasswordReset,
+        updatePassword,
+        enterLocalPreview,
+        signOut,
+        refreshProfile,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
+  return ctx;
+}

@@ -1,0 +1,462 @@
+import type { Table } from 'dexie';
+import { db } from './index';
+import type {
+  Budget,
+  BudgetItem,
+  DiaryEntry,
+  FocusSession,
+  Habit,
+  HabitLog,
+  HabitLogStatus,
+  MoodLog,
+  Profile,
+  SavingsGoal,
+  SleepLog,
+  Subject,
+  SyncMetadata,
+  SyncTableName,
+  Task,
+  Transaction,
+  TransactionCategory,
+  WaterLog,
+} from '@/types';
+import { uuid } from '@/lib/utils';
+import { calculateHabitStreak, levelFromXp } from '@/lib/analytics';
+import { todayLocal } from '@/lib/dates';
+
+type SyncListener = () => void;
+const syncListeners = new Set<SyncListener>();
+
+export function onLocalMutation(listener: SyncListener) {
+  syncListeners.add(listener);
+  return () => {
+    syncListeners.delete(listener);
+  };
+}
+
+let broadcastChannel: BroadcastChannel | null = null;
+function getChannel(): BroadcastChannel | null {
+  if (typeof BroadcastChannel === 'undefined') return null;
+  if (!broadcastChannel) {
+    broadcastChannel = new BroadcastChannel('life-tracker-sync');
+  }
+  return broadcastChannel;
+}
+
+export function subscribeCrossTab(onMessage: () => void) {
+  const ch = getChannel();
+  if (!ch) return () => {};
+  const handler = () => onMessage();
+  ch.addEventListener('message', handler);
+  return () => ch.removeEventListener('message', handler);
+}
+
+function notifyMutation() {
+  for (const fn of syncListeners) fn();
+  try {
+    getChannel()?.postMessage({ type: 'mutated', at: Date.now() });
+  } catch {
+    // ignore
+  }
+}
+
+function tableRef<T extends SyncMetadata>(name: SyncTableName): Table<T, string> {
+  return (db as unknown as Record<SyncTableName, Table<T, string>>)[name];
+}
+
+export async function putAndQueue<T extends SyncMetadata>(
+  table: SyncTableName,
+  row: T,
+  operation: 'upsert' | 'delete' = 'upsert',
+): Promise<T> {
+  const now = new Date().toISOString();
+  const stamped: T = { ...row, updated_at: now };
+
+  await db.transaction('rw', [tableRef<T>(table), db.outbox], async () => {
+    await tableRef<T>(table).put(stamped);
+    await db.outbox.add({
+      operation,
+      table,
+      row_id: stamped.id,
+      payload: stamped as unknown as Record<string, unknown>,
+      attempt_count: 0,
+      created_at: now,
+    });
+  });
+
+  notifyMutation();
+  return stamped;
+}
+
+export async function softDeleteAndQueue<T extends SyncMetadata>(
+  table: SyncTableName,
+  id: string,
+): Promise<T | null> {
+  const existing = await tableRef<T>(table).get(id);
+  if (!existing) return null;
+  const now = new Date().toISOString();
+  const deleted: T = { ...existing, deleted_at: now, updated_at: now };
+  return putAndQueue(table, deleted, 'delete');
+}
+
+export async function restoreSoftDeleted<T extends SyncMetadata>(
+  table: SyncTableName,
+  id: string,
+): Promise<T | null> {
+  const existing = await tableRef<T>(table).get(id);
+  if (!existing) return null;
+  const restored: T = { ...existing, deleted_at: null };
+  return putAndQueue(table, restored, 'upsert');
+}
+
+// ---------------------------------------------------------------------------
+// XP & Achievements helpers (Spec Section 11)
+// ---------------------------------------------------------------------------
+
+export async function awardXp(userId: string, source: string, points: number, refId?: string) {
+  if (points <= 0) return;
+  const now = new Date().toISOString();
+  await putAndQueue('xp_events', {
+    id: uuid(),
+    user_id: userId,
+    source,
+    ref_id: refId ?? null,
+    points,
+    occurred_at: now,
+    created_at: now,
+    updated_at: now,
+    deleted_at: null,
+  });
+
+  const profile = await db.profiles.get(userId);
+  if (profile) {
+    const newXp = profile.xp + points;
+    const { level } = levelFromXp(newXp);
+    const updated: Profile = { ...profile, xp: newXp, level, updated_at: now };
+    await db.profiles.put(updated);
+  }
+}
+
+export async function unlockAchievementIfNew(userId: string, key: string): Promise<boolean> {
+  const existing = await db.user_achievements
+    .where('[user_id+achievement_key]')
+    .equals([userId, key])
+    .first();
+  if (existing && !existing.deleted_at) return false;
+  const now = new Date().toISOString();
+  await putAndQueue('user_achievements', {
+    id: existing?.id ?? uuid(),
+    user_id: userId,
+    achievement_key: key,
+    unlocked_at: now,
+    created_at: now,
+    updated_at: now,
+    deleted_at: null,
+  });
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// Domain helpers
+// ---------------------------------------------------------------------------
+
+export async function upsertHabitLog(params: {
+  userId: string;
+  habit: Habit;
+  logDate: string;
+  count: number;
+  status: HabitLogStatus;
+  note?: string;
+}): Promise<HabitLog> {
+  const { userId, habit, logDate, count, status, note } = params;
+  const existing = await db.habit_logs
+    .where('[habit_id+log_date]')
+    .equals([habit.id, logDate])
+    .first();
+
+  const now = new Date().toISOString();
+  const row: HabitLog = {
+    id: existing?.id ?? uuid(),
+    user_id: userId,
+    habit_id: habit.id,
+    log_date: logDate,
+    count,
+    status,
+    note: note ?? existing?.note ?? '',
+    created_at: existing?.created_at ?? now,
+    updated_at: now,
+    deleted_at: null,
+  };
+
+  await putAndQueue('habit_logs', row);
+
+  // Recalculate cached streak values on habit
+  const allLogs = await db.habit_logs.where('habit_id').equals(habit.id).toArray();
+  const { current, longest } = calculateHabitStreak(habit, allLogs, todayLocal());
+  if (current !== habit.current_streak || longest !== habit.longest_streak) {
+    await putAndQueue('habits', {
+      ...habit,
+      current_streak: current,
+      longest_streak: Math.max(habit.longest_streak, longest),
+    });
+  }
+
+  // Award XP & check streak badges on completion
+  if (status === 'done' && existing?.status !== 'done') {
+    await awardXp(userId, 'habit_done', 10, habit.id);
+    if (current >= 7) await unlockAchievementIfNew(userId, 'streak_7');
+    if (current >= 30) await unlockAchievementIfNew(userId, 'streak_30');
+    if (current >= 100) await unlockAchievementIfNew(userId, 'streak_100');
+    if (current >= 365) await unlockAchievementIfNew(userId, 'streak_365');
+  }
+
+  return row;
+}
+
+export async function createTask(
+  userId: string,
+  input: Pick<Task, 'title' | 'priority'> & Partial<Task>,
+): Promise<Task> {
+  const now = new Date().toISOString();
+  const count = await db.tasks.where('user_id').equals(userId).count();
+  return putAndQueue('tasks', {
+    id: uuid(),
+    user_id: userId,
+    title: input.title.trim(),
+    notes: input.notes ?? '',
+    priority: input.priority,
+    due_at: input.due_at ?? null,
+    subject_id: input.subject_id ?? null,
+    status: input.status ?? 'todo',
+    sort_order: input.sort_order ?? count,
+    completed_at: null,
+    remind_at: input.remind_at ?? null,
+    created_at: now,
+    updated_at: now,
+    deleted_at: null,
+  });
+}
+
+export async function toggleTaskComplete(userId: string, task: Task): Promise<Task> {
+  const now = new Date().toISOString();
+  const completing = task.status !== 'done';
+  const updated: Task = {
+    ...task,
+    status: completing ? 'done' : 'todo',
+    completed_at: completing ? now : null,
+  };
+  await putAndQueue('tasks', updated);
+  if (completing && !task.completed_at) {
+    await awardXp(userId, 'task_done', task.priority === 'high' ? 8 : 5, task.id);
+  }
+  return updated;
+}
+
+export async function logFocusSession(
+  userId: string,
+  input: Omit<FocusSession, keyof SyncMetadata>,
+): Promise<FocusSession> {
+  const now = new Date().toISOString();
+  const row = await putAndQueue('focus_sessions', {
+    id: uuid(),
+    user_id: userId,
+    ...input,
+    created_at: now,
+    updated_at: now,
+    deleted_at: null,
+  });
+  const mins = Math.min(60, Math.round(input.duration_sec / 60));
+  if (mins > 0) await awardXp(userId, 'focus', mins, row.id);
+
+  const totalSec = (await db.focus_sessions.where('user_id').equals(userId).toArray())
+    .filter((s) => !s.deleted_at)
+    .reduce((a, b) => a + b.duration_sec, 0);
+  const totalHours = totalSec / 3600;
+  if (totalHours >= 10) await unlockAchievementIfNew(userId, 'study_10');
+  if (totalHours >= 50) await unlockAchievementIfNew(userId, 'study_50');
+  if (totalHours >= 100) await unlockAchievementIfNew(userId, 'study_100');
+  if (totalHours >= 500) await unlockAchievementIfNew(userId, 'study_500');
+
+  return row;
+}
+
+export async function logWater(userId: string, amountMl: number): Promise<WaterLog> {
+  const now = new Date().toISOString();
+  return putAndQueue('water_logs', {
+    id: uuid(),
+    user_id: userId,
+    amount_ml: Math.max(1, Math.round(amountMl)),
+    logged_at: now,
+    created_at: now,
+    updated_at: now,
+    deleted_at: null,
+  });
+}
+
+export async function logSleep(
+  userId: string,
+  input: Omit<SleepLog, keyof SyncMetadata>,
+): Promise<SleepLog> {
+  const now = new Date().toISOString();
+  const row = await putAndQueue('sleep_logs', {
+    id: uuid(),
+    user_id: userId,
+    ...input,
+    created_at: now,
+    updated_at: now,
+    deleted_at: null,
+  });
+  await awardXp(userId, 'sleep_logged', 5, row.id);
+  return row;
+}
+
+export async function logMood(
+  userId: string,
+  input: Omit<MoodLog, keyof SyncMetadata>,
+): Promise<MoodLog> {
+  const now = new Date().toISOString();
+  const row = await putAndQueue('mood_logs', {
+    id: uuid(),
+    user_id: userId,
+    ...input,
+    created_at: now,
+    updated_at: now,
+    deleted_at: null,
+  });
+  await awardXp(userId, 'mood_checkin', 3, row.id);
+  return row;
+}
+
+export async function upsertDiaryEntry(
+  userId: string,
+  entryDate: string,
+  patch: Partial<Pick<DiaryEntry, 'title' | 'body_json' | 'body_text' | 'mood' | 'tags'>>,
+): Promise<DiaryEntry> {
+  const existing = await db.diary_entries
+    .where('[user_id+entry_date]')
+    .equals([userId, entryDate])
+    .first();
+
+  const now = new Date().toISOString();
+  const row: DiaryEntry = {
+    id: existing?.id ?? uuid(),
+    user_id: userId,
+    entry_date: entryDate,
+    title: patch.title ?? existing?.title ?? '',
+    body_json: patch.body_json ?? existing?.body_json ?? { type: 'doc', content: [] },
+    body_text: patch.body_text ?? existing?.body_text ?? '',
+    mood: patch.mood !== undefined ? patch.mood : (existing?.mood ?? null),
+    tags: patch.tags ?? existing?.tags ?? [],
+    created_at: existing?.created_at ?? now,
+    updated_at: now,
+    deleted_at: null,
+  };
+
+  await putAndQueue('diary_entries', row);
+  if (!existing && row.body_text.trim().length > 0) {
+    await awardXp(userId, 'diary_entry', 8, row.id);
+    const total = (await db.diary_entries.where('user_id').equals(userId).toArray()).filter(
+      (d) => !d.deleted_at && d.body_text.trim().length > 0,
+    ).length;
+    if (total >= 30) await unlockAchievementIfNew(userId, 'diary_30');
+  }
+  return row;
+}
+
+export async function addTransaction(
+  userId: string,
+  input: Omit<Transaction, keyof SyncMetadata>,
+): Promise<Transaction> {
+  const now = new Date().toISOString();
+  return putAndQueue('transactions', {
+    id: uuid(),
+    user_id: userId,
+    ...input,
+    created_at: now,
+    updated_at: now,
+    deleted_at: null,
+  });
+}
+
+export async function upsertBudget(userId: string, month: string, totalMinor: number): Promise<Budget> {
+  const existing = await db.budgets
+    .where('[user_id+month]')
+    .equals([userId, month])
+    .first();
+  const now = new Date().toISOString();
+  return putAndQueue('budgets', {
+    id: existing?.id ?? uuid(),
+    user_id: userId,
+    month,
+    total_minor: Math.max(0, Math.round(totalMinor)),
+    created_at: existing?.created_at ?? now,
+    updated_at: now,
+    deleted_at: null,
+  });
+}
+
+export async function upsertBudgetItem(
+  userId: string,
+  budgetId: string,
+  categoryId: string,
+  limitMinor: number,
+): Promise<BudgetItem> {
+  const existing = await db.budget_items
+    .where('[budget_id+category_id]')
+    .equals([budgetId, categoryId])
+    .first();
+  const now = new Date().toISOString();
+  return putAndQueue('budget_items', {
+    id: existing?.id ?? uuid(),
+    user_id: userId,
+    budget_id: budgetId,
+    category_id: categoryId,
+    limit_minor: Math.max(0, Math.round(limitMinor)),
+    created_at: existing?.created_at ?? now,
+    updated_at: now,
+    deleted_at: null,
+  });
+}
+
+export async function addSavingsGoal(
+  userId: string,
+  input: Omit<SavingsGoal, keyof SyncMetadata>,
+): Promise<SavingsGoal> {
+  const now = new Date().toISOString();
+  return putAndQueue('savings_goals', {
+    id: uuid(),
+    user_id: userId,
+    ...input,
+    created_at: now,
+    updated_at: now,
+    deleted_at: null,
+  });
+}
+
+export async function addFinanceCategory(
+  userId: string,
+  input: Omit<TransactionCategory, keyof SyncMetadata>,
+): Promise<TransactionCategory> {
+  const now = new Date().toISOString();
+  return putAndQueue('transaction_categories', {
+    id: uuid(),
+    user_id: userId,
+    ...input,
+    created_at: now,
+    updated_at: now,
+    deleted_at: null,
+  });
+}
+
+export async function addSubject(userId: string, name: string, color: string): Promise<Subject> {
+  const now = new Date().toISOString();
+  return putAndQueue('subjects', {
+    id: uuid(),
+    user_id: userId,
+    name: name.trim(),
+    color,
+    created_at: now,
+    updated_at: now,
+    deleted_at: null,
+  });
+}

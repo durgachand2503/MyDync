@@ -1,0 +1,176 @@
+import React, { Suspense, lazy, useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { AuthProvider, useAuth } from '@/app/AuthContext';
+import { useUIStore } from '@/store';
+import { AppShell } from '@/components/layout/AppShell';
+import {
+  AuthCallbackPage,
+  ForgotPasswordPage,
+  LoginPage,
+  ResetPasswordPage,
+  SignupPage,
+} from '@/pages/AuthPages';
+import { OnboardingPage } from '@/pages/OnboardingPage';
+import { DashboardPage } from '@/pages/DashboardPage';
+import { HabitsPage } from '@/pages/HabitsPage';
+import { HabitDetailPage } from '@/pages/HabitDetailPage';
+import { SettingsPage } from '@/pages/SettingsPage';
+import { AchievementsPage } from '@/pages/AchievementsPage';
+
+// Route-based code splitting for heavier modules (charts & TipTap editor — Spec Section 6.10)
+const TasksFocusPage = lazy(() =>
+  import('@/pages/TasksFocusPage').then((m) => ({ default: m.TasksFocusPage })),
+);
+const FinancePage = lazy(() =>
+  import('@/pages/FinancePage').then((m) => ({ default: m.FinancePage })),
+);
+const WellnessPage = lazy(() =>
+  import('@/pages/WellnessPage').then((m) => ({ default: m.WellnessPage })),
+);
+const DiaryPage = lazy(() =>
+  import('@/pages/DiaryPage').then((m) => ({ default: m.DiaryPage })),
+);
+const InsightsPage = lazy(() =>
+  import('@/pages/InsightsPage').then((m) => ({ default: m.InsightsPage })),
+);
+
+const queryClient = new QueryClient();
+
+function ThemeManager() {
+  const theme = useUIStore((s) => s.theme);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const apply = () => {
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const isDark = theme === 'dark' || (theme === 'system' && prefersDark);
+      root.classList.toggle('dark', isDark);
+    };
+    apply();
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, [theme]);
+
+  return null;
+}
+
+function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const { userId, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="min-h-dvh flex items-center justify-center bg-[var(--bg)] text-sm text-[var(--text-muted)]">
+        Loading Life Tracker...
+      </div>
+    );
+  }
+  if (!userId) return <Navigate to="/login" replace />;
+  return <>{children}</>;
+}
+
+function PageFallback() {
+  return (
+    <div className="space-y-4">
+      <div className="h-8 w-44 rounded-[12px] bg-[var(--surface-alt)] animate-pulse" />
+      <div className="h-44 w-full rounded-[20px] bg-[var(--surface-alt)] animate-pulse" />
+    </div>
+  );
+}
+
+export function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <ThemeManager />
+        <BrowserRouter>
+          <Routes>
+            {/* Auth routes */}
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/signup" element={<SignupPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/auth/callback" element={<AuthCallbackPage />} />
+
+            {/* Onboarding */}
+            <Route
+              path="/onboarding"
+              element={
+                <ProtectedRoute>
+                  <OnboardingPage />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Main app shell */}
+            <Route
+              element={
+                <ProtectedRoute>
+                  <AppShell />
+                </ProtectedRoute>
+              }
+            >
+              <Route index element={<DashboardPage />} />
+              <Route
+                path="tasks"
+                element={
+                  <Suspense fallback={<PageFallback />}>
+                    <TasksFocusPage />
+                  </Suspense>
+                }
+              />
+              <Route path="habits" element={<HabitsPage />} />
+              <Route path="habits/:id" element={<HabitDetailPage />} />
+              <Route
+                path="finance"
+                element={
+                  <Suspense fallback={<PageFallback />}>
+                    <FinancePage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="wellness"
+                element={
+                  <Suspense fallback={<PageFallback />}>
+                    <WellnessPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="diary"
+                element={
+                  <Suspense fallback={<PageFallback />}>
+                    <DiaryPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="diary/:date"
+                element={
+                  <Suspense fallback={<PageFallback />}>
+                    <DiaryPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="insights"
+                element={
+                  <Suspense fallback={<PageFallback />}>
+                    <InsightsPage />
+                  </Suspense>
+                }
+              />
+              <Route path="achievements" element={<AchievementsPage />} />
+              <Route path="settings/*" element={<SettingsPage />} />
+            </Route>
+
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </QueryClientProvider>
+  );
+}
+
+export default App;

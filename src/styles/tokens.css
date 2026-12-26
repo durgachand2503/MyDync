@@ -1,0 +1,54 @@
+/* Life Tracker — Design Tokens (Spec v2.0 Section 6.5 & 6.6) */
+
+:root {
+  color-scheme: light;
+  --bg: #f7f7fb;
+  --surface: #ffffff;
+  --surface-alt: #eef0f6;
+  --text: #14151a;
+  --text-muted: #5b6070;
+  --border: #e2e4ec;
+  --primary: #5b5bd6;
+  --primary-foreground: #ffffff;
+  --primary-soft: color-mix(in srgb, #5b5bd6 12%, transparent);
+  --danger: #e5484d;
+  --danger-soft: color-mix(in srgb, #e5484d 12%, transparent);
+
+  /* Module accents */
+  --accent-habits: #2fb67c;
+  --accent-tasks: #5b5bd6;
+  --accent-finance: #f2a33a;
+  --accent-wellness: #3aa7e8;
+  --accent-diary: #e5648b;
+
+  /* Elevation & radii */
+  --radius-card: 20px;
+  --radius-button: 14px;
+  --shadow-card: 0 1px 2px rgba(20, 21, 26, 0.04), 0 8px 24px rgba(20, 21, 26, 0.04);
+  --shadow-popover: 0 12px 32px rgba(20, 21, 26, 0.14);
+}
+
+.dark {
+  color-scheme: dark;
+  --bg: #0e0f14;
+  --surface: #171922;
+  --surface-alt: #20232f;
+  --text: #f2f3f7;
+  --text-muted: #a0a5b8;
+  --border: #2a2d3b;
+  --primary: #8b8bf5;
+  --primary-foreground: #0e0f14;
+  --primary-soft: color-mix(in srgb, #8b8bf5 16%, transparent);
+  --danger: #ff6b70;
+  --danger-soft: color-mix(in srgb, #ff6b70 16%, transparent);
+
+  /* Module accents remain vibrant on dark surfaces */
+  --accent-habits: #34c98b;
+  --accent-tasks: #8b8bf5;
+  --accent-finance: #f5b358;
+  --accent-wellness: #52b7f0;
+  --accent-diary: #ee7c9e;
+
+  --shadow-card: none;
+  --shadow-popover: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
