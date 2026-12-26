@@ -6,6 +6,7 @@ import { useUserData } from '@/app/useUserData';
 import { db } from '@/db';
 import { DEFAULT_HABIT_TEMPLATES } from '@/db/seed';
 import { putAndQueue, unlockAchievementIfNew, upsertBudget } from '@/db/actions';
+import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { currentMonthStr, todayLocal } from '@/lib/dates';
 import { parseMajorToMinor, uuid } from '@/lib/utils';
 import { Button, Card, Input, Label } from '@/components/ui/primitives';
@@ -83,6 +84,12 @@ export function OnboardingPage() {
     }
 
     await db.profiles.put({ ...profile, onboarding_done: true, updated_at: now });
+    if (isSupabaseConfigured && supabase && !userId.startsWith('local-')) {
+      await supabase
+        .from('profiles')
+        .update({ onboarding_done: true })
+        .eq('id', userId);
+    }
     await refreshProfile();
     setSaving(false);
     navigate('/');

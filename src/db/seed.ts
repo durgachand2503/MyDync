@@ -57,7 +57,13 @@ export async function ensureBaseCatalog() {
   }
 }
 
-export async function ensureUserDefaults(userId: string) {
+/**
+ * Seeds default finance categories, subjects, and settings when missing locally.
+ * When `queueForSync` is true (Supabase accounts), every created row is also
+ * enqueued into `outbox` so foreign keys exist in Postgres before transactions,
+ * tasks, or focus sessions are pushed.
+ */
+export async function ensureUserDefaults(userId: string, queueForSync = false) {
   await ensureBaseCatalog();
   const now = new Date().toISOString();
 
@@ -66,20 +72,31 @@ export async function ensureUserDefaults(userId: string) {
     .equals(userId)
     .count();
   if (existingCats === 0) {
-    await db.transaction_categories.bulkPut(
-      DEFAULT_FINANCE_CATEGORIES.map((c) => ({
-        id: uuid(),
-        user_id: userId,
-        name: c.name,
-        icon: c.icon,
-        color: c.color,
-        kind: c.kind,
-        is_default: true,
-        created_at: now,
-        updated_at: now,
-        deleted_at: null,
-      })),
-    );
+    const rows = DEFAULT_FINANCE_CATEGORIES.map((c) => ({
+      id: uuid(),
+      user_id: userId,
+      name: c.name,
+      icon: c.icon,
+      color: c.color,
+      kind: c.kind,
+      is_default: true,
+      created_at: now,
+      updated_at: now,
+      deleted_at: null,
+    }));
+    await db.transaction_categories.bulkPut(rows);
+    if (queueForSync) {
+      await db.outbox.bulkAdd(
+        rows.map((r) => ({
+          operation: 'upsert' as const,
+          table: 'transaction_categories' as const,
+          row_id: r.id,
+          payload: r as unknown as Record<string, unknown>,
+          attempt_count: 0,
+          created_at: now,
+        })),
+      );
+    }
   }
 
   const existingSubjects = await db.subjects
@@ -87,17 +104,28 @@ export async function ensureUserDefaults(userId: string) {
     .equals(userId)
     .count();
   if (existingSubjects === 0) {
-    await db.subjects.bulkPut(
-      DEFAULT_SUBJECTS.map((s) => ({
-        id: uuid(),
-        user_id: userId,
-        name: s.name,
-        color: s.color,
-        created_at: now,
-        updated_at: now,
-        deleted_at: null,
-      })),
-    );
+    const rows = DEFAULT_SUBJECTS.map((s) => ({
+      id: uuid(),
+      user_id: userId,
+      name: s.name,
+      color: s.color,
+      created_at: now,
+      updated_at: now,
+      deleted_at: null,
+    }));
+    await db.subjects.bulkPut(rows);
+    if (queueForSync) {
+      await db.outbox.bulkAdd(
+        rows.map((r) => ({
+          operation: 'upsert' as const,
+          table: 'subjects' as const,
+          row_id: r.id,
+          payload: r as unknown as Record<string, unknown>,
+          attempt_count: 0,
+          created_at: now,
+        })),
+      );
+    }
   }
 
   const existingSettings = await db.user_settings
@@ -105,7 +133,7 @@ export async function ensureUserDefaults(userId: string) {
     .equals(userId)
     .first();
   if (!existingSettings) {
-    await db.user_settings.put({
+    const row = {
       id: uuid(),
       user_id: userId,
       water_goal_ml: 2000,
@@ -128,6 +156,17 @@ export async function ensureUserDefaults(userId: string) {
       created_at: now,
       updated_at: now,
       deleted_at: null,
-    });
+    };
+    await db.user_settings.put(row);
+    if (queueForSync) {
+      await db.outbox.add({
+        operation: 'upsert',
+        table: 'user_settings',
+        row_id: row.id,
+        payload: row as unknown as Record<string, unknown>,
+        attempt_count: 0,
+        created_at: now,
+      });
+    }
   }
 }

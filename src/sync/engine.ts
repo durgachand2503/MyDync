@@ -27,6 +27,10 @@ const SYNC_TABLES: SyncTableName[] = [
   'calendar_feeds',
 ];
 
+const TABLE_ORDER = new Map<SyncTableName, number>(
+  SYNC_TABLES.map((name, idx) => [name, idx]),
+);
+
 /** Natural unique key upsert targets so offline creations from two devices don't collide */
 const NATURAL_CONFLICT_KEYS: Partial<Record<SyncTableName, string>> = {
   user_settings: 'user_id',
@@ -102,17 +106,40 @@ export async function runSyncNow(userId: string | null): Promise<void> {
   ui.setSyncStatus('syncing');
 
   try {
-    await pushOutbox();
+    // 1. Self-heal any locally seeded parent rows (default categories, subjects, habits)
+    //    that earlier versions wrote without enqueueing into `outbox`.
+    await healUnsyncedLocalParents(userId);
+
+    // 2. Push queued outbox entries (parents first; don't let one failure block pull!)
+    const pushErrors = await pushOutbox();
+
+    // 3. Always pull changes from Supabase so other devices stay up to date
     await pullChanges(userId);
+
+    // 4. Purge old soft deletes locally
     await purgeOldSoftDeletes();
-    retryAttempt = 0;
-    ui.setSyncStatus('idle');
-    ui.setLastSyncedAt(new Date().toISOString());
+
+    if (pushErrors.length > 0) {
+      ui.setSyncStatus('error');
+      ui.setLastSyncError(pushErrors[0]);
+      retryAttempt = Math.min(retryAttempt + 1, 5);
+      const delayMs = Math.min(30000, 2000 * 2 ** retryAttempt);
+      window.setTimeout(() => {
+        void runSyncNow(userId);
+      }, delayMs);
+    } else {
+      retryAttempt = 0;
+      ui.setSyncStatus('idle');
+      ui.setLastSyncError(null);
+      ui.setLastSyncedAt(new Date().toISOString());
+    }
   } catch (err) {
-    console.warn('Sync error:', err);
+    const msg = err instanceof Error ? err.message : 'Unknown sync error';
+    console.warn('Sync error:', msg);
     ui.setSyncStatus('error');
+    ui.setLastSyncError(msg);
     retryAttempt = Math.min(retryAttempt + 1, 5);
-    const delayMs = Math.min(30000, 1500 * 2 ** retryAttempt);
+    const delayMs = Math.min(30000, 2000 * 2 ** retryAttempt);
     window.setTimeout(() => {
       void runSyncNow(userId);
     }, delayMs);
@@ -121,29 +148,79 @@ export async function runSyncNow(userId: string | null): Promise<void> {
   }
 }
 
-async function pushOutbox(): Promise<void> {
+/**
+ * Ensures locally existing parent rows (categories & subjects) exist on the server
+ * before child rows (transactions, tasks, focus_sessions) are pushed.
+ */
+async function healUnsyncedLocalParents(userId: string): Promise<void> {
   if (!supabase) return;
-  const entries = await db.outbox.orderBy('id').toArray();
-  for (const entry of entries) {
-    await pushSingleEntry(entry);
+  const flagKey = `healed_parents_v2:${userId}`;
+  const done = await db.sync_meta.get(flagKey);
+  if (done) return;
+
+  const parentTables: SyncTableName[] = ['transaction_categories', 'subjects', 'habits'];
+  for (const table of parentTables) {
+    const rows = await getTable(table).where('user_id').equals(userId).toArray();
+    if (rows.length > 0) {
+      const { error } = await supabase
+        .from(table)
+        .upsert(rows, { onConflict: 'id' });
+      if (error) {
+        console.warn(`Parent heal warning on ${table}:`, error.message);
+        return; // retry next sync cycle
+      }
+    }
   }
+
+  await db.sync_meta.put({ key: flagKey, value: new Date().toISOString() });
 }
 
-async function pushSingleEntry(entry: OutboxEntry): Promise<void> {
-  if (!supabase || entry.id === undefined) return;
+async function pushOutbox(): Promise<string[]> {
+  if (!supabase) return [];
+  const entries = await db.outbox.orderBy('id').toArray();
+  // Push parent tables before child tables to satisfy foreign key constraints.
+  entries.sort((a, b) => {
+    const orderDiff = (TABLE_ORDER.get(a.table) ?? 99) - (TABLE_ORDER.get(b.table) ?? 99);
+    if (orderDiff !== 0) return orderDiff;
+    return (a.id ?? 0) - (b.id ?? 0);
+  });
+
+  const errors: string[] = [];
+  for (const entry of entries) {
+    const err = await pushSingleEntry(entry);
+    if (err) errors.push(err);
+  }
+  return errors;
+}
+
+async function pushSingleEntry(entry: OutboxEntry): Promise<string | null> {
+  if (!supabase || entry.id === undefined) return null;
   const conflictTarget = NATURAL_CONFLICT_KEYS[entry.table] ?? 'id';
+
+  // For user_settings, omit `id` when upserting by `user_id` so Postgres updates the
+  // existing row created by handle_new_user() without conflicting on PK.
+  let payload = entry.payload;
+  if (entry.table === 'user_settings') {
+    const { id: _ignored, ...rest } = entry.payload;
+    void _ignored;
+    payload = rest;
+  }
+
   const { error } = await supabase
     .from(entry.table)
-    .upsert(entry.payload, { onConflict: conflictTarget });
+    .upsert(payload, { onConflict: conflictTarget });
 
   if (error) {
+    const msg = `${entry.table}: ${error.message}`;
     await db.outbox.update(entry.id, {
       attempt_count: entry.attempt_count + 1,
       last_error: error.message,
     });
-    throw new Error(`Push failed on ${entry.table}: ${error.message}`);
+    console.warn('Push failed:', msg);
+    return msg;
   }
   await db.outbox.delete(entry.id);
+  return null;
 }
 
 async function pullChanges(userId: string): Promise<void> {
@@ -184,6 +261,16 @@ async function pullChanges(userId: string): Promise<void> {
 
     await db.transaction('rw', tbl, async () => {
       for (const serverRow of data as SyncMetadata[]) {
+        // Keep only one local user_settings row per user_id
+        if (table === 'user_settings') {
+          const dupes = await tbl
+            .where('user_id')
+            .equals(userId)
+            .filter((r) => r.id !== serverRow.id)
+            .primaryKeys();
+          if (dupes.length > 0) await tbl.bulkDelete(dupes);
+        }
+
         const localRow = await tbl.get(serverRow.id);
         const { winner, row } = mergeServerRow({
           table,
@@ -248,6 +335,13 @@ export function startSyncLifecycle(getUserId: () => string | null): () => void {
   const unsubLocal = onLocalMutation(() => scheduleSync(800));
   const unsubTab = subscribeCrossTab(() => scheduleSync(400));
 
+  // Periodic background sync every 30s while the tab is visible
+  const pollId = window.setInterval(() => {
+    if (document.visibilityState === 'visible' && navigator.onLine) {
+      void runSyncNow(getUserId());
+    }
+  }, 30000);
+
   // Initial sync kick
   scheduleSync(200);
 
@@ -255,6 +349,7 @@ export function startSyncLifecycle(getUserId: () => string | null): () => void {
     window.removeEventListener('online', handleOnline);
     window.removeEventListener('offline', handleOffline);
     document.removeEventListener('visibilitychange', handleVisibility);
+    window.clearInterval(pollId);
     unsubLocal();
     unsubTab();
     if (debounceTimer) window.clearTimeout(debounceTimer);

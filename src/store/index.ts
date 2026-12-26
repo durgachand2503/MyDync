@@ -25,6 +25,8 @@ interface UIState {
   setSyncStatus: (status: UIState['syncStatus']) => void;
   lastSyncedAt: string | null;
   setLastSyncedAt: (iso: string | null) => void;
+  lastSyncError: string | null;
+  setLastSyncError: (err: string | null) => void;
   toasts: ToastItem[];
   pushToast: (toast: Omit<ToastItem, 'id'>) => string;
   dismissToast: (id: string) => void;
@@ -52,6 +54,8 @@ export const useUIStore = create<UIState>((set) => ({
   setSyncStatus: (syncStatus) => set({ syncStatus }),
   lastSyncedAt: null,
   setLastSyncedAt: (lastSyncedAt) => set({ lastSyncedAt }),
+  lastSyncError: null,
+  setLastSyncError: (lastSyncError) => set({ lastSyncError }),
   toasts: [],
   pushToast: (toast) => {
     const id = uuid();

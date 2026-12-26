@@ -1,5 +1,6 @@
 import type { Table } from 'dexie';
 import { db } from './index';
+import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import type {
   Budget,
   BudgetItem,
@@ -134,6 +135,9 @@ export async function awardXp(userId: string, source: string, points: number, re
     const { level } = levelFromXp(newXp);
     const updated: Profile = { ...profile, xp: newXp, level, updated_at: now };
     await db.profiles.put(updated);
+    if (isSupabaseConfigured && supabase && !userId.startsWith('local-')) {
+      void supabase.from('profiles').update({ xp: newXp, level }).eq('id', userId);
+    }
   }
 }
 

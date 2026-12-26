@@ -58,7 +58,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
 
   const loadUserWorkspace = useCallback(async (uid: string, fallbackName: string, localMode: boolean) => {
-    await ensureUserDefaults(uid);
     let p = await ensureLocalProfile(uid, fallbackName);
     if (!localMode && isSupabaseConfigured && supabase) {
       const { data: remoteProfile } = await supabase
@@ -83,7 +82,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         await db.profiles.put(p);
       }
+
+      // Pull server defaults FIRST so a second device (e.g., mobile) reuses the exact
+      // same categories, subjects, and settings UUIDs instead of creating duplicates.
+      const [remoteCats, remoteSubjects, remoteSettings] = await Promise.all([
+        supabase.from('transaction_categories').select('*').eq('user_id', uid),
+        supabase.from('subjects').select('*').eq('user_id', uid),
+        supabase.from('user_settings').select('*').eq('user_id', uid),
+      ]);
+      if (remoteCats.data && remoteCats.data.length > 0) {
+        await db.transaction_categories.bulkPut(remoteCats.data as never[]);
+      }
+      if (remoteSubjects.data && remoteSubjects.data.length > 0) {
+        await db.subjects.bulkPut(remoteSubjects.data as never[]);
+      }
+      if (remoteSettings.data && remoteSettings.data.length > 0) {
+        await db.user_settings.bulkPut(remoteSettings.data as never[]);
+      }
     }
+    await ensureUserDefaults(uid, !localMode && isSupabaseConfigured);
     setUserId(uid);
     setProfile(p);
     setIsLocalPreview(localMode);

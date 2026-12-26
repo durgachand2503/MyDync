@@ -122,7 +122,7 @@ function getNotifPermission(): NotificationPermission | 'unsupported' {
 export function SettingsPage() {
   const { userId, email, isLocalPreview, refreshProfile, signOut } = useAuth();
   const { profile, settings, categories, subjects, transactions } = useUserData();
-  const { theme, setTheme, syncStatus, lastSyncedAt, pushToast } = useUIStore();
+  const { theme, setTheme, syncStatus, lastSyncedAt, lastSyncError, pushToast } = useUIStore();
   const timer = useTimerStore();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -1190,6 +1190,11 @@ export function SettingsPage() {
                         ? ` · Last synced ${new Date(lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
                         : ''}
                     </p>
+                    {lastSyncError && (
+                      <p className="text-xs text-[var(--danger)] mt-1">
+                        Last sync error: {lastSyncError}
+                      </p>
+                    )}
                   </div>
                   <Button
                     variant="secondary"
