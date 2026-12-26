@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useLiveQuery } from 'dexie-react-hooks';
 import {
   DndContext,
   closestCenter,
@@ -18,10 +19,16 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
+  Archive,
+  ArchiveRestore,
   Award,
+  Bell,
+  Calendar,
   Check,
+  EyeOff,
   Flame,
   GripVertical,
+  Minus,
   Moon,
   Pencil,
   Plus,
@@ -34,6 +41,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/app/AuthContext';
 import { useUserData } from '@/app/useUserData';
+import { db } from '@/db';
 import {
   putAndQueue,
   restoreSoftDeleted,
@@ -89,19 +97,138 @@ function isHabitDoneForDay(habit: Habit, log?: HabitLog): boolean {
   );
 }
 
-function SortableHabitCard({
+function getWeekStartDate(todayStr: string, weekStart: 0 | 1): string {
+  const dow = dayOfWeekFromDateStr(todayStr);
+  const delta = (dow - weekStart + 7) % 7;
+  return shiftDateStr(todayStr, -delta);
+}
+
+function countCompletionsThisWeek(
+  habit: Habit,
+  logsForHabit: HabitLog[],
+  todayStr: string,
+  weekStart: 0 | 1,
+): number {
+  const start = getWeekStartDate(todayStr, weekStart);
+  let count = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = shiftDateStr(start, i);
+    if (d > todayStr) break;
+    const log = logsForHabit.find((l) => l.log_date === d);
+    if (habit.type === 'build' && isHabitDoneForDay(habit, log)) count += 1;
+    if (habit.type === 'quit' && log?.status !== 'slipped' && d >= habit.start_date) count += 1;
+  }
+  return count;
+}
+
+function SevenDayStrip({
   habit,
   today,
   logsForHabit,
-  onToggle,
-  onEdit,
-  onDelete,
+  onToggleDate,
+  className = '',
 }: {
   habit: Habit;
   today: string;
   logsForHabit: HabitLog[];
-  onToggle: () => void;
+  onToggleDate: (dateStr: string) => void;
+  className?: string;
+}) {
+  const accentColor = habit.color || '#2FB67C';
+  const days = useMemo(() => {
+    const out: Array<{
+      date: string;
+      label: string;
+      state: 'done' | 'partial' | 'frozen' | 'slipped' | 'miss' | 'rest';
+    }> = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = shiftDateStr(today, -i);
+      const log = logsForHabit.find((l) => l.log_date === d);
+      const dayLabel = WEEKDAY_LABELS[dayOfWeekFromDateStr(d)];
+      if (!isHabitScheduledOnDate(habit, d)) {
+        out.push({ date: d, label: dayLabel, state: 'rest' });
+      } else if (log?.status === 'frozen') {
+        out.push({ date: d, label: dayLabel, state: 'frozen' });
+      } else if (habit.type === 'quit' && log?.status === 'slipped') {
+        out.push({ date: d, label: dayLabel, state: 'slipped' });
+      } else if (isHabitDoneForDay(habit, log)) {
+        out.push({ date: d, label: dayLabel, state: 'done' });
+      } else if (habit.target_count > 1 && (log?.count ?? 0) > 0) {
+        out.push({ date: d, label: dayLabel, state: 'partial' });
+      } else {
+        out.push({ date: d, label: dayLabel, state: 'miss' });
+      }
+    }
+    return out;
+  }, [habit, logsForHabit, today]);
+
+  return (
+    <div className={`flex items-center gap-1.5 shrink-0 ${className}`} aria-label="Last 7 days (click to toggle)">
+      {days.map((d) => {
+        const isTodayDot = d.date === today;
+        return (
+          <button
+            key={d.date}
+            type="button"
+            title={`${d.date} — click to toggle`}
+            aria-label={`Toggle ${habit.name} on ${d.date}`}
+            onClick={() => onToggleDate(d.date)}
+            className="flex flex-col items-center gap-1 rounded-[6px] p-0.5 hover:bg-[var(--surface-alt)] transition-colors cursor-pointer"
+          >
+            <span
+              className={`h-2.5 w-2.5 rounded-full transition-transform hover:scale-125 ${
+                isTodayDot ? 'ring-2 ring-offset-1 ring-offset-[var(--surface)]' : ''
+              }`}
+              style={{
+                backgroundColor:
+                  d.state === 'done'
+                    ? accentColor
+                    : d.state === 'frozen'
+                      ? 'var(--accent-wellness)'
+                      : d.state === 'slipped'
+                        ? 'var(--danger)'
+                        : d.state === 'partial'
+                          ? `color-mix(in srgb, ${accentColor} 45%, transparent)`
+                          : d.state === 'rest'
+                            ? 'transparent'
+                            : 'var(--surface-alt)',
+                border: d.state === 'rest' ? '1px dashed var(--border)' : undefined,
+                ...(isTodayDot ? ({ '--tw-ring-color': accentColor } as React.CSSProperties) : {}),
+              }}
+            />
+            <span
+              className={`text-[9px] leading-none tabular-nums ${
+                isTodayDot ? 'font-bold text-[var(--text)]' : 'text-[var(--text-muted)]'
+              }`}
+            >
+              {d.label}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function SortableHabitCard({
+  habit,
+  today,
+  weekStart,
+  logsForHabit,
+  onToggleDate,
+  onStepCount,
+  onEdit,
+  onArchive,
+  onDelete,
+}: {
+  habit: Habit;
+  today: string;
+  weekStart: 0 | 1;
+  logsForHabit: HabitLog[];
+  onToggleDate: (dateStr: string) => void;
+  onStepCount: (delta: number) => void;
   onEdit: () => void;
+  onArchive: () => void;
   onDelete: () => void;
 }) {
   const {
@@ -121,29 +248,10 @@ function SortableHabitCard({
   const accentColor = habit.color || '#2FB67C';
   const countVal = todayLog?.count ?? 0;
   const countPct = habit.target_count > 1 ? Math.min(100, Math.round((countVal / habit.target_count) * 100)) : 0;
-
-  const last7 = useMemo(() => {
-    const out: Array<{ date: string; label: string; state: 'done' | 'partial' | 'frozen' | 'slipped' | 'miss' | 'rest' }> = [];
-    for (let i = 6; i >= 0; i--) {
-      const d = shiftDateStr(today, -i);
-      const log = logsForHabit.find((l) => l.log_date === d);
-      const dayLabel = WEEKDAY_LABELS[dayOfWeekFromDateStr(d)];
-      if (!isHabitScheduledOnDate(habit, d)) {
-        out.push({ date: d, label: dayLabel, state: 'rest' });
-      } else if (log?.status === 'frozen') {
-        out.push({ date: d, label: dayLabel, state: 'frozen' });
-      } else if (habit.type === 'quit' && log?.status === 'slipped') {
-        out.push({ date: d, label: dayLabel, state: 'slipped' });
-      } else if (isHabitDoneForDay(habit, log)) {
-        out.push({ date: d, label: dayLabel, state: habit.type === 'quit' && !log && d > habit.start_date ? 'done' : 'done' });
-      } else if (habit.target_count > 1 && (log?.count ?? 0) > 0) {
-        out.push({ date: d, label: dayLabel, state: 'partial' });
-      } else {
-        out.push({ date: d, label: dayLabel, state: 'miss' });
-      }
-    }
-    return out;
-  }, [habit, logsForHabit, today]);
+  const weeklyDone =
+    habit.schedule_type === 'times_per_week'
+      ? countCompletionsThisWeek(habit, logsForHabit, today, weekStart)
+      : null;
 
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
@@ -155,7 +263,7 @@ function SortableHabitCard({
   return (
     <div ref={setNodeRef} style={style}>
       <Card className="group relative overflow-hidden p-4 pl-5 transition-all hover:border-[color-mix(in_srgb,var(--border)_50%,var(--text-muted))]">
-        {/* Subtle left accent bar */}
+        {/* Left accent stripe */}
         <span
           aria-hidden="true"
           className="absolute inset-y-3 left-0 w-1 rounded-r-full"
@@ -177,7 +285,7 @@ function SortableHabitCard({
           {/* Tactile completion toggle */}
           <button
             type="button"
-            onClick={onToggle}
+            onClick={() => onToggleDate(today)}
             aria-label={`Toggle ${habit.name}`}
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 transition-all duration-150 active:scale-90 cursor-pointer"
             style={
@@ -218,101 +326,99 @@ function SortableHabitCard({
             ) : null}
           </button>
 
-          {/* Name, meta & progress bar */}
-          <Link to={`/habits/${habit.id}`} className="flex-1 min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <p
-                className={`font-semibold text-[15px] leading-snug truncate transition-colors ${
-                  isDone && habit.type === 'build' ? 'text-[var(--text-muted)] line-through decoration-1' : ''
-                }`}
-              >
-                {habit.name}
-              </p>
-              {habit.type === 'quit' && (
-                <span className="rounded-full bg-[color-mix(in_srgb,var(--accent-diary)_14%,transparent)] text-[var(--accent-diary)] px-2 py-0.5 text-[10px] font-semibold">
-                  Quit
-                </span>
-              )}
-              {!scheduled && (
-                <span className="rounded-full bg-[var(--surface-alt)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-muted)]">
-                  Rest day
-                </span>
-              )}
-              {isFrozen && (
-                <span className="rounded-full bg-[color-mix(in_srgb,var(--accent-wellness)_14%,transparent)] text-[var(--accent-wellness)] px-2 py-0.5 text-[10px] font-semibold">
-                  Frozen
-                </span>
-              )}
-            </div>
+          {/* Name, meta, stepper & progress bar */}
+          <div className="flex-1 min-w-0 space-y-1">
+            <Link to={`/habits/${habit.id}`} className="block">
+              <div className="flex flex-wrap items-center gap-2">
+                <p
+                  className={`font-semibold text-[15px] leading-snug truncate transition-colors ${
+                    isDone && habit.type === 'build' ? 'text-[var(--text-muted)] line-through decoration-1' : ''
+                  }`}
+                >
+                  {habit.name}
+                </p>
+                {habit.type === 'quit' && (
+                  <span className="rounded-full bg-[color-mix(in_srgb,var(--accent-diary)_14%,transparent)] text-[var(--accent-diary)] px-2 py-0.5 text-[10px] font-semibold">
+                    Quit
+                  </span>
+                )}
+                {!scheduled && (
+                  <span className="rounded-full bg-[var(--surface-alt)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-muted)]">
+                    Rest day
+                  </span>
+                )}
+                {isFrozen && (
+                  <span className="rounded-full bg-[color-mix(in_srgb,var(--accent-wellness)_14%,transparent)] text-[var(--accent-wellness)] px-2 py-0.5 text-[10px] font-semibold">
+                    Frozen
+                  </span>
+                )}
+              </div>
 
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-[var(--text-muted)]">
-              <span className="capitalize">
-                {habit.schedule_type === 'times_per_week'
-                  ? `${habit.times_per_week ?? 3}× per week`
-                  : habit.schedule_type === 'interval'
-                    ? `Every ${habit.interval_days ?? 2} days`
-                    : habit.schedule_type.replaceAll('_', ' ')}
-              </span>
-              {habit.target_count > 1 && (
-                <span className="tabular-nums font-medium" style={{ color: isDone ? accentColor : undefined }}>
-                  {countVal} / {habit.target_count}
-                  {habit.unit ? ` ${habit.unit}` : ''}
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-[var(--text-muted)] mt-0.5">
+                <span className="capitalize">
+                  {habit.schedule_type === 'times_per_week'
+                    ? `${weeklyDone ?? 0} / ${habit.times_per_week ?? 3} this week`
+                    : habit.schedule_type === 'interval'
+                      ? `Every ${habit.interval_days ?? 2} days`
+                      : habit.schedule_type.replaceAll('_', ' ')}
                 </span>
-              )}
-              {isSlipped && <span className="text-[var(--danger)] font-medium">Slipped today</span>}
-            </div>
+                {habit.reminder_times.length > 0 && (
+                  <span className="inline-flex items-center gap-1 tabular-nums">
+                    <Bell className="h-3 w-3" /> {habit.reminder_times[0]}
+                  </span>
+                )}
+                {habit.calendar_reminder && (
+                  <span title="Included in .ics calendar feed" className="inline-flex items-center">
+                    <Calendar className="h-3 w-3" />
+                  </span>
+                )}
+                {isSlipped && <span className="text-[var(--danger)] font-medium">Slipped today</span>}
+              </div>
+            </Link>
 
             {habit.target_count > 1 && (
-              <div className="h-1.5 max-w-[200px] rounded-full bg-[var(--surface-alt)] overflow-hidden mt-1">
-                <div
-                  className="h-full rounded-full transition-all duration-300"
-                  style={{ width: `${countPct}%`, backgroundColor: accentColor }}
-                />
+              <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
+                <div className="flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-alt)] px-1 py-0.5">
+                  <button
+                    type="button"
+                    aria-label={`Decrease ${habit.name} count`}
+                    disabled={countVal <= 0}
+                    onClick={() => onStepCount(-1)}
+                    className="rounded-full p-1 text-[var(--text-muted)] hover:text-[var(--text)] disabled:opacity-35 cursor-pointer"
+                  >
+                    <Minus className="h-3 w-3" />
+                  </button>
+                  <span className="px-1.5 text-[11px] font-semibold tabular-nums">
+                    {countVal} / {habit.target_count}
+                    {habit.unit ? ` ${habit.unit}` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`Increase ${habit.name} count`}
+                    onClick={() => onStepCount(1)}
+                    className="rounded-full p-1 text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+                  >
+                    <Plus className="h-3 w-3" />
+                  </button>
+                </div>
+                <div className="h-1.5 flex-1 max-w-[140px] rounded-full bg-[var(--surface-alt)] overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all duration-300"
+                    style={{ width: `${countPct}%`, backgroundColor: accentColor }}
+                  />
+                </div>
               </div>
             )}
-          </Link>
-
-          {/* 7-day mini history strip (tablet & desktop) */}
-          <div
-            className="hidden md:flex items-center gap-1.5 pr-1 shrink-0"
-            aria-label="Last 7 days"
-          >
-            {last7.map((d) => {
-              const isTodayDot = d.date === today;
-              return (
-                <div key={d.date} className="flex flex-col items-center gap-1" title={d.date}>
-                  <span
-                    className={`h-2.5 w-2.5 rounded-full transition-colors ${
-                      isTodayDot ? 'ring-2 ring-offset-1 ring-offset-[var(--surface)]' : ''
-                    }`}
-                    style={{
-                      backgroundColor:
-                        d.state === 'done'
-                          ? accentColor
-                          : d.state === 'frozen'
-                            ? 'var(--accent-wellness)'
-                            : d.state === 'slipped'
-                              ? 'var(--danger)'
-                              : d.state === 'partial'
-                                ? `color-mix(in srgb, ${accentColor} 45%, transparent)`
-                                : d.state === 'rest'
-                                  ? 'transparent'
-                                  : 'var(--surface-alt)',
-                      border: d.state === 'rest' ? '1px dashed var(--border)' : undefined,
-                      ...(isTodayDot ? { '--tw-ring-color': accentColor } as React.CSSProperties : {}),
-                    }}
-                  />
-                  <span
-                    className={`text-[9px] leading-none tabular-nums ${
-                      isTodayDot ? 'font-bold text-[var(--text)]' : 'text-[var(--text-muted)]'
-                    }`}
-                  >
-                    {d.label}
-                  </span>
-                </div>
-              );
-            })}
           </div>
+
+          {/* Clickable 7-day strip (tablet & desktop) */}
+          <SevenDayStrip
+            habit={habit}
+            today={today}
+            logsForHabit={logsForHabit}
+            onToggleDate={onToggleDate}
+            className="hidden md:flex pr-1"
+          />
 
           {/* Streak badge */}
           <StreakBadge count={habit.current_streak} className="hidden sm:inline-flex shrink-0" />
@@ -329,6 +435,15 @@ function SortableHabitCard({
             </button>
             <button
               type="button"
+              onClick={onArchive}
+              aria-label={`Archive ${habit.name}`}
+              title="Archive habit"
+              className="hidden sm:inline-flex rounded-full p-2 text-[var(--text-muted)] hover:bg-[var(--surface-alt)] hover:text-[var(--text)] cursor-pointer transition-colors"
+            >
+              <Archive className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
               onClick={onDelete}
               aria-label={`Delete ${habit.name}`}
               className="rounded-full p-2 text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] cursor-pointer transition-colors"
@@ -337,6 +452,17 @@ function SortableHabitCard({
             </button>
           </div>
         </div>
+
+        {/* Clickable 7-day strip on mobile phones */}
+        <div className="md:hidden mt-3 pt-2.5 border-t border-[var(--border)] flex items-center justify-between gap-2">
+          <SevenDayStrip
+            habit={habit}
+            today={today}
+            logsForHabit={logsForHabit}
+            onToggleDate={onToggleDate}
+          />
+          <StreakBadge count={habit.current_streak} className="sm:hidden shrink-0" />
+        </div>
       </Card>
     </div>
   );
@@ -344,9 +470,23 @@ function SortableHabitCard({
 
 export function HabitsPage() {
   const { userId } = useAuth();
-  const { habits, habitLogs, settings } = useUserData();
+  const { profile, habits, habitLogs, settings } = useUserData();
   const { pushToast } = useUIStore();
   const today = todayLocal();
+  const weekStart: 0 | 1 = profile?.week_start ?? 1;
+
+  const archivedHabits = useLiveQuery(
+    () =>
+      userId
+        ? db.habits
+            .where('user_id')
+            .equals(userId)
+            .filter((h) => !h.deleted_at && Boolean(h.archived_at))
+            .toArray()
+        : [],
+    [userId],
+    [],
+  );
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -354,8 +494,11 @@ export function HabitsPage() {
   );
 
   const [routineFilter, setRoutineFilter] = useState<'all' | HabitRoutine>('all');
+  const [hideCompleted, setHideCompleted] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
+  const [slipTarget, setSlipTarget] = useState<{ habit: Habit; date: string } | null>(null);
 
   // Form state
   const [name, setName] = useState('');
@@ -368,6 +511,8 @@ export function HabitsPage() {
   const [intervalDays, setIntervalDays] = useState('2');
   const [targetCount, setTargetCount] = useState('1');
   const [unit, setUnit] = useState('');
+  const [reminderTime, setReminderTime] = useState('');
+  const [calendarReminder, setCalendarReminder] = useState(false);
   const [notes, setNotes] = useState('');
 
   const summary = useMemo(() => {
@@ -425,6 +570,8 @@ export function HabitsPage() {
     setIntervalDays('2');
     setTargetCount('1');
     setUnit('');
+    setReminderTime('');
+    setCalendarReminder(false);
     setNotes('');
     setModalOpen(true);
   };
@@ -441,6 +588,8 @@ export function HabitsPage() {
     setIntervalDays(String(habit.interval_days ?? 2));
     setTargetCount(String(habit.target_count));
     setUnit(habit.unit);
+    setReminderTime(habit.reminder_times[0] ?? '');
+    setCalendarReminder(habit.calendar_reminder);
     setNotes(habit.notes);
     setModalOpen(true);
   };
@@ -458,6 +607,7 @@ export function HabitsPage() {
     e.preventDefault();
     if (!userId || !name.trim()) return;
     const payloadDays = scheduleType === 'weekdays' ? scheduleDays : [0, 1, 2, 3, 4, 5, 6];
+    const reminders = reminderTime ? [reminderTime] : [];
 
     if (editingHabit) {
       await putAndQueue('habits', {
@@ -473,6 +623,8 @@ export function HabitsPage() {
         interval_days: scheduleType === 'interval' ? Math.max(1, Number(intervalDays) || 2) : null,
         target_count: Math.max(1, Number(targetCount) || 1),
         unit: unit.trim(),
+        reminder_times: reminders,
+        calendar_reminder: calendarReminder,
         notes: notes.trim(),
       });
       pushToast({ title: 'Habit updated', variant: 'success' });
@@ -493,8 +645,8 @@ export function HabitsPage() {
         interval_days: scheduleType === 'interval' ? Math.max(1, Number(intervalDays) || 2) : null,
         target_count: Math.max(1, Number(targetCount) || 1),
         unit: unit.trim(),
-        reminder_times: [],
-        calendar_reminder: false,
+        reminder_times: reminders,
+        calendar_reminder: calendarReminder,
         notes: notes.trim(),
         start_date: today,
         archived_at: null,
@@ -512,41 +664,87 @@ export function HabitsPage() {
     setModalOpen(false);
   };
 
-  const handleToggleHabit = async (habit: Habit) => {
+  const handleToggleDate = async (habit: Habit, dateStr: string) => {
     if (!userId) return;
-    const existing = habitLogs.find((l) => l.habit_id === habit.id && l.log_date === today);
+    const existing = habitLogs.find((l) => l.habit_id === habit.id && l.log_date === dateStr);
+
     if (habit.type === 'quit') {
       const slipped = existing?.status === 'slipped';
-      await upsertHabitLog({
-        userId,
-        habit,
-        logDate: today,
-        count: slipped ? 1 : 0,
-        status: slipped ? 'done' : 'slipped',
-      });
-      pushToast({ title: slipped ? 'Marked clean day' : 'Slip recorded' });
+      if (slipped) {
+        await upsertHabitLog({
+          userId,
+          habit,
+          logDate: dateStr,
+          count: 1,
+          status: 'done',
+        });
+        pushToast({ title: `Marked clean for ${dateStr}` });
+      } else {
+        // Ask confirmation so a mis-click never wipes a long quit streak!
+        setSlipTarget({ habit, date: dateStr });
+      }
       return;
     }
 
-    if (habit.target_count > 1) {
+    if (habit.target_count > 1 && dateStr === today) {
       const nextCount = (existing?.count ?? 0) >= habit.target_count ? 0 : (existing?.count ?? 0) + 1;
       await upsertHabitLog({
         userId,
         habit,
-        logDate: today,
+        logDate: dateStr,
         count: nextCount,
         status: nextCount >= habit.target_count ? 'done' : 'skipped',
       });
     } else {
-      const done = existing?.status === 'done';
+      const done = existing?.status === 'done' || (existing?.count ?? 0) >= habit.target_count;
       await upsertHabitLog({
         userId,
         habit,
-        logDate: today,
-        count: done ? 0 : 1,
+        logDate: dateStr,
+        count: done ? 0 : habit.target_count,
         status: done ? 'skipped' : 'done',
       });
     }
+  };
+
+  const handleConfirmSlip = async () => {
+    if (!userId || !slipTarget) return;
+    await upsertHabitLog({
+      userId,
+      habit: slipTarget.habit,
+      logDate: slipTarget.date,
+      count: 0,
+      status: 'slipped',
+    });
+    setSlipTarget(null);
+    pushToast({ title: 'Slip recorded. Reset and keep going.' });
+  };
+
+  const handleStepCount = async (habit: Habit, delta: number) => {
+    if (!userId) return;
+    const existing = habitLogs.find((l) => l.habit_id === habit.id && l.log_date === today);
+    const nextCount = Math.max(0, (existing?.count ?? 0) + delta);
+    await upsertHabitLog({
+      userId,
+      habit,
+      logDate: today,
+      count: nextCount,
+      status: nextCount >= habit.target_count ? 'done' : 'skipped',
+    });
+  };
+
+  const handleArchive = async (habit: Habit) => {
+    await putAndQueue('habits', { ...habit, archived_at: new Date().toISOString() });
+    pushToast({
+      title: `Archived "${habit.name}"`,
+      undoLabel: 'Undo',
+      onUndo: () => void putAndQueue('habits', { ...habit, archived_at: null }),
+    });
+  };
+
+  const handleRestore = async (habit: Habit) => {
+    await putAndQueue('habits', { ...habit, archived_at: null });
+    pushToast({ title: `Restored "${habit.name}"`, variant: 'success' });
   };
 
   const handleDelete = async (habit: Habit) => {
@@ -583,7 +781,7 @@ export function HabitsPage() {
         <div>
           <h1 className="text-[1.75rem] font-bold tracking-tight">Habits</h1>
           <p className="text-sm text-[var(--text-muted)]">
-            Build daily momentum and protect your streaks.
+            Build daily momentum and protect your streaks. Click any dot to backfill a day.
           </p>
         </div>
         <Button onClick={openCreateModal} style={{ backgroundColor: 'var(--accent-habits)' }}>
@@ -591,7 +789,7 @@ export function HabitsPage() {
         </Button>
       </div>
 
-      {habits.length === 0 ? (
+      {habits.length === 0 && archivedHabits.length === 0 ? (
         <EmptyState
           icon={<Flame className="h-6 w-6 text-[var(--accent-habits)]" />}
           title="No habits yet"
@@ -652,35 +850,63 @@ export function HabitsPage() {
             </div>
           </Card>
 
-          {/* Routine filter pills */}
-          <div className="flex flex-wrap items-center gap-2">
-            <Chip
-              active={routineFilter === 'all'}
-              accent="var(--accent-habits)"
-              onClick={() => setRoutineFilter('all')}
-            >
-              All ({habits.length})
-            </Chip>
-            {ROUTINES.map(({ key, label }) => {
-              const counts = summary.byRoutine[key];
-              if (counts.total === 0) return null;
-              return (
+          {/* Filters */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Chip
+                active={routineFilter === 'all'}
+                accent="var(--accent-habits)"
+                onClick={() => setRoutineFilter('all')}
+              >
+                All ({habits.length})
+              </Chip>
+              {ROUTINES.map(({ key, label }) => {
+                const counts = summary.byRoutine[key];
+                if (counts.total === 0) return null;
+                return (
+                  <Chip
+                    key={key}
+                    active={routineFilter === key}
+                    accent="var(--accent-habits)"
+                    onClick={() => setRoutineFilter(key)}
+                  >
+                    {label} · {counts.done}/{counts.total}
+                  </Chip>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Chip
+                active={hideCompleted}
+                accent="var(--primary)"
+                onClick={() => setHideCompleted((v) => !v)}
+              >
+                <EyeOff className="h-3.5 w-3.5" /> Hide done
+              </Chip>
+              {archivedHabits.length > 0 && (
                 <Chip
-                  key={key}
-                  active={routineFilter === key}
-                  accent="var(--accent-habits)"
-                  onClick={() => setRoutineFilter(key)}
+                  active={showArchived}
+                  accent="var(--text-muted)"
+                  onClick={() => setShowArchived((v) => !v)}
                 >
-                  {label} · {counts.done}/{counts.total}
+                  <Archive className="h-3.5 w-3.5" /> Archived ({archivedHabits.length})
                 </Chip>
-              );
-            })}
+              )}
+            </div>
           </div>
 
           {/* Routine sections */}
           <div className="space-y-6">
             {visibleRoutines.map(({ key, label, icon: Icon, tint }) => {
-              const list = habits.filter((h) => h.routine === key);
+              const allInRoutine = habits.filter((h) => h.routine === key);
+              const list = hideCompleted
+                ? allInRoutine.filter((h) => {
+                    const log = habitLogs.find((l) => l.habit_id === h.id && l.log_date === today);
+                    return !isHabitDoneForDay(h, log);
+                  })
+                : allInRoutine;
+              if (hideCompleted && list.length === 0) return null;
               const counts = summary.byRoutine[key];
               return (
                 <section key={key} className="space-y-2.5">
@@ -717,9 +943,12 @@ export function HabitsPage() {
                             key={habit.id}
                             habit={habit}
                             today={today}
+                            weekStart={weekStart}
                             logsForHabit={habitLogs.filter((l) => l.habit_id === habit.id)}
-                            onToggle={() => void handleToggleHabit(habit)}
+                            onToggleDate={(d) => void handleToggleDate(habit, d)}
+                            onStepCount={(delta) => void handleStepCount(habit, delta)}
                             onEdit={() => openEditModal(habit)}
+                            onArchive={() => void handleArchive(habit)}
                             onDelete={() => void handleDelete(habit)}
                           />
                         ))}
@@ -730,6 +959,40 @@ export function HabitsPage() {
               );
             })}
           </div>
+
+          {/* Archived habits */}
+          {showArchived && archivedHabits.length > 0 && (
+            <section className="space-y-2.5 pt-4 border-t border-[var(--border)]">
+              <h2 className="text-sm font-semibold text-[var(--text-muted)] flex items-center gap-2">
+                <Archive className="h-4 w-4" /> Archived habits
+              </h2>
+              <div className="space-y-2">
+                {archivedHabits.map((h) => (
+                  <Card key={h.id} className="p-4 flex items-center justify-between gap-3 opacity-80">
+                    <div className="min-w-0">
+                      <p className="font-semibold truncate">{h.name}</p>
+                      <p className="text-xs text-[var(--text-muted)] capitalize">
+                        {h.routine} · longest streak {h.longest_streak}d
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Button size="sm" variant="secondary" onClick={() => void handleRestore(h)}>
+                        <ArchiveRestore className="h-3.5 w-3.5" /> Restore
+                      </Button>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${h.name}`}
+                        onClick={() => void handleDelete(h)}
+                        className="rounded-full p-2 text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            </section>
+          )}
         </>
       )}
 
@@ -881,6 +1144,28 @@ export function HabitsPage() {
             </div>
           )}
 
+          {/* Reminder & Calendar feed */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-[var(--border)]">
+            <div>
+              <Label htmlFor="hb-rem">Reminder time (optional)</Label>
+              <Input
+                id="hb-rem"
+                type="time"
+                value={reminderTime}
+                onChange={(e) => setReminderTime(e.target.value)}
+              />
+            </div>
+            <label className="flex items-center gap-2 text-xs text-[var(--text-muted)] sm:pt-5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={calendarReminder}
+                onChange={(e) => setCalendarReminder(e.target.checked)}
+                className="h-4 w-4 accent-[var(--primary)]"
+              />
+              Include in <code>.ics</code> calendar feed
+            </label>
+          </div>
+
           <div>
             <Label htmlFor="hb-notes">Notes (optional)</Label>
             <Textarea
@@ -898,6 +1183,27 @@ export function HabitsPage() {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Quit-habit slip confirmation modal */}
+      <Modal
+        open={Boolean(slipTarget)}
+        onOpenChange={(open) => {
+          if (!open) setSlipTarget(null);
+        }}
+        title="Log a slip?"
+        description={
+          slipTarget
+            ? `Recording a slip for "${slipTarget.habit.name}" on ${slipTarget.date} resets your current streak. Your longest streak (${slipTarget.habit.longest_streak}d) stays saved.`
+            : undefined
+        }
+      >
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="ghost" onClick={() => setSlipTarget(null)}>Cancel</Button>
+          <Button variant="danger" onClick={() => void handleConfirmSlip()}>
+            Yes, log slip
+          </Button>
+        </div>
       </Modal>
     </div>
   );

@@ -153,3 +153,54 @@ export function downloadTextFile(filename: string, content: string, mime = 'appl
   a.click();
   URL.revokeObjectURL(url);
 }
+
+const YOUTUBE_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+const YOUTUBE_HOSTS = new Set([
+  'youtube.com',
+  'www.youtube.com',
+  'm.youtube.com',
+  'youtu.be',
+  'www.youtu.be',
+  'youtube-nocookie.com',
+  'www.youtube-nocookie.com',
+]);
+
+/**
+ * Strictly parses a YouTube video URL (watch, youtu.be, shorts, embed) and
+ * returns the 11-character video ID, or null if invalid / unsafe.
+ */
+export function extractYouTubeVideoId(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed.startsWith('http') ? trimmed : `https://${trimmed}`);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+  const host = parsed.hostname.toLowerCase();
+  if (!YOUTUBE_HOSTS.has(host)) return null;
+
+  let candidate: string | null = null;
+  if (host === 'youtu.be' || host === 'www.youtu.be') {
+    candidate = parsed.pathname.split('/').filter(Boolean)[0] ?? null;
+  } else if (parsed.pathname === '/watch') {
+    candidate = parsed.searchParams.get('v');
+  } else {
+    const parts = parsed.pathname.split('/').filter(Boolean);
+    if ((parts[0] === 'embed' || parts[0] === 'shorts' || parts[0] === 'live') && parts[1]) {
+      candidate = parts[1];
+    }
+  }
+
+  return candidate && YOUTUBE_ID_RE.test(candidate) ? candidate : null;
+}
+
+export function getYouTubeEmbedUrl(videoId: string): string {
+  return `https://www.youtube-nocookie.com/embed/${videoId}?rel=0`;
+}
+
+export function getYouTubeWatchUrl(videoId: string): string {
+  return `https://www.youtube.com/watch?v=${videoId}`;
+}

@@ -6,31 +6,78 @@ import {
   Bold,
   ChevronLeft,
   ChevronRight,
+  Code,
+  ExternalLink,
+  Flame,
   Heading2,
   Italic,
   List,
+  ListOrdered,
   Maximize2,
   Minimize2,
   Printer,
   Quote,
+  Redo2,
   Search,
+  Sparkles,
+  Strikethrough,
+  Trash2,
+  Undo2,
+  Video,
+  X,
 } from 'lucide-react';
 import { useAuth } from '@/app/AuthContext';
 import { useUserData } from '@/app/useUserData';
 import { upsertDiaryEntry } from '@/db/actions';
+import { useUIStore } from '@/store';
 import { formatReadableDate, shiftDateStr, todayLocal } from '@/lib/dates';
-import { Button, Card, Input } from '@/components/ui/primitives';
+import {
+  extractYouTubeVideoId,
+  getYouTubeEmbedUrl,
+  getYouTubeWatchUrl,
+} from '@/lib/utils';
+import type { DiaryEntry } from '@/types';
+import { Button, Card, Chip, Input, Label, Modal, Select } from '@/components/ui/primitives';
 import { RatingPicker } from '@/components/cards/CommonCards';
 
 const MOOD_EMOJIS = ['😞', '😕', '😐', '🙂', '😄'];
+const PROMPTS = [
+  'What gave you the most energy today?',
+  'One small win worth celebrating today:',
+  'What is on your mind right now that you want to let go of?',
+  'If today were a chapter title, what would it be?',
+];
+
+function getEntryVideoUrl(entry?: DiaryEntry): string {
+  if (!entry?.body_json) return '';
+  const val = (entry.body_json as { videoUrl?: unknown }).videoUrl;
+  return typeof val === 'string' ? val : '';
+}
+
+function getTipTapDoc(entry?: DiaryEntry): Record<string, unknown> {
+  if (!entry?.body_json) return { type: 'doc', content: [] };
+  const doc = entry.body_json as { type?: string; content?: unknown[] };
+  return {
+    type: doc.type === 'doc' ? 'doc' : 'doc',
+    content: Array.isArray(doc.content) ? doc.content : [],
+  };
+}
+
+function shiftMonth(monthKey: string, delta: number): string {
+  const [yr, mo] = monthKey.split('-').map(Number);
+  const d = new Date(yr, (mo ?? 1) - 1 + delta, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
 
 export function DiaryPage() {
   const { date: dateParam } = useParams<{ date: string }>();
   const navigate = useNavigate();
   const { userId } = useAuth();
   const { diaryEntries } = useUserData();
+  const { pushToast } = useUIStore();
 
-  const currentDate = dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : todayLocal();
+  const today = todayLocal();
+  const currentDate = dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : today;
   const entry = useMemo(
     () => diaryEntries.find((d) => d.entry_date === currentDate),
     [diaryEntries, currentDate],
@@ -38,65 +85,154 @@ export function DiaryPage() {
 
   const [title, setTitle] = useState(entry?.title ?? '');
   const [mood, setMood] = useState<1 | 2 | 3 | 4 | 5>(entry?.mood ?? 3);
+  const [tags, setTags] = useState<string[]>(entry?.tags ?? []);
+  const [tagInput, setTagInput] = useState('');
+  const [videoUrl, setVideoUrl] = useState(getEntryVideoUrl(entry));
+  const [videoModalOpen, setVideoModalOpen] = useState(false);
+  const [videoDraft, setVideoDraft] = useState('');
+  const [videoError, setVideoError] = useState<string | null>(null);
+
+  const [calendarMonth, setCalendarMonth] = useState(currentDate.slice(0, 7));
   const [search, setSearch] = useState('');
+  const [moodFilter, setMoodFilter] = useState<string>('');
+  const [onlyVlogs, setOnlyVlogs] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [savedAt, setSavedAt] = useState<string | null>(null);
+
   const saveTimerRef = useRef<number | null>(null);
+  const latestRef = useRef<{
+    date: string;
+    title: string;
+    json: Record<string, unknown>;
+    text: string;
+    mood: 1 | 2 | 3 | 4 | 5;
+    tags: string[];
+    videoUrl: string;
+  } | null>(null);
 
-  const editor = useEditor({
-    extensions: [StarterKit],
-    content: entry?.body_json ?? { type: 'doc', content: [] },
-    onUpdate: ({ editor: ed }) => {
-      scheduleSave(title, ed.getJSON(), ed.getText(), mood);
-    },
-  });
-
-  // Sync editor when navigating to another date
-  useEffect(() => {
-    setTitle(entry?.title ?? '');
-    setMood(entry?.mood ?? 3);
-    if (editor && !editor.isDestroyed) {
-      editor.commands.setContent(entry?.body_json ?? { type: 'doc', content: [] }, { emitUpdate: false });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentDate, entry?.id]);
+  const persistNow = async (payload: NonNullable<typeof latestRef.current>) => {
+    if (!userId) return;
+    setSaveState('saving');
+    const bodyJson: Record<string, unknown> = {
+      ...payload.json,
+      ...(payload.videoUrl ? { videoUrl: payload.videoUrl } : {}),
+    };
+    await upsertDiaryEntry(userId, payload.date, {
+      title: payload.title,
+      body_json: bodyJson,
+      body_text: payload.text,
+      mood: payload.mood,
+      tags: payload.tags,
+    });
+    setSaveState('saved');
+    setSavedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+  };
 
   const scheduleSave = (
     nextTitle: string,
     nextJson: Record<string, unknown>,
     nextText: string,
     nextMood: 1 | 2 | 3 | 4 | 5,
+    nextTags: string[],
+    nextVideoUrl: string,
   ) => {
     if (!userId) return;
+    const payload = {
+      date: currentDate,
+      title: nextTitle,
+      json: nextJson,
+      text: nextText,
+      mood: nextMood,
+      tags: nextTags,
+      videoUrl: nextVideoUrl,
+    };
+    latestRef.current = payload;
+    setSaveState('saving');
     if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = window.setTimeout(async () => {
-      await upsertDiaryEntry(userId, currentDate, {
-        title: nextTitle,
-        body_json: nextJson,
-        body_text: nextText,
-        mood: nextMood,
-      });
-      setSavedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    saveTimerRef.current = window.setTimeout(() => {
+      const pending = latestRef.current;
+      latestRef.current = null;
+      if (pending) void persistNow(pending);
     }, 550);
   };
+
+  const editor = useEditor({
+    extensions: [StarterKit],
+    content: getTipTapDoc(entry),
+    onUpdate: ({ editor: ed }) => {
+      scheduleSave(title, ed.getJSON(), ed.getText(), mood, tags, videoUrl);
+    },
+  });
+
+  // Flush any pending save before switching away from a date
+  const navigateToDate = (nextDate: string) => {
+    if (saveTimerRef.current) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    if (latestRef.current) {
+      const pending = latestRef.current;
+      latestRef.current = null;
+      void persistNow(pending);
+    }
+    navigate(`/diary/${nextDate}`);
+  };
+
+  // Sync editor when navigating to another date
+  useEffect(() => {
+    setTitle(entry?.title ?? '');
+    setMood(entry?.mood ?? 3);
+    setTags(entry?.tags ?? []);
+    setVideoUrl(getEntryVideoUrl(entry));
+    setCalendarMonth(currentDate.slice(0, 7));
+    setSaveState('idle');
+    if (editor && !editor.isDestroyed) {
+      editor.commands.setContent(getTipTapDoc(entry), { emitUpdate: false });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentDate, entry?.id]);
+
+  // Flush on unmount
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+      if (latestRef.current) {
+        void persistNow(latestRef.current);
+        latestRef.current = null;
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const videoId = useMemo(() => extractYouTubeVideoId(videoUrl), [videoUrl]);
 
   const wordCount = useMemo(() => {
     const text = editor?.getText() ?? entry?.body_text ?? '';
     return text.trim() ? text.trim().split(/\s+/).length : 0;
   }, [editor?.state.doc.content.size, entry?.body_text]);
 
-  const entryDates = useMemo(() => {
-    const set = new Set<string>();
+  // Entry map & journaling streak
+  const { entryDates, vlogDates, streak } = useMemo(() => {
+    const eDates = new Set<string>();
+    const vDates = new Set<string>();
     for (const d of diaryEntries) {
-      if (d.body_text.trim().length > 0 || d.title.trim().length > 0) {
-        set.add(d.entry_date);
-      }
+      const vUrl = getEntryVideoUrl(d);
+      const hasText = d.body_text.trim().length > 0 || d.title.trim().length > 0;
+      if (hasText || vUrl) eDates.add(d.entry_date);
+      if (vUrl && extractYouTubeVideoId(vUrl)) vDates.add(d.entry_date);
     }
-    return set;
-  }, [diaryEntries]);
+    let s = 0;
+    let cursor = eDates.has(today) ? today : shiftDateStr(today, -1);
+    while (eDates.has(cursor)) {
+      s += 1;
+      cursor = shiftDateStr(cursor, -1);
+    }
+    return { entryDates: eDates, vlogDates: vDates, streak: s };
+  }, [diaryEntries, today]);
 
   const calendarDays = useMemo(() => {
-    const [yr, mo] = currentDate.split('-').map(Number);
+    const [yr, mo] = calendarMonth.split('-').map(Number);
     const firstDow = new Date(yr, (mo ?? 1) - 1, 1).getDay();
     const daysInMonth = new Date(yr, mo ?? 1, 0).getDate();
     const label = new Date(yr, (mo ?? 1) - 1, 1).toLocaleDateString(undefined, {
@@ -112,33 +248,152 @@ export function DiaryPage() {
       });
     }
     return { label, cells };
-  }, [currentDate]);
+  }, [calendarMonth]);
 
   const filteredEntries = useMemo(() => {
     const q = search.trim().toLowerCase();
     return [...diaryEntries]
       .sort((a, b) => b.entry_date.localeCompare(a.entry_date))
       .filter((d) => {
+        const hasVlog = Boolean(extractYouTubeVideoId(getEntryVideoUrl(d)));
+        if (onlyVlogs && !hasVlog) return false;
+        if (moodFilter && String(d.mood ?? '') !== moodFilter) return false;
         if (!q) return true;
         return (
           d.title.toLowerCase().includes(q) ||
           d.body_text.toLowerCase().includes(q) ||
-          d.entry_date.includes(q)
+          d.entry_date.includes(q) ||
+          d.tags.some((t) => t.toLowerCase().includes(q))
         );
       })
-      .slice(0, 12);
-  }, [diaryEntries, search]);
+      .slice(0, 20);
+  }, [diaryEntries, search, moodFilter, onlyVlogs]);
+
+  const openVideoModal = () => {
+    setVideoDraft(videoUrl);
+    setVideoError(null);
+    setVideoModalOpen(true);
+  };
+
+  const handleSaveVideo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = videoDraft.trim();
+    if (!trimmed) {
+      setVideoError('Paste a YouTube link or click Remove.');
+      return;
+    }
+    const id = extractYouTubeVideoId(trimmed);
+    if (!id) {
+      setVideoError('Please enter a valid YouTube link (youtube.com, youtu.be, or shorts).');
+      return;
+    }
+    const canonical = getYouTubeWatchUrl(id);
+    setVideoUrl(canonical);
+    setVideoModalOpen(false);
+    if (editor) {
+      await persistNow({
+        date: currentDate,
+        title,
+        json: editor.getJSON(),
+        text: editor.getText(),
+        mood,
+        tags,
+        videoUrl: canonical,
+      });
+    }
+    pushToast({ title: 'Daily vlog attached', variant: 'success' });
+  };
+
+  const handleRemoveVideo = async () => {
+    setVideoUrl('');
+    setVideoModalOpen(false);
+    if (editor) {
+      await persistNow({
+        date: currentDate,
+        title,
+        json: editor.getJSON(),
+        text: editor.getText(),
+        mood,
+        tags,
+        videoUrl: '',
+      });
+    }
+    pushToast({ title: 'Video link removed' });
+  };
+
+  const handleAddTag = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = tagInput.trim().toLowerCase().replace(/^#/, '');
+    if (!clean || tags.includes(clean)) {
+      setTagInput('');
+      return;
+    }
+    const next = [...tags, clean];
+    setTags(next);
+    setTagInput('');
+    if (editor) scheduleSave(title, editor.getJSON(), editor.getText(), mood, next, videoUrl);
+  };
+
+  const handleRemoveTag = (tag: string) => {
+    const next = tags.filter((t) => t !== tag);
+    setTags(next);
+    if (editor) scheduleSave(title, editor.getJSON(), editor.getText(), mood, next, videoUrl);
+  };
+
+  const insertPrompt = () => {
+    if (!editor) return;
+    const prompt = PROMPTS[Number(currentDate.slice(8)) % PROMPTS.length];
+    editor.chain().focus().insertContent(`<p><strong>${prompt}</strong></p><p></p>`).run();
+  };
+
+  const ToolbarBtn = ({
+    label,
+    active,
+    onClick,
+    children,
+  }: {
+    label: string;
+    active?: boolean;
+    onClick: () => void;
+    children: React.ReactNode;
+  }) => (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className={`p-2 rounded-[10px] cursor-pointer transition-colors ${
+        active
+          ? 'bg-[var(--surface-alt)] text-[var(--accent-diary)]'
+          : 'text-[var(--text-muted)] hover:bg-[var(--surface-alt)] hover:text-[var(--text)]'
+      }`}
+    >
+      {children}
+    </button>
+  );
 
   return (
     <div className="space-y-5">
+      {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 no-print">
         <div>
-          <h1 className="text-[1.75rem] font-bold tracking-tight">Diary</h1>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-[1.75rem] font-bold tracking-tight">Diary</h1>
+            {streak > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--accent-diary)_14%,transparent)] text-[var(--accent-diary)] px-2.5 py-1 text-xs font-semibold tabular-nums">
+                <Flame className="h-3.5 w-3.5" /> {streak}d streak
+              </span>
+            )}
+          </div>
           <p className="text-sm text-[var(--text-muted)]">
-            Private daily reflections with offline autosave.
+            Private written reflections & daily YouTube video vlogs, autosaved offline.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" size="sm" onClick={openVideoModal}>
+            <Video className="h-4 w-4 text-[var(--accent-diary)]" />
+            {videoId ? 'Edit vlog' : 'Add YouTube vlog'}
+          </Button>
           <Button variant="outline" size="sm" onClick={() => setFocusMode((f) => !f)}>
             {focusMode ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
             {focusMode ? 'Exit focus' : 'Focus mode'}
@@ -149,7 +404,11 @@ export function DiaryPage() {
         </div>
       </div>
 
-      <div className={`grid gap-5 items-start ${focusMode ? 'grid-cols-1 max-w-[780px] mx-auto' : 'grid-cols-1 lg:grid-cols-[1fr_290px]'}`}>
+      <div
+        className={`grid gap-5 items-start ${
+          focusMode ? 'grid-cols-1 max-w-[780px] mx-auto' : 'grid-cols-1 lg:grid-cols-[1fr_300px]'
+        }`}
+      >
         <Card className="p-5 sm:p-6 space-y-4">
           {/* Date navigation */}
           <div className="flex items-center justify-between gap-2 no-print">
@@ -157,106 +416,224 @@ export function DiaryPage() {
               variant="ghost"
               size="icon"
               aria-label="Previous day"
-              onClick={() => navigate(`/diary/${shiftDateStr(currentDate, -1)}`)}
+              onClick={() => navigateToDate(shiftDateStr(currentDate, -1))}
             >
               <ChevronLeft className="h-4 w-4" />
             </Button>
             <div className="text-center">
               <p className="text-base font-semibold">{formatReadableDate(currentDate)}</p>
-              <p className="text-[11px] text-[var(--text-muted)]">{currentDate}</p>
+              <div className="flex items-center justify-center gap-2 text-[11px] text-[var(--text-muted)]">
+                <span>{currentDate}</span>
+                {currentDate !== today && (
+                  <button
+                    type="button"
+                    onClick={() => navigateToDate(today)}
+                    className="text-[var(--accent-diary)] font-medium hover:underline cursor-pointer"
+                  >
+                    Today
+                  </button>
+                )}
+              </div>
             </div>
             <Button
               variant="ghost"
               size="icon"
               aria-label="Next day"
-              onClick={() => navigate(`/diary/${shiftDateStr(currentDate, 1)}`)}
+              onClick={() => navigateToDate(shiftDateStr(currentDate, 1))}
             >
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
 
+          {/* YouTube Daily Vlog Embed */}
+          {videoId && (
+            <div className="space-y-2 rounded-[16px] border border-[var(--border)] bg-[var(--surface-alt)] p-3">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text)]">
+                  <Video className="h-4 w-4 text-[var(--accent-diary)]" /> Daily vlog
+                </span>
+                <div className="flex items-center gap-2 no-print">
+                  <a
+                    href={getYouTubeWatchUrl(videoId)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[var(--text-muted)] hover:text-[var(--text)]"
+                  >
+                    Open <ExternalLink className="h-3 w-3" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={openVideoModal}
+                    className="text-[var(--primary)] hover:underline cursor-pointer"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Remove vlog"
+                    onClick={() => void handleRemoveVideo()}
+                    className="text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+              <div className="aspect-video w-full overflow-hidden rounded-[12px] bg-black no-print">
+                <iframe
+                  src={getYouTubeEmbedUrl(videoId)}
+                  title={`Daily vlog for ${currentDate}`}
+                  className="h-full w-full"
+                  allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              </div>
+              <p className="hidden print:block text-xs">
+                Video diary: {getYouTubeWatchUrl(videoId)}
+              </p>
+            </div>
+          )}
+
+          {/* Title */}
           <input
             value={title}
             onChange={(e) => {
               const next = e.target.value;
               setTitle(next);
-              if (editor) scheduleSave(next, editor.getJSON(), editor.getText(), mood);
+              if (editor) scheduleSave(next, editor.getJSON(), editor.getText(), mood, tags, videoUrl);
             }}
             placeholder="Entry title (optional)..."
             className="w-full bg-transparent text-xl font-bold outline-none placeholder:text-[var(--text-muted)]"
           />
 
-          {/* Toolbar */}
+          {/* Daily prompt helper when empty */}
+          {wordCount === 0 && (
+            <button
+              type="button"
+              onClick={insertPrompt}
+              className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-[var(--border)] px-3 py-1.5 text-xs text-[var(--text-muted)] hover:border-[var(--accent-diary)] hover:text-[var(--accent-diary)] transition-colors cursor-pointer no-print"
+            >
+              <Sparkles className="h-3.5 w-3.5" /> Need a prompt? Click to insert
+            </button>
+          )}
+
+          {/* Rich Text Toolbar */}
           {editor && (
-            <div className="flex flex-wrap items-center gap-1 border-y border-[var(--border)] py-2 no-print">
-              <button
-                type="button"
-                aria-label="Bold"
-                onClick={() => editor.chain().focus().toggleBold().run()}
-                className={`p-2 rounded-[10px] cursor-pointer ${editor.isActive('bold') ? 'bg-[var(--surface-alt)] text-[var(--accent-diary)]' : 'text-[var(--text-muted)] hover:bg-[var(--surface-alt)]'}`}
-              >
+            <div className="flex flex-wrap items-center gap-0.5 border-y border-[var(--border)] py-1.5 no-print">
+              <ToolbarBtn label="Bold" active={editor.isActive('bold')} onClick={() => editor.chain().focus().toggleBold().run()}>
                 <Bold className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                aria-label="Italic"
-                onClick={() => editor.chain().focus().toggleItalic().run()}
-                className={`p-2 rounded-[10px] cursor-pointer ${editor.isActive('italic') ? 'bg-[var(--surface-alt)] text-[var(--accent-diary)]' : 'text-[var(--text-muted)] hover:bg-[var(--surface-alt)]'}`}
-              >
+              </ToolbarBtn>
+              <ToolbarBtn label="Italic" active={editor.isActive('italic')} onClick={() => editor.chain().focus().toggleItalic().run()}>
                 <Italic className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                aria-label="Heading"
+              </ToolbarBtn>
+              <ToolbarBtn label="Strikethrough" active={editor.isActive('strike')} onClick={() => editor.chain().focus().toggleStrike().run()}>
+                <Strikethrough className="h-4 w-4" />
+              </ToolbarBtn>
+              <ToolbarBtn
+                label="Heading"
+                active={editor.isActive('heading', { level: 2 })}
                 onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
-                className={`p-2 rounded-[10px] cursor-pointer ${editor.isActive('heading', { level: 2 }) ? 'bg-[var(--surface-alt)] text-[var(--accent-diary)]' : 'text-[var(--text-muted)] hover:bg-[var(--surface-alt)]'}`}
               >
                 <Heading2 className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                aria-label="Bullet list"
-                onClick={() => editor.chain().focus().toggleBulletList().run()}
-                className={`p-2 rounded-[10px] cursor-pointer ${editor.isActive('bulletList') ? 'bg-[var(--surface-alt)] text-[var(--accent-diary)]' : 'text-[var(--text-muted)] hover:bg-[var(--surface-alt)]'}`}
-              >
+              </ToolbarBtn>
+              <ToolbarBtn label="Bullet list" active={editor.isActive('bulletList')} onClick={() => editor.chain().focus().toggleBulletList().run()}>
                 <List className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                aria-label="Quote"
-                onClick={() => editor.chain().focus().toggleBlockquote().run()}
-                className={`p-2 rounded-[10px] cursor-pointer ${editor.isActive('blockquote') ? 'bg-[var(--surface-alt)] text-[var(--accent-diary)]' : 'text-[var(--text-muted)] hover:bg-[var(--surface-alt)]'}`}
-              >
+              </ToolbarBtn>
+              <ToolbarBtn label="Numbered list" active={editor.isActive('orderedList')} onClick={() => editor.chain().focus().toggleOrderedList().run()}>
+                <ListOrdered className="h-4 w-4" />
+              </ToolbarBtn>
+              <ToolbarBtn label="Quote" active={editor.isActive('blockquote')} onClick={() => editor.chain().focus().toggleBlockquote().run()}>
                 <Quote className="h-4 w-4" />
-              </button>
+              </ToolbarBtn>
+              <ToolbarBtn label="Inline code" active={editor.isActive('code')} onClick={() => editor.chain().focus().toggleCode().run()}>
+                <Code className="h-4 w-4" />
+              </ToolbarBtn>
+              <div className="mx-1 h-4 w-px bg-[var(--border)]" />
+              <ToolbarBtn label="Undo" onClick={() => editor.chain().focus().undo().run()}>
+                <Undo2 className="h-4 w-4" />
+              </ToolbarBtn>
+              <ToolbarBtn label="Redo" onClick={() => editor.chain().focus().redo().run()}>
+                <Redo2 className="h-4 w-4" />
+              </ToolbarBtn>
             </div>
           )}
 
           <EditorContent editor={editor} className="text-[15px]" />
 
-          <div className="pt-3 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
+          {/* Tags */}
+          <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[var(--border)] no-print">
+            {tags.map((tag) => (
+              <span
+                key={tag}
+                className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-alt)] px-2.5 py-1 text-xs font-medium"
+              >
+                #{tag}
+                <button
+                  type="button"
+                  aria-label={`Remove tag ${tag}`}
+                  onClick={() => handleRemoveTag(tag)}
+                  className="text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            ))}
+            <form onSubmit={handleAddTag} className="inline-flex">
+              <input
+                value={tagInput}
+                onChange={(e) => setTagInput(e.target.value)}
+                placeholder="+ Add tag"
+                className="bg-transparent text-xs px-2 py-1 outline-none w-[96px] placeholder:text-[var(--text-muted)]"
+              />
+            </form>
+          </div>
+
+          {/* Mood & status footer */}
+          <div className="pt-2 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
             <div className="w-[240px] no-print">
               <RatingPicker
                 value={mood}
                 onChange={(m) => {
                   setMood(m);
-                  if (editor) scheduleSave(title, editor.getJSON(), editor.getText(), m);
+                  if (editor) scheduleSave(title, editor.getJSON(), editor.getText(), m, tags, videoUrl);
                 }}
                 labels={MOOD_EMOJIS}
                 color="var(--accent-diary)"
               />
             </div>
             <div className="text-xs text-[var(--text-muted)] tabular-nums">
-              {wordCount} words{savedAt ? ` · Saved ${savedAt}` : ''}
+              {wordCount} words
+              {saveState === 'saving'
+                ? ' · Saving...'
+                : savedAt
+                  ? ` · Saved ${savedAt}`
+                  : ''}
             </div>
           </div>
         </Card>
 
         {!focusMode && (
           <Card className="p-4 space-y-4 no-print">
-            {/* Compact month calendar with dots for entry days */}
+            {/* Month calendar with independent navigation */}
             <div className="space-y-2">
-              <p className="text-xs font-semibold text-center">{calendarDays.label}</p>
+              <div className="flex items-center justify-between">
+                <button
+                  type="button"
+                  aria-label="Previous month"
+                  onClick={() => setCalendarMonth((m) => shiftMonth(m, -1))}
+                  className="rounded-full p-1 text-[var(--text-muted)] hover:bg-[var(--surface-alt)] cursor-pointer"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <p className="text-xs font-semibold">{calendarDays.label}</p>
+                <button
+                  type="button"
+                  aria-label="Next month"
+                  onClick={() => setCalendarMonth((m) => shiftMonth(m, 1))}
+                  className="rounded-full p-1 text-[var(--text-muted)] hover:bg-[var(--surface-alt)] cursor-pointer"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
               <div className="grid grid-cols-7 gap-1 text-center text-[10px] text-[var(--text-muted)]">
                 {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((wd, idx) => (
                   <span key={`${wd}-${idx}`}>{wd}</span>
@@ -267,11 +644,13 @@ export function DiaryPage() {
                   if (!cell) return <span key={`empty-${i}`} />;
                   const selected = cell.date === currentDate;
                   const hasEntry = entryDates.has(cell.date);
+                  const hasVlog = vlogDates.has(cell.date);
                   return (
                     <button
                       key={cell.date}
                       type="button"
-                      onClick={() => navigate(`/diary/${cell.date}`)}
+                      onClick={() => navigateToDate(cell.date)}
+                      title={hasVlog ? `${cell.date} (has video vlog)` : cell.date}
                       className={`relative flex flex-col items-center justify-center h-8 rounded-[10px] text-xs tabular-nums transition-colors cursor-pointer ${
                         selected
                           ? 'bg-[var(--accent-diary)] text-white font-semibold'
@@ -279,12 +658,23 @@ export function DiaryPage() {
                       }`}
                     >
                       <span>{cell.day}</span>
-                      {hasEntry && (
-                        <span
-                          className={`absolute bottom-1 h-1 w-1 rounded-full ${
-                            selected ? 'bg-white' : 'bg-[var(--accent-diary)]'
-                          }`}
-                        />
+                      {(hasEntry || hasVlog) && (
+                        <span className="absolute bottom-1 flex gap-0.5">
+                          {hasEntry && (
+                            <span
+                              className={`h-1 w-1 rounded-full ${
+                                selected ? 'bg-white' : 'bg-[var(--accent-diary)]'
+                              }`}
+                            />
+                          )}
+                          {hasVlog && (
+                            <span
+                              className={`h-1 w-1 rounded-full ${
+                                selected ? 'bg-white' : 'bg-[var(--primary)]'
+                              }`}
+                            />
+                          )}
+                        </span>
                       )}
                     </button>
                   );
@@ -292,41 +682,130 @@ export function DiaryPage() {
               </div>
             </div>
 
-            <div className="relative pt-2 border-t border-[var(--border)]">
-              <Search className="h-4 w-4 text-[var(--text-muted)] absolute left-3 top-[calc(50%+4px)] -translate-y-1/2" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search entries..."
-                className="pl-9 h-9"
-              />
+            {/* Search & filters */}
+            <div className="space-y-2.5 pt-2 border-t border-[var(--border)]">
+              <div className="relative">
+                <Search className="h-4 w-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
+                <Input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search entries or #tags..."
+                  className="pl-9 h-9"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <Select
+                  aria-label="Filter by mood"
+                  value={moodFilter}
+                  onChange={(e) => setMoodFilter(e.target.value)}
+                  className="h-8 text-xs flex-1"
+                >
+                  <option value="">All moods</option>
+                  {MOOD_EMOJIS.map((em, idx) => (
+                    <option key={idx} value={String(idx + 1)}>
+                      {em} ({idx + 1}/5)
+                    </option>
+                  ))}
+                </Select>
+                <Chip
+                  active={onlyVlogs}
+                  accent="var(--accent-diary)"
+                  onClick={() => setOnlyVlogs((v) => !v)}
+                  className="h-8 min-h-0 px-2.5"
+                >
+                  <Video className="h-3 w-3" /> Vlogs
+                </Chip>
+              </div>
             </div>
-            <div className="space-y-1.5 max-h-[420px] overflow-y-auto">
+
+            <div className="space-y-1.5 max-h-[340px] overflow-y-auto">
               {filteredEntries.length === 0 ? (
-                <p className="text-xs text-[var(--text-muted)] text-center py-4">No matching entries.</p>
+                <p className="text-xs text-[var(--text-muted)] text-center py-4">
+                  No matching entries.
+                </p>
               ) : (
-                filteredEntries.map((d) => (
-                  <button
-                    key={d.id}
-                    type="button"
-                    onClick={() => navigate(`/diary/${d.entry_date}`)}
-                    className={`w-full text-left rounded-[12px] px-3 py-2.5 text-sm transition-colors cursor-pointer ${
-                      d.entry_date === currentDate
-                        ? 'bg-[var(--surface-alt)] font-semibold'
-                        : 'hover:bg-[var(--surface-alt)]'
-                    }`}
-                  >
-                    <p className="truncate">{d.title || formatReadableDate(d.entry_date)}</p>
-                    <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
-                      {d.entry_date} · {d.body_text.slice(0, 48) || 'Empty'}
-                    </p>
-                  </button>
-                ))
+                filteredEntries.map((d) => {
+                  const hasVlog = Boolean(extractYouTubeVideoId(getEntryVideoUrl(d)));
+                  return (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => navigateToDate(d.entry_date)}
+                      className={`w-full text-left rounded-[12px] px-3 py-2.5 text-sm transition-colors cursor-pointer ${
+                        d.entry_date === currentDate
+                          ? 'bg-[var(--surface-alt)] font-semibold'
+                          : 'hover:bg-[var(--surface-alt)]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="truncate">{d.title || formatReadableDate(d.entry_date)}</p>
+                        {hasVlog && (
+                          <Video className="h-3.5 w-3.5 shrink-0 text-[var(--accent-diary)]" />
+                        )}
+                      </div>
+                      <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                        {d.entry_date}
+                        {d.body_text.trim() ? ` · ${d.body_text.slice(0, 42)}` : hasVlog ? ' · Video vlog' : ''}
+                      </p>
+                    </button>
+                  );
+                })
               )}
             </div>
           </Card>
         )}
       </div>
+
+      {/* Add / Edit YouTube Daily Vlog Modal */}
+      <Modal
+        open={videoModalOpen}
+        onOpenChange={setVideoModalOpen}
+        title={videoId ? 'Edit YouTube vlog' : 'Attach YouTube daily vlog'}
+        description="Paste a YouTube link (watch, youtu.be, or shorts — unlisted videos work great for private diaries)."
+      >
+        <form onSubmit={handleSaveVideo} className="space-y-4">
+          <div>
+            <Label htmlFor="yt-url">YouTube URL</Label>
+            <Input
+              id="yt-url"
+              autoFocus
+              value={videoDraft}
+              onChange={(e) => {
+                setVideoDraft(e.target.value);
+                setVideoError(null);
+              }}
+              placeholder="https://youtu.be/dQw4w9WgXcQ"
+            />
+            {videoError && <p className="text-xs text-[var(--danger)] mt-1.5">{videoError}</p>}
+          </div>
+          {extractYouTubeVideoId(videoDraft) && (
+            <div className="aspect-video w-full overflow-hidden rounded-[12px] bg-black">
+              <iframe
+                src={getYouTubeEmbedUrl(extractYouTubeVideoId(videoDraft)!)}
+                title="YouTube preview"
+                className="h-full w-full"
+                allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              {videoId && (
+                <Button type="button" variant="ghost" onClick={() => void handleRemoveVideo()}>
+                  <Trash2 className="h-4 w-4 text-[var(--danger)]" /> Remove
+                </Button>
+              )}
+            </div>
+            <div className="flex gap-2">
+              <Button variant="ghost" onClick={() => setVideoModalOpen(false)}>Cancel</Button>
+              <Button type="submit" style={{ backgroundColor: 'var(--accent-diary)' }}>
+                Save video
+              </Button>
+            </div>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

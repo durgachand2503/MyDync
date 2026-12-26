@@ -9,7 +9,7 @@ import {
   xpForNextLevel,
 } from '@/lib/analytics';
 import { computeSleepDurationMin, resolveSleepWindow } from '@/lib/dates';
-import { getBrowserCurrency, formatMoney } from '@/lib/utils';
+import { extractYouTubeVideoId, getBrowserCurrency, formatMoney } from '@/lib/utils';
 import { mergeServerRow } from '@/sync/engine';
 import type { Habit, HabitLog, Task } from '@/types';
 
@@ -280,5 +280,20 @@ describe('Currency detection and formatting', () => {
     const formatted = formatMoney(15000000, 'INR');
     expect(formatted).toContain('₹');
     expect(formatted).toContain('1,50,000');
+  });
+});
+
+describe('YouTube daily vlog URL parsing', () => {
+  it('extracts 11-char IDs from watch, youtu.be, shorts, and embed links', () => {
+    expect(extractYouTubeVideoId('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
+    expect(extractYouTubeVideoId('https://youtu.be/dQw4w9WgXcQ?t=12')).toBe('dQw4w9WgXcQ');
+    expect(extractYouTubeVideoId('https://youtube.com/shorts/abcDEF12345')).toBe('abcDEF12345');
+    expect(extractYouTubeVideoId('https://www.youtube.com/embed/abcDEF12345')).toBe('abcDEF12345');
+  });
+
+  it('rejects non-YouTube or malformed URLs', () => {
+    expect(extractYouTubeVideoId('https://evil.com/watch?v=dQw4w9WgXcQ')).toBeNull();
+    expect(extractYouTubeVideoId('javascript:alert(1)')).toBeNull();
+    expect(extractYouTubeVideoId('https://youtu.be/short')).toBeNull();
   });
 });
