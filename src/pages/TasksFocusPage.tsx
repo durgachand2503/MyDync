@@ -1,16 +1,44 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
+  DndContext,
+  closestCenter,
+  PointerSensor,
+  KeyboardSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import {
+  Calendar,
+  CalendarArrowUp,
   CheckCircle2,
   Circle,
+  GripVertical,
+  Headphones,
+  ListChecks,
+  Maximize2,
+  Minimize2,
   Pause,
+  Pencil,
   Play,
   Plus,
   RotateCcw,
   Save,
+  Search,
+  Sparkles,
   Trash2,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -26,21 +54,252 @@ import {
   addSubject,
   createTask,
   logFocusSession,
+  putAndQueue,
   restoreSoftDeleted,
   softDeleteAndQueue,
   toggleTaskComplete,
+  upsertHabitLog,
 } from '@/db/actions';
 import { useTimerStore, useUIStore } from '@/store';
-import { formatDurationMin, formatTimerSec, shiftDateStr, toLocalDateStr, todayLocal } from '@/lib/dates';
-import type { Task, TaskPriority } from '@/types';
-import { Button, Card, Chip, Input, Label, Modal, SegmentedControl, Select } from '@/components/ui/primitives';
+import {
+  formatDurationMin,
+  formatTimerSec,
+  shiftDateStr,
+  toLocalDateStr,
+  todayLocal,
+} from '@/lib/dates';
+import {
+  buildTaskIcs,
+  parseNaturalTask,
+  parseTaskNotes,
+  serializeTaskNotes,
+  type SubtaskItem,
+} from '@/lib/tasks';
+import { ambientAudio, type AmbientKind } from '@/lib/ambientAudio';
+import { downloadTextFile, uuid } from '@/lib/utils';
+import type { Task, TaskPriority, TaskStatus } from '@/types';
+import {
+  Button,
+  Card,
+  Chip,
+  Input,
+  Label,
+  Modal,
+  SegmentedControl,
+  Select,
+  Textarea,
+} from '@/components/ui/primitives';
 import { ProgressRing } from '@/components/charts/ProgressRing';
 
 type TaskView = 'today' | 'upcoming' | 'inbox' | 'all' | 'completed';
 
+const PRIO_COLOR: Record<TaskPriority, string> = {
+  high: 'var(--danger)',
+  medium: 'var(--accent-finance)',
+  low: 'var(--text-muted)',
+};
+
+function SortableTaskRow({
+  task,
+  today,
+  subject,
+  onToggle,
+  onEdit,
+  onFocusNow,
+  onMoveToday,
+  onSnoozeTomorrow,
+  onDownloadIcs,
+  onDelete,
+}: {
+  task: Task;
+  today: string;
+  subject?: { name: string; color: string };
+  onToggle: () => void;
+  onEdit: () => void;
+  onFocusNow: () => void;
+  onMoveToday: () => void;
+  onSnoozeTomorrow: () => void;
+  onDownloadIcs: () => void;
+  onDelete: () => void;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: task.id });
+
+  const dueDateStr = task.due_at ? toLocalDateStr(new Date(task.due_at)) : null;
+  const dueTimeStr = task.due_at
+    ? new Date(task.due_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : null;
+  const isOverdue = Boolean(dueDateStr && dueDateStr < today && task.status !== 'done');
+  const { subtasks } = parseTaskNotes(task.notes);
+  const subDone = subtasks.filter((s) => s.done).length;
+
+  const style: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.65 : 1,
+    zIndex: isDragging ? 20 : undefined,
+  };
+
+  return (
+    <div ref={setNodeRef} style={style}>
+      <Card
+        className={`relative overflow-hidden p-3.5 pl-4 flex items-start sm:items-center gap-2.5 transition-colors hover:border-[var(--accent-tasks)] ${
+          isOverdue ? 'border-[color-mix(in_srgb,var(--danger)_40%,var(--border))]' : ''
+        }`}
+      >
+        <span
+          aria-hidden="true"
+          className="absolute inset-y-2.5 left-0 w-1 rounded-r-full"
+          style={{
+            backgroundColor: isOverdue ? 'var(--danger)' : PRIO_COLOR[task.priority],
+            opacity: task.status === 'done' ? 0.3 : 0.85,
+          }}
+        />
+
+        <button
+          type="button"
+          aria-label={`Drag to reorder ${task.title}`}
+          className="mt-1 sm:mt-0 text-[var(--text-muted)] opacity-45 hover:opacity-100 cursor-grab active:cursor-grabbing p-0.5 shrink-0 touch-none"
+          {...attributes}
+          {...listeners}
+        >
+          <GripVertical className="h-4 w-4" />
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-label={`Mark ${task.title} ${task.status === 'done' ? 'incomplete' : 'complete'}`}
+          className="mt-0.5 sm:mt-0 text-[var(--text-muted)] hover:text-[var(--accent-tasks)] cursor-pointer shrink-0"
+        >
+          {task.status === 'done' ? (
+            <CheckCircle2 className="h-5 w-5 text-[var(--accent-habits)]" />
+          ) : (
+            <Circle className="h-5 w-5" />
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={onEdit}
+          className="flex-1 min-w-0 text-left cursor-pointer"
+        >
+          <p
+            className={`text-sm font-medium leading-snug truncate ${
+              task.status === 'done' ? 'line-through text-[var(--text-muted)]' : ''
+            }`}
+          >
+            {task.title}
+          </p>
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-1 text-[11px] text-[var(--text-muted)]">
+            <span className="font-medium capitalize" style={{ color: PRIO_COLOR[task.priority] }}>
+              {task.priority}
+            </span>
+            {subject && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-alt)] px-2 py-0.5 text-[10px]">
+                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: subject.color }} />
+                {subject.name}
+              </span>
+            )}
+            {dueDateStr && (
+              <span
+                className={`tabular-nums ${isOverdue ? 'text-[var(--danger)] font-semibold' : ''}`}
+              >
+                {isOverdue ? 'Overdue · ' : ''}
+                {dueDateStr}
+                {dueTimeStr ? ` ${dueTimeStr}` : ''}
+              </span>
+            )}
+            {subtasks.length > 0 && (
+              <span className="inline-flex items-center gap-1 tabular-nums rounded-full bg-[var(--surface-alt)] px-2 py-0.5 text-[10px] font-medium">
+                <ListChecks className="h-3 w-3" /> {subDone}/{subtasks.length}
+              </span>
+            )}
+          </div>
+        </button>
+
+        {/* Actions */}
+        <div className="flex items-center gap-0.5 shrink-0 flex-wrap justify-end">
+          {task.status === 'inbox' && (
+            <button
+              type="button"
+              title="Move to Today"
+              aria-label={`Move ${task.title} to Today`}
+              onClick={onMoveToday}
+              className="rounded-full p-2 text-[var(--text-muted)] hover:bg-[var(--surface-alt)] hover:text-[var(--accent-tasks)] cursor-pointer"
+            >
+              <CalendarArrowUp className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {isOverdue && (
+            <button
+              type="button"
+              title="Snooze to tomorrow"
+              aria-label={`Snooze ${task.title} to tomorrow`}
+              onClick={onSnoozeTomorrow}
+              className="rounded-full px-2 py-1 text-[10px] font-medium bg-[var(--surface-alt)] text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+            >
+              Tomorrow
+            </button>
+          )}
+          {task.status !== 'done' && (
+            <button
+              type="button"
+              title="Start focus timer on this task"
+              aria-label={`Focus on ${task.title}`}
+              onClick={onFocusNow}
+              className="rounded-full p-2 text-[var(--text-muted)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] cursor-pointer"
+            >
+              <Play className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {task.due_at && (
+            <button
+              type="button"
+              title="Download .ics calendar file"
+              aria-label={`Download calendar event for ${task.title}`}
+              onClick={onDownloadIcs}
+              className="hidden sm:inline-flex rounded-full p-2 text-[var(--text-muted)] hover:bg-[var(--surface-alt)] hover:text-[var(--text)] cursor-pointer"
+            >
+              <Calendar className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label={`Edit ${task.title}`}
+            onClick={onEdit}
+            className="rounded-full p-2 text-[var(--text-muted)] hover:bg-[var(--surface-alt)] hover:text-[var(--text)] cursor-pointer"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            aria-label={`Delete ${task.title}`}
+            onClick={onDelete}
+            className="rounded-full p-2 text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] cursor-pointer"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
 export function TasksFocusPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialTab = searchParams.get('tab') === 'focus' ? 'focus' : searchParams.get('tab') === 'stats' ? 'stats' : 'tasks';
+  const initialTab =
+    searchParams.get('tab') === 'focus'
+      ? 'focus'
+      : searchParams.get('tab') === 'stats'
+        ? 'stats'
+        : 'tasks';
   const [tab, setTab] = useState<'tasks' | 'focus' | 'stats'>(initialTab);
 
   useEffect(() => {
@@ -59,7 +318,7 @@ export function TasksFocusPage() {
         <div>
           <h1 className="text-[1.75rem] font-bold tracking-tight">Tasks & Focus</h1>
           <p className="text-sm text-[var(--text-muted)]">
-            Capture tasks quickly and protect uninterrupted focus blocks.
+            Capture tasks with natural dates and stay deep with offline ambient focus.
           </p>
         </div>
         <SegmentedControl
@@ -74,34 +333,80 @@ export function TasksFocusPage() {
         />
       </div>
 
-      {tab === 'tasks' && <TasksTab />}
+      {tab === 'tasks' && <TasksTab onOpenFocus={() => handleTabChange('focus')} />}
       {tab === 'focus' && <FocusTab />}
       {tab === 'stats' && <StudyStatsTab />}
     </div>
   );
 }
 
-function TasksTab() {
+function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
   const { userId } = useAuth();
   const { tasks, subjects } = useUserData();
   const { pushToast } = useUIStore();
+  const timer = useTimerStore();
   const today = todayLocal();
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
 
   const [view, setView] = useState<TaskView>('today');
   const [inlineTitle, setInlineTitle] = useState('');
   const [priority, setPriority] = useState<TaskPriority>('medium');
   const [dueDate, setDueDate] = useState('');
   const [subjectId, setSubjectId] = useState('');
+  const [search, setSearch] = useState('');
+  const [subjectFilter, setSubjectFilter] = useState('');
   const [newSubjectOpen, setNewSubjectOpen] = useState(false);
   const [newSubjectName, setNewSubjectName] = useState('');
 
+  // Edit task modal state
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editNoteText, setEditNoteText] = useState('');
+  const [editSubtasks, setEditSubtasks] = useState<SubtaskItem[]>([]);
+  const [newSubText, setNewSubText] = useState('');
+  const [editPriority, setEditPriority] = useState<TaskPriority>('medium');
+  const [editStatus, setEditStatus] = useState<TaskStatus>('todo');
+  const [editDueDate, setEditDueDate] = useState('');
+  const [editDueTime, setEditDueTime] = useState('');
+  const [editSubjectId, setEditSubjectId] = useState('');
+
+  const naturalPreview = useMemo(() => {
+    if (!inlineTitle.trim()) return null;
+    const p = parseNaturalTask(inlineTitle);
+    return p.dueAt || p.priority ? p : null;
+  }, [inlineTitle]);
+
+  const counts = useMemo(() => {
+    return {
+      today: tasks.filter(
+        (t) => t.status !== 'done' && t.status !== 'inbox' && (!t.due_at || toLocalDateStr(new Date(t.due_at)) <= today),
+      ).length,
+      upcoming: tasks.filter(
+        (t) => t.status !== 'done' && Boolean(t.due_at && toLocalDateStr(new Date(t.due_at)) > today),
+      ).length,
+      inbox: tasks.filter((t) => t.status === 'inbox').length,
+      all: tasks.filter((t) => t.status !== 'done').length,
+      completed: tasks.filter((t) => t.status === 'done').length,
+    };
+  }, [tasks, today]);
+
   const filtered = useMemo(() => {
     const prioRank = { high: 0, medium: 1, low: 2 };
+    const q = search.trim().toLowerCase();
     const list = tasks.filter((t) => {
+      if (subjectFilter && t.subject_id !== subjectFilter) return false;
+      if (q && !t.title.toLowerCase().includes(q) && !t.notes.toLowerCase().includes(q)) return false;
+
       if (view === 'completed') return t.status === 'done';
       if (t.status === 'done') return false;
       if (view === 'inbox') return t.status === 'inbox';
-      if (view === 'today') return !t.due_at || toLocalDateStr(new Date(t.due_at)) <= today;
+      if (view === 'today') {
+        return t.status !== 'inbox' && (!t.due_at || toLocalDateStr(new Date(t.due_at)) <= today);
+      }
       if (view === 'upcoming') return Boolean(t.due_at && toLocalDateStr(new Date(t.due_at)) > today);
       return true;
     });
@@ -111,20 +416,109 @@ function TasksTab() {
       if (a.due_at && b.due_at) return a.due_at.localeCompare(b.due_at);
       return a.due_at ? -1 : b.due_at ? 1 : a.sort_order - b.sort_order;
     });
-  }, [tasks, view, today]);
+  }, [tasks, view, today, search, subjectFilter]);
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userId || !inlineTitle.trim()) return;
+    const parsed = parseNaturalTask(inlineTitle);
+    const finalDue = parsed.dueAt ?? (dueDate ? new Date(`${dueDate}T18:00:00`).toISOString() : null);
     await createTask(userId, {
-      title: inlineTitle,
-      priority,
-      status: view === 'inbox' ? 'inbox' : 'todo',
-      due_at: dueDate ? new Date(`${dueDate}T18:00:00`).toISOString() : null,
+      title: parsed.title,
+      priority: parsed.priority ?? priority,
+      status: view === 'inbox' && !finalDue ? 'inbox' : 'todo',
+      due_at: finalDue,
       subject_id: subjectId || null,
     });
     setInlineTitle('');
     setDueDate('');
+  };
+
+  const openEditTask = (task: Task) => {
+    const parsedNotes = parseTaskNotes(task.notes);
+    setEditingTask(task);
+    setEditTitle(task.title);
+    setEditNoteText(parsedNotes.text);
+    setEditSubtasks(parsedNotes.subtasks);
+    setNewSubText('');
+    setEditPriority(task.priority);
+    setEditStatus(task.status);
+    setEditSubjectId(task.subject_id ?? '');
+    if (task.due_at) {
+      const d = new Date(task.due_at);
+      setEditDueDate(toLocalDateStr(d));
+      setEditDueTime(
+        `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
+      );
+    } else {
+      setEditDueDate('');
+      setEditDueTime('');
+    }
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingTask || !editTitle.trim()) return;
+    const dueAt = editDueDate
+      ? new Date(`${editDueDate}T${editDueTime || '18:00'}:00`).toISOString()
+      : null;
+    await putAndQueue('tasks', {
+      ...editingTask,
+      title: editTitle.trim(),
+      notes: serializeTaskNotes(editNoteText, editSubtasks),
+      priority: editPriority,
+      status: editStatus,
+      completed_at: editStatus === 'done' ? editingTask.completed_at ?? new Date().toISOString() : null,
+      due_at: dueAt,
+      subject_id: editSubjectId || null,
+    });
+    setEditingTask(null);
+    pushToast({ title: 'Task updated', variant: 'success' });
+  };
+
+  const handleAddSubtask = () => {
+    const text = newSubText.trim();
+    if (!text) return;
+    setEditSubtasks((prev) => [...prev, { id: uuid(), text, done: false }]);
+    setNewSubText('');
+  };
+
+  const handleMoveToday = async (task: Task) => {
+    await putAndQueue('tasks', {
+      ...task,
+      status: 'todo',
+      due_at: new Date(`${today}T18:00:00`).toISOString(),
+    });
+    pushToast({ title: 'Moved to Today', variant: 'success' });
+  };
+
+  const handleSnoozeTomorrow = async (task: Task) => {
+    const tmr = shiftDateStr(today, 1);
+    const timePart = task.due_at
+      ? `${String(new Date(task.due_at).getHours()).padStart(2, '0')}:${String(new Date(task.due_at).getMinutes()).padStart(2, '0')}`
+      : '18:00';
+    await putAndQueue('tasks', {
+      ...task,
+      due_at: new Date(`${tmr}T${timePart}:00`).toISOString(),
+    });
+    pushToast({ title: 'Snoozed to tomorrow' });
+  };
+
+  const handleFocusNow = (task: Task) => {
+    timer.setConfig({
+      mode: 'pomodoro',
+      taskId: task.id,
+      subjectId: task.subject_id,
+    });
+    timer.start();
+    onOpenFocus();
+  };
+
+  const handleClearCompleted = async () => {
+    const done = tasks.filter((t) => t.status === 'done');
+    if (done.length === 0) return;
+    await Promise.all(done.map((t) => softDeleteAndQueue('tasks', t.id)));
+    pushToast({ title: `Cleared ${done.length} completed task${done.length === 1 ? '' : 's'}` });
   };
 
   const handleDelete = async (task: Task) => {
@@ -134,6 +528,16 @@ function TasksTab() {
       undoLabel: 'Undo',
       onUndo: () => void restoreSoftDeleted('tasks', task.id),
     });
+  };
+
+  const handleDragEnd = async (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIdx = filtered.findIndex((t) => t.id === active.id);
+    const newIdx = filtered.findIndex((t) => t.id === over.id);
+    if (oldIdx < 0 || newIdx < 0) return;
+    const reordered = arrayMove(filtered, oldIdx, newIdx);
+    await Promise.all(reordered.map((t, i) => putAndQueue('tasks', { ...t, sort_order: i })));
   };
 
   const handleAddSubject = async (e: React.FormEvent) => {
@@ -147,34 +551,47 @@ function TasksTab() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        {(
-          [
-            ['today', 'Today'],
-            ['upcoming', 'Upcoming'],
-            ['inbox', 'Inbox'],
-            ['all', 'All open'],
-            ['completed', 'Completed'],
-          ] as Array<[TaskView, string]>
-        ).map(([k, label]) => (
-          <Chip
-            key={k}
-            active={view === k}
-            accent="var(--accent-tasks)"
-            onClick={() => setView(k)}
-          >
-            {label}
-          </Chip>
-        ))}
+      {/* View chips with live counts */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              ['today', `Today · ${counts.today}`],
+              ['upcoming', `Upcoming · ${counts.upcoming}`],
+              ['inbox', `Inbox · ${counts.inbox}`],
+              ['all', `All · ${counts.all}`],
+              ['completed', `Completed · ${counts.completed}`],
+            ] as Array<[TaskView, string]>
+          ).map(([k, label]) => (
+            <Chip
+              key={k}
+              active={view === k}
+              accent="var(--accent-tasks)"
+              onClick={() => setView(k)}
+            >
+              {label}
+            </Chip>
+          ))}
+        </div>
+
+        {view === 'completed' && counts.completed > 0 && (
+          <Button size="sm" variant="ghost" onClick={() => void handleClearCompleted()}>
+            <Trash2 className="h-3.5 w-3.5" /> Clear completed
+          </Button>
+        )}
       </div>
 
-      {/* Inline quick add */}
-      <Card className="p-4">
+      {/* Inline quick-add with natural language hint */}
+      <Card className="p-4 space-y-2.5">
         <form onSubmit={handleAdd} className="flex flex-col sm:flex-row gap-2.5">
           <Input
             value={inlineTitle}
             onChange={(e) => setInlineTitle(e.target.value)}
-            placeholder={view === 'inbox' ? 'Brain-dump a task and press Enter...' : 'Add a task and press Enter...'}
+            placeholder={
+              view === 'inbox'
+                ? 'Brain-dump a task and press Enter...'
+                : 'Add task (try "Submit report tomorrow 5pm !high")...'
+            }
             className="flex-1"
           />
           <div className="flex flex-wrap sm:flex-nowrap gap-2">
@@ -182,7 +599,7 @@ function TasksTab() {
               aria-label="Priority"
               value={priority}
               onChange={(e) => setPriority(e.target.value as TaskPriority)}
-              className="w-[110px]"
+              className="w-[106px]"
             >
               <option value="high">High</option>
               <option value="medium">Medium</option>
@@ -193,7 +610,7 @@ function TasksTab() {
               aria-label="Due date"
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
-              className="w-[148px]"
+              className="w-[146px]"
             />
             <Select
               aria-label="Subject"
@@ -202,7 +619,7 @@ function TasksTab() {
                 if (e.target.value === '__new__') setNewSubjectOpen(true);
                 else setSubjectId(e.target.value);
               }}
-              className="w-[130px]"
+              className="w-[126px]"
             >
               <option value="">No tag</option>
               {subjects.map((s) => (
@@ -215,75 +632,221 @@ function TasksTab() {
             </Button>
           </div>
         </form>
+        {naturalPreview && (
+          <p className="text-[11px] text-[var(--primary)] flex items-center gap-1.5 px-1">
+            <Sparkles className="h-3 w-3" />
+            Parsed: <strong>{naturalPreview.title}</strong>
+            {naturalPreview.priority && <span>· {naturalPreview.priority} priority</span>}
+            {naturalPreview.dueAt && (
+              <span>
+                · {toLocalDateStr(new Date(naturalPreview.dueAt))}{' '}
+                {new Date(naturalPreview.dueAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              </span>
+            )}
+          </p>
+        )}
       </Card>
 
-      {/* Task list */}
+      {/* Search & subject filter */}
+      {tasks.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 min-w-[180px] max-w-[300px]">
+            <Search className="h-3.5 w-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search tasks..."
+              className="pl-8 h-9"
+            />
+          </div>
+          {subjects.length > 0 && (
+            <Select
+              aria-label="Filter by subject"
+              value={subjectFilter}
+              onChange={(e) => setSubjectFilter(e.target.value)}
+              className="w-[150px] h-9"
+            >
+              <option value="">All subjects</option>
+              {subjects.map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </Select>
+          )}
+        </div>
+      )}
+
+      {/* Sortable task list */}
       {filtered.length === 0 ? (
         <Card className="p-8 text-center text-sm text-[var(--text-muted)]">
           No tasks in this view.
         </Card>
       ) : (
-        <div className="space-y-2">
-          {filtered.map((task) => {
-            const subject = subjects.find((s) => s.id === task.subject_id);
-            return (
-              <Card
-                key={task.id}
-                className="p-3.5 px-4 flex items-center gap-3 hover:border-[var(--accent-tasks)] transition-colors"
-              >
-                <button
-                  type="button"
-                  onClick={() => userId && void toggleTaskComplete(userId, task)}
-                  aria-label={`Mark ${task.title} ${task.status === 'done' ? 'incomplete' : 'complete'}`}
-                  className="text-[var(--text-muted)] hover:text-[var(--accent-tasks)] cursor-pointer shrink-0"
-                >
-                  {task.status === 'done' ? (
-                    <CheckCircle2 className="h-5 w-5 text-[var(--accent-habits)]" />
-                  ) : (
-                    <Circle className="h-5 w-5" />
-                  )}
-                </button>
-                <div className="flex-1 min-w-0">
-                  <p className={`text-sm font-medium truncate ${task.status === 'done' ? 'line-through text-[var(--text-muted)]' : ''}`}>
-                    {task.title}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2 mt-0.5 text-xs text-[var(--text-muted)]">
-                    <span
-                      className="font-medium capitalize"
-                      style={{
-                        color:
-                          task.priority === 'high'
-                            ? 'var(--danger)'
-                            : task.priority === 'medium'
-                              ? 'var(--accent-finance)'
-                              : 'var(--text-muted)',
-                      }}
-                    >
-                      {task.priority}
-                    </span>
-                    {subject && (
-                      <span className="rounded-full bg-[var(--surface-alt)] px-2 py-0.5 text-[10px]">
-                        {subject.name}
-                      </span>
-                    )}
-                    {task.due_at && (
-                      <span>{toLocalDateStr(new Date(task.due_at))}</span>
-                    )}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  aria-label={`Delete ${task.title}`}
-                  onClick={() => void handleDelete(task)}
-                  className="rounded-full p-2 text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] cursor-pointer"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </Card>
-            );
-          })}
-        </div>
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={(e) => void handleDragEnd(e)}>
+          <SortableContext items={filtered.map((t) => t.id)} strategy={verticalListSortingStrategy}>
+            <div className="space-y-2">
+              {filtered.map((task) => {
+                const subject = subjects.find((s) => s.id === task.subject_id);
+                return (
+                  <SortableTaskRow
+                    key={task.id}
+                    task={task}
+                    today={today}
+                    subject={subject}
+                    onToggle={() => userId && void toggleTaskComplete(userId, task)}
+                    onEdit={() => openEditTask(task)}
+                    onFocusNow={() => handleFocusNow(task)}
+                    onMoveToday={() => void handleMoveToday(task)}
+                    onSnoozeTomorrow={() => void handleSnoozeTomorrow(task)}
+                    onDownloadIcs={() => downloadTextFile(`${task.title.replace(/[^a-z0-9]+/gi, '-').toLowerCase() || 'task'}.ics`, buildTaskIcs(task), 'text/calendar')}
+                    onDelete={() => void handleDelete(task)}
+                  />
+                );
+              })}
+            </div>
+          </SortableContext>
+        </DndContext>
       )}
+
+      {/* Edit task modal with notes, due time & subtasks checklist */}
+      <Modal
+        open={Boolean(editingTask)}
+        onOpenChange={(open) => {
+          if (!open) setEditingTask(null);
+        }}
+        title="Edit task"
+      >
+        <form onSubmit={handleSaveEdit} className="space-y-4">
+          <div>
+            <Label htmlFor="et-title">Title</Label>
+            <Input
+              id="et-title"
+              required
+              autoFocus
+              value={editTitle}
+              onChange={(e) => setEditTitle(e.target.value)}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="et-prio">Priority</Label>
+              <Select
+                id="et-prio"
+                value={editPriority}
+                onChange={(e) => setEditPriority(e.target.value as TaskPriority)}
+              >
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="et-status">Status</Label>
+              <Select
+                id="et-status"
+                value={editStatus}
+                onChange={(e) => setEditStatus(e.target.value as TaskStatus)}
+              >
+                <option value="inbox">Inbox</option>
+                <option value="todo">To do</option>
+                <option value="done">Completed</option>
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="et-date">Due date</Label>
+              <Input
+                id="et-date"
+                type="date"
+                value={editDueDate}
+                onChange={(e) => setEditDueDate(e.target.value)}
+              />
+            </div>
+            <div>
+              <Label htmlFor="et-time">Due time</Label>
+              <Input
+                id="et-time"
+                type="time"
+                value={editDueTime}
+                onChange={(e) => setEditDueTime(e.target.value)}
+              />
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="et-sub">Subject tag</Label>
+            <Select
+              id="et-sub"
+              value={editSubjectId}
+              onChange={(e) => setEditSubjectId(e.target.value)}
+            >
+              <option value="">None</option>
+              {subjects.map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </Select>
+          </div>
+          <div>
+            <Label htmlFor="et-notes">Notes</Label>
+            <Textarea
+              id="et-notes"
+              value={editNoteText}
+              onChange={(e) => setEditNoteText(e.target.value)}
+              placeholder="Extra details or links..."
+              className="min-h-[70px]"
+            />
+          </div>
+
+          {/* Subtasks checklist */}
+          <div className="space-y-2 pt-1 border-t border-[var(--border)]">
+            <Label>Subtasks ({editSubtasks.filter((s) => s.done).length}/{editSubtasks.length})</Label>
+            {editSubtasks.map((st) => (
+              <div key={st.id} className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={st.done}
+                  onChange={() =>
+                    setEditSubtasks((prev) =>
+                      prev.map((x) => (x.id === st.id ? { ...x, done: !x.done } : x)),
+                    )
+                  }
+                  className="h-4 w-4 accent-[var(--accent-tasks)]"
+                />
+                <span className={`flex-1 truncate ${st.done ? 'line-through text-[var(--text-muted)]' : ''}`}>
+                  {st.text}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Remove subtask"
+                  onClick={() => setEditSubtasks((prev) => prev.filter((x) => x.id !== st.id))}
+                  className="p-1 text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+            <div className="flex gap-2">
+              <Input
+                value={newSubText}
+                onChange={(e) => setNewSubText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddSubtask();
+                  }
+                }}
+                placeholder="Add a step..."
+                className="h-9 flex-1"
+              />
+              <Button size="sm" variant="secondary" onClick={handleAddSubtask}>
+                Add
+              </Button>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setEditingTask(null)}>Cancel</Button>
+            <Button type="submit">Save task</Button>
+          </div>
+        </form>
+      </Modal>
 
       <Modal open={newSubjectOpen} onOpenChange={setNewSubjectOpen} title="New subject tag">
         <form onSubmit={handleAddSubject} className="space-y-4">
@@ -315,6 +878,11 @@ function FocusTab() {
   const [, setTick] = useState(0);
   const [manualMin, setManualMin] = useState('25');
   const [manualNote, setManualNote] = useState('');
+  const [autoCompleteTask, setAutoCompleteTask] = useState(false);
+  const [autoCompleteHabit, setAutoCompleteHabit] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [ambient, setAmbient] = useState<AmbientKind>('off');
+  const [ambientVol, setAmbientVol] = useState(0.2);
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
 
   useEffect(() => {
@@ -322,7 +890,30 @@ function FocusTab() {
     return () => window.clearInterval(id);
   }, []);
 
-  // Screen Wake Lock while focusing (Spec Section 5.3)
+  // Offline ambient audio sync
+  useEffect(() => {
+    if (ambient !== 'off' && timer.running) {
+      ambientAudio.play(ambient, ambientVol);
+    } else if (ambient === 'off' || !timer.running) {
+      ambientAudio.stop();
+    }
+  }, [ambient, ambientVol, timer.running]);
+
+  useEffect(() => {
+    return () => ambientAudio.stop();
+  }, []);
+
+  // Escape exits fullscreen focus mode
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFullscreen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [fullscreen]);
+
+  // Screen Wake Lock while focusing
   useEffect(() => {
     let active = true;
     async function syncWakeLock() {
@@ -352,6 +943,7 @@ function FocusTab() {
   const elapsed = timer.getElapsedSec();
   const planned = timer.getPlannedSec();
   const displaySec = timer.mode === 'stopwatch' ? elapsed : Math.max(0, planned - elapsed);
+  const linkedTask = tasks.find((t) => t.id === timer.taskId);
 
   const handleSaveSession = async () => {
     if (!userId) return;
@@ -374,7 +966,25 @@ function FocusTab() {
       completed: timer.mode === 'stopwatch' || durationSec >= planned * 0.9,
       note: '',
     });
+
+    if (autoCompleteTask && linkedTask && linkedTask.status !== 'done') {
+      await toggleTaskComplete(userId, linkedTask);
+    }
+    if (autoCompleteHabit && timer.habitId) {
+      const linkedHabit = habits.find((h) => h.id === timer.habitId);
+      if (linkedHabit) {
+        await upsertHabitLog({
+          userId,
+          habit: linkedHabit,
+          logDate: todayLocal(),
+          count: linkedHabit.target_count,
+          status: 'done',
+        });
+      }
+    }
+
     timer.reset();
+    ambientAudio.stop();
     pushToast({ title: `Saved ${formatDurationMin(durationSec / 60)} focus session`, variant: 'success' });
   };
 
@@ -400,9 +1010,9 @@ function FocusTab() {
     pushToast({ title: `Logged ${mins} min session`, variant: 'success' });
   };
 
-  return (
-    <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-5 items-start">
-      <Card className="p-6 sm:p-8 flex flex-col items-center gap-6">
+  const timerBody = (
+    <div className="flex flex-col items-center gap-6 w-full">
+      {!fullscreen && (
         <SegmentedControl
           value={timer.mode}
           onChange={(mode) => {
@@ -415,81 +1025,151 @@ function FocusTab() {
             { value: 'stopwatch', label: 'Stopwatch' },
           ]}
         />
+      )}
 
-        {timer.mode === 'pomodoro' && (
-          <div className="flex items-center gap-2">
-            {(
-              [
-                ['focus', `Focus (${timer.focusMinutes}m)`],
-                ['short_break', `Break (${timer.shortBreakMinutes}m)`],
-                ['long_break', `Long (${timer.longBreakMinutes}m)`],
-              ] as const
-            ).map(([p, label]) => (
-              <Chip
-                key={p}
-                active={timer.phase === p}
-                accent="var(--accent-tasks)"
-                onClick={() => timer.setPhase(p)}
-              >
-                {label}
-              </Chip>
-            ))}
+      {linkedTask && (
+        <p className="text-sm font-medium text-[var(--text-muted)]">
+          Focusing on: <strong className="text-[var(--text)]">{linkedTask.title}</strong>
+        </p>
+      )}
+
+      {timer.mode === 'pomodoro' && (
+        <div className="flex items-center gap-2">
+          {(
+            [
+              ['focus', `Focus (${timer.focusMinutes}m)`],
+              ['short_break', `Break (${timer.shortBreakMinutes}m)`],
+              ['long_break', `Long (${timer.longBreakMinutes}m)`],
+            ] as const
+          ).map(([p, label]) => (
+            <Chip
+              key={p}
+              active={timer.phase === p}
+              accent="var(--accent-tasks)"
+              onClick={() => timer.setPhase(p)}
+            >
+              {label}
+            </Chip>
+          ))}
+        </div>
+      )}
+
+      <ProgressRing
+        value={timer.mode === 'stopwatch' ? elapsed % 3600 : elapsed}
+        max={timer.mode === 'stopwatch' ? 3600 : Math.max(1, planned)}
+        size={fullscreen ? 280 : 220}
+        strokeWidth={fullscreen ? 14 : 12}
+        color={timer.phase === 'focus' ? 'var(--accent-tasks)' : 'var(--accent-habits)'}
+        label="Focus timer"
+      >
+        <span
+          className={`font-bold tracking-tight tabular-nums leading-none ${
+            fullscreen ? 'text-[3.5rem]' : 'text-[2.75rem]'
+          }`}
+        >
+          {formatTimerSec(displaySec)}
+        </span>
+        <span className="text-xs text-[var(--text-muted)] mt-2 capitalize">
+          {timer.mode === 'stopwatch' ? 'Elapsed' : `Cycle ${timer.cycle} · ${timer.phase.replace('_', ' ')}`}
+        </span>
+      </ProgressRing>
+
+      <div className="flex flex-wrap items-center justify-center gap-2.5">
+        <Button size="lg" onClick={() => (timer.running ? timer.pause() : timer.start())}>
+          {timer.running ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
+          {timer.running ? 'Pause' : 'Start'}
+        </Button>
+        <Button variant="outline" size="lg" onClick={() => timer.reset()}>
+          <RotateCcw className="h-4 w-4" /> Reset
+        </Button>
+        {elapsed >= 10 && (
+          <Button variant="secondary" size="lg" onClick={() => void handleSaveSession()}>
+            <Save className="h-4 w-4" /> Save
+          </Button>
+        )}
+      </div>
+
+      {/* Offline Ambient Sounds */}
+      <div className="flex flex-col items-center gap-2.5 w-full max-w-[400px]">
+        <div className="flex flex-wrap items-center justify-center gap-1.5">
+          <Headphones className="h-3.5 w-3.5 text-[var(--text-muted)] mr-1" />
+          {(
+            [
+              ['off', 'Off'],
+              ['brown', 'Brown noise'],
+              ['rain', 'Soft rain'],
+              ['hum', 'Warm hum'],
+            ] as Array<[AmbientKind, string]>
+          ).map(([k, lbl]) => (
+            <Chip
+              key={k}
+              active={ambient === k}
+              accent="var(--accent-tasks)"
+              onClick={() => setAmbient(k)}
+              className="text-[11px] min-h-[28px] py-1 px-2.5"
+            >
+              {lbl}
+            </Chip>
+          ))}
+        </div>
+        {ambient !== 'off' && (
+          <div className="flex items-center gap-2 w-full max-w-[220px]">
+            <VolumeX className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+            <input
+              type="range"
+              aria-label="Ambient volume"
+              min={0.02}
+              max={0.5}
+              step={0.02}
+              value={ambientVol}
+              onChange={(e) => setAmbientVol(Number(e.target.value))}
+              className="flex-1 accent-[var(--accent-tasks)]"
+            />
+            <Volume2 className="h-3.5 w-3.5 text-[var(--text-muted)]" />
           </div>
         )}
+      </div>
 
-        <ProgressRing
-          value={timer.mode === 'stopwatch' ? elapsed % 3600 : elapsed}
-          max={timer.mode === 'stopwatch' ? 3600 : Math.max(1, planned)}
-          size={220}
-          strokeWidth={12}
-          color={timer.phase === 'focus' ? 'var(--accent-tasks)' : 'var(--accent-habits)'}
-          label="Focus timer"
+      <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-[var(--text-muted)]">
+        <button
+          type="button"
+          onClick={() => timer.setConfig({ soundEnabled: !timer.soundEnabled })}
+          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] px-3 py-1.5 cursor-pointer hover:bg-[var(--surface-alt)]"
         >
-          <span className="text-[2.75rem] font-bold tracking-tight tabular-nums leading-none">
-            {formatTimerSec(displaySec)}
-          </span>
-          <span className="text-xs text-[var(--text-muted)] mt-2 capitalize">
-            {timer.mode === 'stopwatch' ? 'Elapsed' : `Cycle ${timer.cycle} · ${timer.phase.replace('_', ' ')}`}
-          </span>
-        </ProgressRing>
+          {timer.soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+          Chime {timer.soundEnabled ? 'on' : 'off'}
+        </button>
+        <label className="inline-flex items-center gap-1.5 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={timer.wakeLockEnabled}
+            onChange={(e) => timer.setConfig({ wakeLockEnabled: e.target.checked })}
+          />
+          Keep screen awake
+        </label>
+        <button
+          type="button"
+          onClick={() => setFullscreen((f) => !f)}
+          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] px-3 py-1.5 cursor-pointer hover:bg-[var(--surface-alt)]"
+        >
+          {fullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+          {fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+        </button>
+      </div>
+    </div>
+  );
 
-        <div className="flex flex-wrap items-center justify-center gap-2.5">
-          <Button
-            size="lg"
-            onClick={() => (timer.running ? timer.pause() : timer.start())}
-          >
-            {timer.running ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
-            {timer.running ? 'Pause' : 'Start'}
-          </Button>
-          <Button variant="outline" size="lg" onClick={() => timer.reset()}>
-            <RotateCcw className="h-4 w-4" /> Reset
-          </Button>
-          {elapsed >= 10 && (
-            <Button variant="secondary" size="lg" onClick={() => void handleSaveSession()}>
-              <Save className="h-4 w-4" /> Save
-            </Button>
-          )}
-        </div>
+  if (fullscreen) {
+    return (
+      <div className="fixed inset-0 z-50 bg-[var(--bg)] flex flex-col items-center justify-center p-6">
+        {timerBody}
+      </div>
+    );
+  }
 
-        <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-[var(--text-muted)]">
-          <button
-            type="button"
-            onClick={() => timer.setConfig({ soundEnabled: !timer.soundEnabled })}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] px-3 py-1.5 cursor-pointer hover:bg-[var(--surface-alt)]"
-          >
-            {timer.soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
-            Sound {timer.soundEnabled ? 'on' : 'off'}
-          </button>
-          <label className="inline-flex items-center gap-1.5 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={timer.wakeLockEnabled}
-              onChange={(e) => timer.setConfig({ wakeLockEnabled: e.target.checked })}
-            />
-            Keep screen awake
-          </label>
-        </div>
-      </Card>
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-5 items-start">
+      <Card className="p-6 sm:p-8 flex flex-col items-center">{timerBody}</Card>
 
       <div className="space-y-4">
         <Card className="p-5 space-y-3">
@@ -533,6 +1213,30 @@ function FocusTab() {
               ))}
             </Select>
           </div>
+          {(timer.taskId || timer.habitId) && (
+            <div className="space-y-1.5 pt-2 border-t border-[var(--border)] text-xs text-[var(--text-muted)]">
+              {timer.taskId && (
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={autoCompleteTask}
+                    onChange={(e) => setAutoCompleteTask(e.target.checked)}
+                  />
+                  Auto-complete task on save
+                </label>
+              )}
+              {timer.habitId && (
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={autoCompleteHabit}
+                    onChange={(e) => setAutoCompleteHabit(e.target.checked)}
+                  />
+                  Auto-complete habit on save
+                </label>
+              )}
+            </div>
+          )}
         </Card>
 
         <Card className="p-5 space-y-3">
@@ -568,10 +1272,18 @@ function FocusTab() {
 }
 
 function StudyStatsTab() {
-  const { focusSessions, subjects } = useUserData();
+  const { focusSessions, subjects, settings } = useUserData();
+  const { pushToast } = useUIStore();
   const today = todayLocal();
+  const studyGoal = settings?.study_goal_min ?? 120;
 
   const data = useMemo(() => {
+    const todayMin = Math.round(
+      focusSessions
+        .filter((s) => toLocalDateStr(new Date(s.started_at)) === today)
+        .reduce((a, b) => a + b.duration_sec, 0) / 60,
+    );
+
     const daily = [];
     for (let i = 6; i >= 0; i--) {
       const date = shiftDateStr(today, -i);
@@ -583,25 +1295,60 @@ function StudyStatsTab() {
       daily.push({ date: date.slice(5), minutes: mins });
     }
 
+    const totalSec = focusSessions.reduce((a, b) => a + b.duration_sec, 0);
     const bySubject = new Map<string, number>();
     for (const s of focusSessions) {
       const key = s.subject_id ?? 'untagged';
       bySubject.set(key, (bySubject.get(key) ?? 0) + s.duration_sec);
     }
 
+    const subjectRows = Array.from(bySubject.entries())
+      .map(([id, sec]) => {
+        const sub = subjects.find((s) => s.id === id);
+        return {
+          id,
+          name: sub?.name ?? 'General',
+          color: sub?.color ?? '#5B5BD6',
+          minutes: Math.round(sec / 60),
+          pct: totalSec > 0 ? Math.round((sec / totalSec) * 100) : 0,
+        };
+      })
+      .sort((a, b) => b.minutes - a.minutes);
+
+    const recent = [...focusSessions]
+      .sort((a, b) => b.started_at.localeCompare(a.started_at))
+      .slice(0, 12);
+
     return {
+      todayMin,
       daily,
-      totalMin: Math.round(focusSessions.reduce((a, b) => a + b.duration_sec, 0) / 60),
-      bySubject: Array.from(bySubject.entries()).map(([id, sec]) => ({
-        name: subjects.find((s) => s.id === id)?.name ?? 'General',
-        minutes: Math.round(sec / 60),
-      })),
+      totalMin: Math.round(totalSec / 60),
+      subjectRows,
+      recent,
     };
   }, [focusSessions, subjects, today]);
 
+  const goalPct = Math.min(100, Math.round((data.todayMin / Math.max(1, studyGoal)) * 100));
+
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      {/* Today goal + totals */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <Card className="p-5 space-y-2">
+          <p className="text-xs text-[var(--text-muted)]">Today vs daily goal</p>
+          <p className="text-2xl font-bold tabular-nums">
+            {formatDurationMin(data.todayMin)}
+            <span className="text-xs font-normal text-[var(--text-muted)] ml-1.5">
+              / {formatDurationMin(studyGoal)}
+            </span>
+          </p>
+          <div className="h-2 rounded-full bg-[var(--surface-alt)] overflow-hidden">
+            <div
+              className="h-full rounded-full bg-[var(--accent-tasks)] transition-all"
+              style={{ width: `${goalPct}%` }}
+            />
+          </div>
+        </Card>
         <Card className="p-5">
           <p className="text-xs text-[var(--text-muted)]">Total logged focus</p>
           <p className="text-3xl font-bold tabular-nums mt-1">{formatDurationMin(data.totalMin)}</p>
@@ -626,16 +1373,81 @@ function StudyStatsTab() {
         </div>
       </Card>
 
-      {data.bySubject.length > 0 && (
+      {data.subjectRows.length > 0 && (
         <Card className="p-5 space-y-3">
           <h2 className="text-base font-semibold">By subject</h2>
-          <div className="space-y-2">
-            {data.bySubject.map((item) => (
-              <div key={item.name} className="flex items-center justify-between text-sm">
-                <span>{item.name}</span>
-                <span className="font-semibold tabular-nums">{formatDurationMin(item.minutes)}</span>
+          <div className="space-y-2.5">
+            {data.subjectRows.map((item) => (
+              <div key={item.id} className="space-y-1">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="flex items-center gap-2 font-medium">
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />
+                    {item.name}
+                  </span>
+                  <span className="font-semibold tabular-nums text-xs text-[var(--text-muted)]">
+                    {formatDurationMin(item.minutes)} · {item.pct}%
+                  </span>
+                </div>
+                <div className="h-2 rounded-full bg-[var(--surface-alt)] overflow-hidden">
+                  <div
+                    className="h-full rounded-full"
+                    style={{ width: `${item.pct}%`, backgroundColor: item.color }}
+                  />
+                </div>
               </div>
             ))}
+          </div>
+        </Card>
+      )}
+
+      {data.recent.length > 0 && (
+        <Card className="p-5 space-y-3">
+          <h2 className="text-base font-semibold">Recent sessions</h2>
+          <div className="space-y-1.5">
+            {data.recent.map((s) => {
+              const sub = subjects.find((x) => x.id === s.subject_id);
+              const dt = new Date(s.started_at);
+              return (
+                <div
+                  key={s.id}
+                  className="flex items-center justify-between gap-2 rounded-[12px] border border-[var(--border)] px-3.5 py-2.5 text-sm"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className="h-2.5 w-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: sub?.color ?? '#5B5BD6' }}
+                      />
+                      <span className="font-semibold tabular-nums">
+                        {formatDurationMin(s.duration_sec / 60)}
+                      </span>
+                      <span className="text-xs text-[var(--text-muted)] capitalize">
+                        {sub?.name ?? 'General'} · {s.mode}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[var(--text-muted)] tabular-nums mt-0.5 truncate">
+                      {toLocalDateStr(dt)} · {dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      {s.note ? ` · ${s.note}` : ''}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Delete focus session"
+                    onClick={() => {
+                      void softDeleteAndQueue('focus_sessions', s.id);
+                      pushToast({
+                        title: 'Focus session deleted',
+                        undoLabel: 'Undo',
+                        onUndo: () => void restoreSoftDeleted('focus_sessions', s.id),
+                      });
+                    }}
+                    className="p-1.5 rounded-full text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              );
+            })}
           </div>
         </Card>
       )}

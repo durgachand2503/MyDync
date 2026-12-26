@@ -10,6 +10,7 @@ import {
 } from '@/lib/analytics';
 import { computeSleepDurationMin, resolveSleepWindow } from '@/lib/dates';
 import { extractYouTubeVideoId, getBrowserCurrency, formatMoney } from '@/lib/utils';
+import { parseNaturalTask, parseTaskNotes, serializeTaskNotes } from '@/lib/tasks';
 import { mergeServerRow } from '@/sync/engine';
 import type { Habit, HabitLog, Task } from '@/types';
 
@@ -295,5 +296,30 @@ describe('YouTube daily vlog URL parsing', () => {
     expect(extractYouTubeVideoId('https://evil.com/watch?v=dQw4w9WgXcQ')).toBeNull();
     expect(extractYouTubeVideoId('javascript:alert(1)')).toBeNull();
     expect(extractYouTubeVideoId('https://youtu.be/short')).toBeNull();
+  });
+});
+
+describe('Natural-language task parsing & subtasks', () => {
+  it('parses tomorrow, time, and priority from inline text', () => {
+    const ref = new Date('2026-12-26T10:00:00.000Z');
+    const parsed = parseNaturalTask('Submit report tomorrow 5pm !high', ref);
+    expect(parsed.title).toBe('Submit report');
+    expect(parsed.priority).toBe('high');
+    expect(parsed.dueAt).toBeDefined();
+    const due = new Date(parsed.dueAt!);
+    expect(due.getDate()).toBe(27);
+    expect(due.getHours()).toBe(17);
+  });
+
+  it('round-trips notes and subtasks cleanly', () => {
+    const raw = serializeTaskNotes('Keep slides short', [
+      { id: '1', text: 'Draft outline', done: true },
+      { id: '2', text: 'Record demo', done: false },
+    ]);
+    const parsed = parseTaskNotes(raw);
+    expect(parsed.text).toBe('Keep slides short');
+    expect(parsed.subtasks).toHaveLength(2);
+    expect(parsed.subtasks[0]).toMatchObject({ text: 'Draft outline', done: true });
+    expect(parsed.subtasks[1]).toMatchObject({ text: 'Record demo', done: false });
   });
 });
