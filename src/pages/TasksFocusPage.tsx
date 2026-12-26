@@ -92,6 +92,7 @@ import {
   Textarea,
 } from '@/components/ui/primitives';
 import { ProgressRing } from '@/components/charts/ProgressRing';
+import { CalendarPage } from '@/pages/CalendarPage';
 
 type TaskView = 'today' | 'upcoming' | 'inbox' | 'all' | 'completed';
 
@@ -296,20 +297,23 @@ function SortableTaskRow({
 
 export function TasksFocusPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialTab =
-    searchParams.get('tab') === 'focus'
-      ? 'focus'
-      : searchParams.get('tab') === 'stats'
-        ? 'stats'
-        : 'tasks';
-  const [tab, setTab] = useState<'tasks' | 'focus' | 'stats'>(initialTab);
+  const param = searchParams.get('tab');
+  const initialTab: 'tasks' | 'calendar' | 'focus' | 'stats' =
+    param === 'calendar'
+      ? 'calendar'
+      : param === 'focus'
+        ? 'focus'
+        : param === 'stats'
+          ? 'stats'
+          : 'tasks';
+  const [tab, setTab] = useState<'tasks' | 'calendar' | 'focus' | 'stats'>(initialTab);
 
   useEffect(() => {
-    const param = searchParams.get('tab');
-    if (param === 'focus' || param === 'stats' || param === 'tasks') setTab(param);
+    const p = searchParams.get('tab');
+    if (p === 'calendar' || p === 'focus' || p === 'stats' || p === 'tasks') setTab(p);
   }, [searchParams]);
 
-  const handleTabChange = (next: 'tasks' | 'focus' | 'stats') => {
+  const handleTabChange = (next: 'tasks' | 'calendar' | 'focus' | 'stats') => {
     setTab(next);
     setSearchParams(next === 'tasks' ? {} : { tab: next }, { replace: true });
   };
@@ -318,17 +322,19 @@ export function TasksFocusPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[1.75rem] font-bold tracking-tight">Tasks & Focus</h1>
+          <h1 className="font-display text-[1.75rem] font-bold tracking-tight">Tasks & Focus</h1>
           <p className="text-sm text-[var(--text-muted)]">
-            Capture tasks with natural dates and stay deep with offline ambient focus.
+            Capture tasks with natural dates, plan on your calendar, and stay deep with focus.
           </p>
         </div>
         <SegmentedControl
           value={tab}
           onChange={handleTabChange}
           layoutId="tasks-focus-tabs"
+          className="overflow-x-auto max-w-full"
           options={[
             { value: 'tasks', label: 'Tasks' },
+            { value: 'calendar', label: 'Calendar' },
             { value: 'focus', label: 'Focus timer' },
             { value: 'stats', label: 'Study stats' },
           ]}
@@ -336,6 +342,7 @@ export function TasksFocusPage() {
       </div>
 
       {tab === 'tasks' && <TasksTab onOpenFocus={() => handleTabChange('focus')} />}
+      {tab === 'calendar' && <CalendarPage embedded />}
       {tab === 'focus' && <FocusTab />}
       {tab === 'stats' && <StudyStatsTab />}
     </div>

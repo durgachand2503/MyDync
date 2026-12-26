@@ -203,12 +203,14 @@ export function Modal({
   title,
   description,
   children,
+  size = 'md',
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: string;
   children: React.ReactNode;
+  size?: 'md' | 'lg';
 }) {
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -218,7 +220,8 @@ export function Modal({
           className={cn(
             'fixed z-50 flex flex-col bg-[var(--glass-strong)] backdrop-blur-2xl border border-[var(--border-strong)] shadow-[var(--shadow-popover)] focus:outline-none',
             // Glassmorphic bottom sheet on phone, centered dialog on tablet+
-            'inset-x-0 bottom-0 max-h-[90dvh] rounded-t-[28px] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:inset-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:w-full md:max-w-[500px] md:rounded-[24px] md:p-6 overflow-y-auto',
+            'inset-x-0 bottom-0 max-h-[90dvh] rounded-t-[28px] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:inset-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:w-full md:rounded-[24px] md:p-6 overflow-y-auto',
+            size === 'lg' ? 'md:max-w-[740px]' : 'md:max-w-[500px]',
           )}
         >
           {/* Sheet grab handle on phone */}

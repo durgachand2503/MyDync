@@ -18,7 +18,8 @@
   --color-accent-diary: var(--accent-diary);
 
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-display: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display-family);
+  --font-mono: var(--font-num-family);
 }
 
 @layer base {
@@ -31,24 +32,56 @@
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
     overflow-x: hidden;
+    transition: background-color 320ms ease, color 220ms ease;
   }
 
-  /* Subtle top-center radial aurora glow in Spatial Luxury dark mode */
-  .dark body {
-    background-image: radial-gradient(
-      ellipse 60% 40% at 50% -10%,
-      rgba(99, 102, 241, 0.14),
-      transparent
-    );
+  /* Sanctuary: warm paper + subtle botanical radial wash + delicate grain */
+  :root[data-world="sanctuary"] body {
+    background-image:
+      radial-gradient(ellipse 75% 40% at 20% 0%, rgba(124, 158, 135, 0.14), transparent 65%),
+      radial-gradient(ellipse 65% 35% at 85% 5%, rgba(201, 111, 74, 0.1), transparent 65%);
     background-attachment: fixed;
   }
 
-  body {
-    background-image: radial-gradient(
-      ellipse 65% 35% at 50% -12%,
-      rgba(99, 102, 241, 0.05),
-      transparent
-    );
+  /* Observatory: deep space aurora vignette */
+  :root[data-world="observatory"] body {
+    background-image:
+      radial-gradient(ellipse 60% 42% at 50% -10%, rgba(99, 102, 241, 0.16), transparent 70%),
+      radial-gradient(ellipse 40% 30% at 85% 8%, rgba(34, 211, 238, 0.08), transparent 65%);
+    background-attachment: fixed;
+  }
+
+  /* Atelier: warm studio lamp glow + subtle Swiss architectural grid */
+  :root[data-world="atelier"] body {
+    background-image:
+      radial-gradient(ellipse 70% 40% at 50% -10%, rgba(217, 160, 91, 0.14), transparent 68%),
+      linear-gradient(to right, rgba(217, 160, 91, 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(217, 160, 91, 0.045) 1px, transparent 1px);
+    background-size: 100% 100%, 44px 44px, 44px 44px;
+    background-attachment: fixed;
+  }
+
+  /* Solstice: sunlit coastal porcelain wash */
+  :root[data-world="solstice"] body {
+    background-image:
+      radial-gradient(ellipse 75% 42% at 15% -5%, rgba(43, 165, 196, 0.16), transparent 65%),
+      radial-gradient(ellipse 58% 34% at 88% 4%, rgba(242, 162, 102, 0.15), transparent 62%);
+    background-attachment: fixed;
+  }
+
+  /* Sakura: velvet twilight plum with rose-quartz aurora */
+  :root[data-world="sakura"] body {
+    background-image:
+      radial-gradient(ellipse 68% 44% at 22% -8%, rgba(238, 127, 176, 0.18), transparent 68%),
+      radial-gradient(ellipse 55% 38% at 82% 2%, rgba(181, 146, 255, 0.16), transparent 65%);
+    background-attachment: fixed;
+  }
+
+  /* Nordic: quiet alpine daylight mist */
+  :root[data-world="nordic"] body {
+    background-image:
+      radial-gradient(ellipse 72% 40% at 18% -6%, rgba(61, 117, 122, 0.1), transparent 65%),
+      radial-gradient(ellipse 52% 32% at 86% 4%, rgba(201, 123, 66, 0.08), transparent 65%);
     background-attachment: fixed;
   }
 
@@ -56,8 +89,13 @@
   h2,
   h3,
   .font-display {
-    font-family: var(--font-display);
+    font-family: var(--font-display-family);
     letter-spacing: -0.02em;
+  }
+
+  :root[data-world="sanctuary"] h1,
+  :root[data-world="sanctuary"] .font-display {
+    letter-spacing: -0.015em;
   }
 
   * {
@@ -74,6 +112,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+.font-num {
+  font-family: var(--font-num-family);
+  font-variant-numeric: tabular-nums;
+}
+
 .card-surface {
   background-color: var(--surface);
   border: 1px solid var(--border);
@@ -81,7 +124,7 @@
   box-shadow: var(--card-inset), var(--shadow-card);
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
-  transition: border-color 180ms ease, box-shadow 180ms ease;
+  transition: border-color 200ms ease, box-shadow 260ms ease, background-color 300ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .card-surface:hover {
   border-color: var(--border-strong);
@@ -91,74 +134,57 @@
   border-radius: var(--radius-button);
 }
 
-/* Liquid water-wave & bubble animations */
-@keyframes wave-drift {
-  0% {
-    transform: translateX(0);
-  }
-  100% {
-    transform: translateX(-50%);
-  }
+@keyframes petal-drift {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0.2; }
+  35% { opacity: 0.72; }
+  100% { transform: translate3d(-44px, 38px, 0) rotate(48deg); opacity: 0.05; }
 }
-@keyframes wave-drift-reverse {
-  0% {
-    transform: translateX(-50%);
-  }
-  100% {
-    transform: translateX(0);
-  }
-}
-@keyframes bubble-rise {
-  0% {
-    transform: translateY(10px) scale(0.8);
-    opacity: 0;
-  }
-  20% {
-    opacity: 0.75;
-  }
-  85% {
-    opacity: 0.5;
-  }
-  100% {
-    transform: translateY(-220px) scale(1.15);
-    opacity: 0;
-  }
-}
-@keyframes water-shimmer {
-  0%, 100% {
-    opacity: 0.25;
-  }
-  50% {
-    opacity: 0.6;
-  }
-}
-.animate-wave {
-  animation: wave-drift 6.5s linear infinite;
-}
-.animate-wave-reverse {
-  animation: wave-drift-reverse 9s linear infinite;
-}
-.animate-bubble {
-  animation: bubble-rise 6s ease-in infinite;
-}
-.animate-water-shimmer {
-  animation: water-shimmer 4s ease-in-out infinite;
+@keyframes sea-glint {
+  0%, 100% { opacity: 0.28; transform: scaleX(0.96); }
+  50% { opacity: 0.72; transform: scaleX(1.06); }
 }
 
-/* Ambient focus timer breathing glow */
+/* Liquid water-wave, cloud drift & bubble animations */
+@keyframes wave-drift {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+@keyframes wave-drift-reverse {
+  0% { transform: translateX(-50%); }
+  100% { transform: translateX(0); }
+}
+@keyframes bubble-rise {
+  0% { transform: translateY(10px) scale(0.8); opacity: 0; }
+  20% { opacity: 0.75; }
+  85% { opacity: 0.5; }
+  100% { transform: translateY(-220px) scale(1.15); opacity: 0; }
+}
+@keyframes water-shimmer {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.6; }
+}
+@keyframes cloud-drift {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(26px); }
+}
 @keyframes focus-pulse {
-  0%, 100% {
-    transform: scale(1);
-    opacity: 0.45;
-  }
-  50% {
-    transform: scale(1.07);
-    opacity: 0.78;
-  }
+  0%, 100% { transform: scale(1); opacity: 0.45; }
+  50% { transform: scale(1.07); opacity: 0.78; }
 }
-.animate-focus-pulse {
-  animation: focus-pulse 4s ease-in-out infinite;
+@keyframes breathe-halo {
+  0%, 100% { transform: scale(0.92); opacity: 0.4; }
+  50% { transform: scale(1.12); opacity: 0.75; }
 }
+
+.animate-wave { animation: wave-drift 6.5s linear infinite; }
+.animate-wave-reverse { animation: wave-drift-reverse 9s linear infinite; }
+.animate-bubble { animation: bubble-rise 6s ease-in infinite; }
+.animate-water-shimmer { animation: water-shimmer 4s ease-in-out infinite; }
+.animate-cloud-drift { animation: cloud-drift 18s ease-in-out infinite; }
+.animate-focus-pulse { animation: focus-pulse 4s ease-in-out infinite; }
+.animate-breathe-halo { animation: breathe-halo 8s ease-in-out infinite; }
+.animate-petal-drift { animation: petal-drift 12s ease-in-out infinite; }
+.animate-sea-glint { animation: sea-glint 5.5s ease-in-out infinite; }
 
 /* Reduced motion support */
 @media (prefers-reduced-motion: reduce) {
@@ -180,31 +206,21 @@
   font-size: 1.03rem;
   color: var(--text);
 }
-.ProseMirror p {
-  margin: 0.45rem 0;
-}
+.ProseMirror p { margin: 0.45rem 0; }
 .ProseMirror h1 {
-  font-family: var(--font-display);
-  font-size: 1.6rem;
+  font-family: var(--font-display-family);
+  font-size: 1.65rem;
   font-weight: 700;
   margin: 1rem 0 0.5rem;
 }
 .ProseMirror h2 {
-  font-family: var(--font-display);
-  font-size: 1.3rem;
+  font-family: var(--font-display-family);
+  font-size: 1.32rem;
   font-weight: 600;
   margin: 0.9rem 0 0.4rem;
 }
-.ProseMirror ul {
-  list-style: disc;
-  padding-left: 1.5rem;
-  margin: 0.5rem 0;
-}
-.ProseMirror ol {
-  list-style: decimal;
-  padding-left: 1.5rem;
-  margin: 0.5rem 0;
-}
+.ProseMirror ul { list-style: disc; padding-left: 1.5rem; margin: 0.5rem 0; }
+.ProseMirror ol { list-style: decimal; padding-left: 1.5rem; margin: 0.5rem 0; }
 .ProseMirror code {
   background: var(--surface-alt);
   border-radius: 6px;
@@ -221,14 +237,8 @@
 
 /* Print-friendly Diary styling */
 @media print {
-  header,
-  nav,
-  aside,
-  .no-print {
-    display: none !important;
-  }
-  body,
-  .card-surface {
+  header, nav, aside, .no-print { display: none !important; }
+  body, .card-surface {
     background: #ffffff !important;
     color: #000000 !important;
     box-shadow: none !important;
@@ -238,17 +248,12 @@
 }
 
 /* Scrollbar polish */
-::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
-}
+::-webkit-scrollbar { width: 7px; height: 7px; }
 ::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--text-muted) 26%, transparent);
   border-radius: 999px;
 }
-::-webkit-scrollbar-track {
-  background: transparent;
-}
+::-webkit-scrollbar-track { background: transparent; }
 
 /* Recharts frosted-glass fallback tooltip */
 .recharts-default-tooltip {

@@ -2,8 +2,15 @@ import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { AuthProvider, useAuth } from '@/app/AuthContext';
+import { db } from '@/db';
 import { useUIStore } from '@/store';
+import {
+  applyThemeWorldToDom,
+  getTimeOfDay,
+  readThemeWorldFromPrefs,
+} from '@/themes/themes';
 import { AppShell } from '@/components/layout/AppShell';
 import {
   AuthCallbackPage,
@@ -37,25 +44,39 @@ const DiaryPage = lazy(() =>
 const InsightsPage = lazy(() =>
   import('@/pages/InsightsPage').then((m) => ({ default: m.InsightsPage })),
 );
+const CalendarPage = lazy(() =>
+  import('@/pages/CalendarPage').then((m) => ({ default: m.CalendarPage })),
+);
 
 const queryClient = new QueryClient();
 
 function ThemeManager() {
-  const theme = useUIStore((s) => s.theme);
-  const { profile } = useAuth();
+  const themeWorld = useUIStore((s) => s.themeWorld);
+  const setThemeWorld = useUIStore((s) => s.setThemeWorld);
+  const { userId, profile } = useAuth();
 
+  const userSettings = useLiveQuery(
+    () => (userId ? db.user_settings.where('user_id').equals(userId).first() : undefined),
+    [userId],
+  );
+
+  // Restore synced world preference from Supabase-backed user_settings when available
   useEffect(() => {
-    const root = document.documentElement;
-    const apply = () => {
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      const isDark = theme === 'dark' || (theme === 'system' && prefersDark);
-      root.classList.toggle('dark', isDark);
-    };
+    const syncedWorld = readThemeWorldFromPrefs(userSettings?.notification_prefs);
+    if (syncedWorld && syncedWorld !== themeWorld) {
+      setThemeWorld(syncedWorld);
+    }
+    // Intentionally react only when userSettings changes to avoid fighting local switches
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userSettings?.updated_at]);
+
+  // Apply data-world, data-tod, and Tailwind .dark class cohesively + catch time-of-day shifts
+  useEffect(() => {
+    const apply = () => applyThemeWorldToDom(themeWorld, getTimeOfDay());
     apply();
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    mq.addEventListener('change', apply);
-    return () => mq.removeEventListener('change', apply);
-  }, [theme]);
+    const id = window.setInterval(apply, 5 * 60 * 1000);
+    return () => window.clearInterval(id);
+  }, [themeWorld]);
 
   useEffect(() => {
     const accent = profile?.accent || 'indigo';
@@ -168,6 +189,14 @@ export function App() {
                       <DiaryPage />
                     </Suspense>
                   </PinGate>
+                }
+              />
+              <Route
+                path="calendar"
+                element={
+                  <Suspense fallback={<PageFallback />}>
+                    <CalendarPage />
+                  </Suspense>
                 }
               />
               <Route

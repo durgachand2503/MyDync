@@ -8,6 +8,7 @@ import {
   Wallet,
   Droplets,
   BookOpen,
+  CalendarDays,
   BarChart3,
   Trophy,
   Settings,
@@ -28,6 +29,7 @@ export function CommandPalette() {
     const pages = [
       { id: 'p-home', label: 'Dashboard', hint: 'Page', icon: LayoutDashboard, run: () => navigate('/') },
       { id: 'p-tasks', label: 'Tasks & Focus', hint: 'Page', icon: CheckSquare, run: () => navigate('/tasks') },
+      { id: 'p-cal', label: 'Calendar', hint: 'Page', icon: CalendarDays, run: () => navigate('/calendar') },
       { id: 'p-habits', label: 'Habits', hint: 'Page', icon: Flame, run: () => navigate('/habits') },
       { id: 'p-finance', label: 'Finance', hint: 'Page', icon: Wallet, run: () => navigate('/finance') },
       { id: 'p-wellness', label: 'Wellness', hint: 'Page', icon: Droplets, run: () => navigate('/wellness') },

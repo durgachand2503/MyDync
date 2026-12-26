@@ -1,66 +1,92 @@
-/* MyDync — Design Tokens: "Spatial Luxury" Dark (#07070A) & Light (#F5F6FA) */
+/* MyDync — 3-World Design Token Engine
+   Worlds: Sanctuary (Editorial Daylight), Observatory (OLED Telemetry), Atelier (Swiss Brass Glass) */
 
-:root {
+:root,
+:root[data-world="sanctuary"] {
   color-scheme: light;
-  --bg: #f5f6fa;
-  --surface: rgba(255, 255, 255, 0.92);
-  --surface-alt: #eef0f6;
-  --glass: rgba(255, 255, 255, 0.78);
-  --glass-strong: rgba(255, 255, 255, 0.95);
-  --text: #0f172a;
-  --text-muted: #64748b;
-  --border: rgba(15, 23, 42, 0.06);
-  --border-strong: rgba(15, 23, 42, 0.12);
-  --ring-track: rgba(15, 23, 42, 0.08);
+  --bg: #f6f2ea;
+  --surface: rgba(255, 252, 246, 0.88);
+  --surface-alt: rgba(235, 227, 212, 0.62);
+  --glass: rgba(248, 243, 234, 0.82);
+  --glass-strong: rgba(255, 252, 246, 0.96);
+  --text: #222923;
+  --text-muted: #5d665f;
+  --border: rgba(58, 69, 59, 0.11);
+  --border-strong: rgba(58, 69, 59, 0.2);
+  --ring-track: rgba(58, 69, 59, 0.11);
 
-  --primary: #6366f1;
-  --primary-end: #8b5cf6;
-  --primary-foreground: #ffffff;
-  --primary-soft: rgba(99, 102, 241, 0.12);
-  --danger: #e11d48;
-  --danger-soft: rgba(225, 29, 72, 0.1);
+  --primary: #4e725b;
+  --primary-end: #7c9e87;
+  --primary-foreground: #fffcf6;
+  --primary-soft: rgba(78, 114, 91, 0.13);
+  --danger: #b84a39;
+  --danger-soft: rgba(184, 74, 57, 0.12);
 
-  /* Module signature accents & gradients */
-  --accent-habits: #10b981;
-  --accent-habits-end: #14b8a6;
-  --accent-tasks: #6366f1;
-  --accent-tasks-end: #8b5cf6;
-  --accent-finance: #f59e0b;
-  --accent-finance-end: #f97316;
-  --accent-wellness: #0ea5e9;
-  --accent-wellness-end: #06b6d4;
-  --accent-diary: #f43f5e;
-  --accent-diary-end: #ec4899;
+  /* Module accents tuned to botanical editorial palette */
+  --accent-habits: #4e725b;
+  --accent-habits-end: #7ca38b;
+  --accent-tasks: #5b6d8a;
+  --accent-tasks-end: #7e92b0;
+  --accent-finance: #c47a3f;
+  --accent-finance-end: #d99c5e;
+  --accent-wellness: #4a8896;
+  --accent-wellness-end: #74aeb8;
+  --accent-diary: #b8626e;
+  --accent-diary-end: #d48a94;
 
-  --grad-primary: linear-gradient(135deg, var(--primary), var(--primary-end));
-  --grad-habits: linear-gradient(135deg, #10b981, #14b8a6);
-  --grad-tasks: linear-gradient(135deg, #6366f1, #8b5cf6);
-  --grad-finance: linear-gradient(135deg, #f59e0b, #f97316);
-  --grad-wellness: linear-gradient(135deg, #0ea5e9, #06b6d4);
-  --grad-diary: linear-gradient(135deg, #f43f5e, #ec4899);
+  --grad-primary: linear-gradient(135deg, #4e725b, #7c9e87);
+  --grad-habits: linear-gradient(135deg, #4e725b, #7ca38b);
+  --grad-tasks: linear-gradient(135deg, #5b6d8a, #7e92b0);
+  --grad-finance: linear-gradient(135deg, #c47a3f, #d99c5e);
+  --grad-wellness: linear-gradient(135deg, #4a8896, #74aeb8);
+  --grad-diary: linear-gradient(135deg, #b8626e, #d48a94);
 
-  --radius-card: 24px;
-  --radius-button: 14px;
-  --shadow-card: 0 8px 30px -8px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.03);
-  --shadow-popover: 0 20px 44px -10px rgba(15, 23, 42, 0.15);
-  --card-inset: none;
+  --font-display-family: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-num-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+
+  --radius-card: 26px;
+  --radius-button: 999px;
+  --shadow-card: 0 10px 30px -12px rgba(48, 42, 30, 0.12), 0 1px 2px rgba(48, 42, 30, 0.04);
+  --shadow-popover: 0 22px 48px -12px rgba(48, 42, 30, 0.18);
+  --card-inset: inset 0 1px 0 0 rgba(255, 255, 255, 0.7);
 }
 
-.dark {
+/* Sanctuary subtle time-of-day canvas warmth shift */
+:root[data-world="sanctuary"][data-tod="morning"] {
+  --bg: #f4f3ea;
+}
+:root[data-world="sanctuary"][data-tod="afternoon"] {
+  --bg: #f7f3eb;
+}
+:root[data-world="sanctuary"][data-tod="sunset"] {
+  --bg: #f6ede4;
+  --primary: #9e5a40;
+  --primary-end: #d08c60;
+  --grad-primary: linear-gradient(135deg, #9e5a40, #d08c60);
+}
+:root[data-world="sanctuary"][data-tod="night"] {
+  --bg: #ebe9e4;
+}
+
+/* ---------------------------------------------------------------------------
+   OBSERVATORY — OLED Night Telemetry (Dark cockpit)
+   --------------------------------------------------------------------------- */
+:root[data-world="observatory"],
+.dark[data-world="observatory"] {
   color-scheme: dark;
   --bg: #07070a;
-  --surface: rgba(17, 18, 24, 0.8);
-  --surface-alt: rgba(31, 33, 43, 0.58);
-  --glass: rgba(12, 13, 18, 0.72);
-  --glass-strong: rgba(17, 18, 24, 0.92);
-  --text: #fafafa;
-  --text-muted: #a1a1aa;
-  --border: rgba(255, 255, 255, 0.06);
-  --border-strong: rgba(255, 255, 255, 0.12);
+  --surface: rgba(17, 18, 26, 0.8);
+  --surface-alt: rgba(31, 33, 46, 0.6);
+  --glass: rgba(10, 11, 17, 0.74);
+  --glass-strong: rgba(17, 18, 26, 0.94);
+  --text: #f8fafc;
+  --text-muted: #94a3b8;
+  --border: rgba(148, 163, 184, 0.11);
+  --border-strong: rgba(148, 163, 184, 0.22);
   --ring-track: rgba(255, 255, 255, 0.08);
 
   --primary: #818cf8;
-  --primary-end: #a78bfa;
+  --primary-end: #22d3ee;
   --primary-foreground: #07070a;
   --primary-soft: rgba(129, 140, 248, 0.16);
   --danger: #fb7185;
@@ -77,63 +103,252 @@
   --accent-diary: #fb7185;
   --accent-diary-end: #f472b6;
 
-  --shadow-card: 0 12px 36px -14px rgba(0, 0, 0, 0.65);
-  --shadow-popover: 0 24px 60px -12px rgba(0, 0, 0, 0.8);
-  --card-inset: inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+  --grad-primary: linear-gradient(135deg, #6366f1, #8b5cf6);
+  --grad-habits: linear-gradient(135deg, #10b981, #14b8a6);
+  --grad-tasks: linear-gradient(135deg, #6366f1, #8b5cf6);
+  --grad-finance: linear-gradient(135deg, #f59e0b, #f97316);
+  --grad-wellness: linear-gradient(135deg, #0ea5e9, #06b6d4);
+  --grad-diary: linear-gradient(135deg, #f43f5e, #ec4899);
+
+  --font-display-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --font-num-family: "JetBrains Mono", "Inter", ui-monospace, monospace;
+
+  --radius-card: 24px;
+  --radius-button: 14px;
+  --shadow-card: 0 12px 38px -14px rgba(0, 0, 0, 0.72);
+  --shadow-popover: 0 24px 60px -12px rgba(0, 0, 0, 0.85);
+  --card-inset: inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
 }
 
-/* User-selectable primary accent themes */
-:root[data-accent="emerald"] {
-  --primary: #10b981;
-  --primary-end: #14b8a6;
-  --primary-soft: rgba(16, 185, 129, 0.14);
+/* ---------------------------------------------------------------------------
+   ATELIER — Tactile Swiss Bento & Brass Glass
+   --------------------------------------------------------------------------- */
+:root[data-world="atelier"],
+.dark[data-world="atelier"] {
+  color-scheme: dark;
+  --bg: #120f0c;
+  --surface: rgba(29, 24, 19, 0.82);
+  --surface-alt: rgba(46, 38, 30, 0.68);
+  --glass: rgba(20, 16, 13, 0.82);
+  --glass-strong: rgba(31, 25, 20, 0.96);
+  --text: #f3ece1;
+  --text-muted: #b0a392;
+  --border: rgba(217, 160, 91, 0.14);
+  --border-strong: rgba(217, 160, 91, 0.28);
+  --ring-track: rgba(243, 236, 225, 0.09);
+
+  --primary: #d9a05b;
+  --primary-end: #f0c283;
+  --primary-foreground: #14110e;
+  --primary-soft: rgba(217, 160, 91, 0.18);
+  --danger: #d96448;
+  --danger-soft: rgba(217, 100, 72, 0.18);
+
+  --accent-habits: #7fb08a;
+  --accent-habits-end: #9ec9a6;
+  --accent-tasks: #d9a05b;
+  --accent-tasks-end: #f0c283;
+  --accent-finance: #e5a957;
+  --accent-finance-end: #c86d42;
+  --accent-wellness: #6ca8b8;
+  --accent-wellness-end: #93c8d4;
+  --accent-diary: #d17d76;
+  --accent-diary-end: #e5a299;
+
+  --grad-primary: linear-gradient(135deg, #c4843d, #e7b572);
+  --grad-habits: linear-gradient(135deg, #659672, #8dc098);
+  --grad-tasks: linear-gradient(135deg, #c4843d, #e7b572);
+  --grad-finance: linear-gradient(135deg, #d99b4a, #b85d3b);
+  --grad-wellness: linear-gradient(135deg, #5692a2, #7fb8c7);
+  --grad-diary: linear-gradient(135deg, #c26a63, #de938b);
+
+  --font-display-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --font-num-family: "JetBrains Mono", "Inter", ui-monospace, monospace;
+
+  --radius-card: 16px;
+  --radius-button: 10px;
+  --shadow-card: 0 14px 34px -16px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 232, 199, 0.08);
+  --shadow-popover: 0 24px 60px -12px rgba(0, 0, 0, 0.88);
+  --card-inset: inset 0 1px 0 0 rgba(255, 228, 190, 0.09);
 }
-.dark[data-accent="emerald"] {
+
+/* Optional primary accent overrides inside Observatory */
+:root[data-world="observatory"][data-accent="emerald"] {
   --primary: #34d399;
   --primary-end: #2dd4bf;
   --primary-soft: rgba(52, 211, 153, 0.18);
 }
-
-:root[data-accent="sky"] {
-  --primary: #0ea5e9;
-  --primary-end: #06b6d4;
-  --primary-soft: rgba(14, 165, 233, 0.14);
-}
-.dark[data-accent="sky"] {
+:root[data-world="observatory"][data-accent="sky"] {
   --primary: #38bdf8;
   --primary-end: #22d3ee;
   --primary-soft: rgba(56, 189, 248, 0.18);
 }
-
-:root[data-accent="amber"] {
-  --primary: #f59e0b;
-  --primary-end: #f97316;
-  --primary-soft: rgba(245, 158, 11, 0.14);
-}
-.dark[data-accent="amber"] {
+:root[data-world="observatory"][data-accent="amber"] {
   --primary: #fbbf24;
   --primary-end: #fb923c;
   --primary-soft: rgba(251, 191, 36, 0.18);
 }
-
-:root[data-accent="rose"] {
-  --primary: #f43f5e;
-  --primary-end: #ec4899;
-  --primary-soft: rgba(244, 63, 94, 0.14);
-}
-.dark[data-accent="rose"] {
+:root[data-world="observatory"][data-accent="rose"] {
   --primary: #fb7185;
   --primary-end: #f472b6;
   --primary-soft: rgba(251, 113, 133, 0.18);
 }
-
-:root[data-accent="violet"] {
-  --primary: #8b5cf6;
-  --primary-end: #d946ef;
-  --primary-soft: rgba(139, 92, 246, 0.14);
-}
-.dark[data-accent="violet"] {
+:root[data-world="observatory"][data-accent="violet"] {
   --primary: #a78bfa;
   --primary-end: #e879f9;
   --primary-soft: rgba(167, 139, 250, 0.18);
+}
+
+/* ---------------------------------------------------------------------------
+   SOLSTICE — Coastal Ceramic & Sunlit Glass (Light)
+   --------------------------------------------------------------------------- */
+:root[data-world="solstice"] {
+  color-scheme: light;
+  --bg: #f1f6fa;
+  --surface: rgba(255, 255, 255, 0.9);
+  --surface-alt: rgba(226, 237, 246, 0.66);
+  --glass: rgba(244, 249, 253, 0.82);
+  --glass-strong: rgba(255, 255, 255, 0.97);
+  --text: #132836;
+  --text-muted: #516b7e;
+  --border: rgba(17, 68, 97, 0.1);
+  --border-strong: rgba(17, 68, 97, 0.19);
+  --ring-track: rgba(17, 68, 97, 0.1);
+
+  --primary: #0d6e96;
+  --primary-end: #2ba5c4;
+  --primary-foreground: #ffffff;
+  --primary-soft: rgba(13, 110, 150, 0.12);
+  --danger: #d14d3b;
+  --danger-soft: rgba(209, 77, 59, 0.12);
+
+  --accent-habits: #148573;
+  --accent-habits-end: #38b29b;
+  --accent-tasks: #0d6e96;
+  --accent-tasks-end: #2ba5c4;
+  --accent-finance: #d97a46;
+  --accent-finance-end: #f2a266;
+  --accent-wellness: #1994b8;
+  --accent-wellness-end: #52c3de;
+  --accent-diary: #d15b75;
+  --accent-diary-end: #ec8a9f;
+
+  --grad-primary: linear-gradient(135deg, #0d6e96, #2ba5c4);
+  --grad-habits: linear-gradient(135deg, #148573, #38b29b);
+  --grad-tasks: linear-gradient(135deg, #0d6e96, #2ba5c4);
+  --grad-finance: linear-gradient(135deg, #d97a46, #f2a266);
+  --grad-wellness: linear-gradient(135deg, #1994b8, #52c3de);
+  --grad-diary: linear-gradient(135deg, #d15b75, #ec8a9f);
+
+  --font-display-family: "Fraunces", Georgia, serif;
+  --font-num-family: "JetBrains Mono", "Inter", ui-monospace, monospace;
+
+  --radius-card: 24px;
+  --radius-button: 999px;
+  --shadow-card: 0 12px 32px -12px rgba(13, 62, 92, 0.12), 0 1px 2px rgba(13, 62, 92, 0.04);
+  --shadow-popover: 0 24px 52px -14px rgba(13, 62, 92, 0.2);
+  --card-inset: inset 0 1px 0 0 rgba(255, 255, 255, 0.92);
+}
+
+/* ---------------------------------------------------------------------------
+   SAKURA — Twilight Plum & Rose Quartz (Dark)
+   --------------------------------------------------------------------------- */
+:root[data-world="sakura"],
+.dark[data-world="sakura"] {
+  color-scheme: dark;
+  --bg: #110c17;
+  --surface: rgba(29, 20, 38, 0.8);
+  --surface-alt: rgba(51, 35, 64, 0.62);
+  --glass: rgba(20, 14, 27, 0.78);
+  --glass-strong: rgba(31, 22, 40, 0.95);
+  --text: #faf1f6;
+  --text-muted: #baa3bd;
+  --border: rgba(238, 127, 176, 0.14);
+  --border-strong: rgba(238, 127, 176, 0.26);
+  --ring-track: rgba(250, 241, 246, 0.09);
+
+  --primary: #ee7fb0;
+  --primary-end: #b592ff;
+  --primary-foreground: #140d1b;
+  --primary-soft: rgba(238, 127, 176, 0.18);
+  --danger: #fb7185;
+  --danger-soft: rgba(251, 113, 133, 0.18);
+
+  --accent-habits: #68c9a8;
+  --accent-habits-end: #8be0c2;
+  --accent-tasks: #b592ff;
+  --accent-tasks-end: #d5b8ff;
+  --accent-finance: #f3b178;
+  --accent-finance-end: #f7c99b;
+  --accent-wellness: #7cc4e8;
+  --accent-wellness-end: #a4dbf5;
+  --accent-diary: #ee7fb0;
+  --accent-diary-end: #f7a7cb;
+
+  --grad-primary: linear-gradient(135deg, #ee7fb0, #b592ff);
+  --grad-habits: linear-gradient(135deg, #4fb594, #7fd4b7);
+  --grad-tasks: linear-gradient(135deg, #9f79f5, #c4a3ff);
+  --grad-finance: linear-gradient(135deg, #e5995d, #f5be89);
+  --grad-wellness: linear-gradient(135deg, #5daed6, #8fd0ef);
+  --grad-diary: linear-gradient(135deg, #e56a9f, #f59ec4);
+
+  --font-display-family: "Fraunces", Georgia, serif;
+  --font-num-family: "JetBrains Mono", "Inter", ui-monospace, monospace;
+
+  --radius-card: 26px;
+  --radius-button: 16px;
+  --shadow-card: 0 14px 40px -14px rgba(8, 3, 14, 0.8), 0 0 0 1px rgba(238, 127, 176, 0.04);
+  --shadow-popover: 0 26px 60px -12px rgba(6, 2, 12, 0.88);
+  --card-inset: inset 0 1px 0 0 rgba(255, 224, 240, 0.09);
+}
+
+/* ---------------------------------------------------------------------------
+   NORDIC — Alpine Frost & Pine Slate (Light)
+   --------------------------------------------------------------------------- */
+:root[data-world="nordic"] {
+  color-scheme: light;
+  --bg: #f3f5f5;
+  --surface: rgba(255, 255, 255, 0.94);
+  --surface-alt: rgba(226, 232, 232, 0.65);
+  --glass: rgba(246, 248, 248, 0.86);
+  --glass-strong: rgba(255, 255, 255, 0.98);
+  --text: #162426;
+  --text-muted: #56686b;
+  --border: rgba(22, 52, 56, 0.09);
+  --border-strong: rgba(22, 52, 56, 0.17);
+  --ring-track: rgba(22, 52, 56, 0.09);
+
+  --primary: #1f4b4f;
+  --primary-end: #3d757a;
+  --primary-foreground: #ffffff;
+  --primary-soft: rgba(31, 75, 79, 0.1);
+  --danger: #bf4337;
+  --danger-soft: rgba(191, 67, 55, 0.1);
+
+  --accent-habits: #2f705c;
+  --accent-habits-end: #529680;
+  --accent-tasks: #2a5369;
+  --accent-tasks-end: #4c7c96;
+  --accent-finance: #c4773e;
+  --accent-finance-end: #df9c68;
+  --accent-wellness: #357685;
+  --accent-wellness-end: #5ca2b2;
+  --accent-diary: #a85c6b;
+  --accent-diary-end: #cb8694;
+
+  --grad-primary: linear-gradient(135deg, #1f4b4f, #3d757a);
+  --grad-habits: linear-gradient(135deg, #2f705c, #529680);
+  --grad-tasks: linear-gradient(135deg, #2a5369, #4c7c96);
+  --grad-finance: linear-gradient(135deg, #c4773e, #df9c68);
+  --grad-wellness: linear-gradient(135deg, #357685, #5ca2b2);
+  --grad-diary: linear-gradient(135deg, #a85c6b, #cb8694);
+
+  --font-display-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --font-num-family: "JetBrains Mono", "Inter", ui-monospace, monospace;
+
+  --radius-card: 20px;
+  --radius-button: 12px;
+  --shadow-card: 0 6px 24px -10px rgba(18, 42, 46, 0.1), 0 1px 2px rgba(18, 42, 46, 0.04);
+  --shadow-popover: 0 20px 44px -12px rgba(18, 42, 46, 0.16);
+  --card-inset: inset 0 1px 0 0 rgba(255, 255, 255, 0.96);
 }

@@ -284,13 +284,17 @@ export async function logFocusSession(
   return row;
 }
 
-export async function logWater(userId: string, amountMl: number): Promise<WaterLog> {
+export async function logWater(
+  userId: string,
+  amountMl: number,
+  loggedAt?: string,
+): Promise<WaterLog> {
   const now = new Date().toISOString();
   return putAndQueue('water_logs', {
     id: uuid(),
     user_id: userId,
     amount_ml: Math.max(1, Math.round(amountMl)),
-    logged_at: now,
+    logged_at: loggedAt ?? now,
     created_at: now,
     updated_at: now,
     deleted_at: null,

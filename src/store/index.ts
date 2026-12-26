@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { FocusMode, ThemeMode } from '@/types';
 import { uuid } from '@/lib/utils';
+import { getSavedThemeWorld, saveThemeWorld, type ThemeWorld } from '@/themes/themes';
 
 export interface ToastItem {
   id: string;
@@ -15,6 +16,10 @@ export interface ToastItem {
 interface UIState {
   theme: ThemeMode;
   setTheme: (theme: ThemeMode) => void;
+  themeWorld: ThemeWorld;
+  setThemeWorld: (world: ThemeWorld) => void;
+  themeShowcaseOpen: boolean;
+  setThemeShowcaseOpen: (open: boolean) => void;
   quickAddOpen: boolean;
   setQuickAddOpen: (open: boolean) => void;
   quickAddInitial: 'menu' | 'task' | 'finance' | 'mood' | 'diary';
@@ -44,6 +49,13 @@ export const useUIStore = create<UIState>((set) => ({
     }
     set({ theme });
   },
+  themeWorld: getSavedThemeWorld(),
+  setThemeWorld: (themeWorld) => {
+    saveThemeWorld(themeWorld);
+    set({ themeWorld });
+  },
+  themeShowcaseOpen: false,
+  setThemeShowcaseOpen: (themeShowcaseOpen) => set({ themeShowcaseOpen }),
   quickAddOpen: false,
   setQuickAddOpen: (open) => set({ quickAddOpen: open }),
   quickAddInitial: 'menu',

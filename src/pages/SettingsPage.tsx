@@ -1,19 +1,25 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   Bell,
   Calendar,
+  Check,
   Copy,
   Database,
   Download,
   Lock,
   LogOut,
+  Moon,
+  Palette,
   Pencil,
   Plus,
   RefreshCw,
   Shield,
   SlidersHorizontal,
+  Sparkles,
+  Sun,
   Tag,
   Target,
   Trash2,
@@ -30,6 +36,13 @@ import {
   softDeleteAndQueue,
 } from '@/db/actions';
 import { useTimerStore, useUIStore } from '@/store';
+import {
+  THEME_LIST,
+  applyThemeWorldToDom,
+  readThemeWorldFromPrefs,
+  withThemeWorldPref,
+  type ThemeWorld,
+} from '@/themes/themes';
 import { runSyncNow, SYNC_TABLES } from '@/sync/engine';
 import { levelFromXp } from '@/lib/analytics';
 import { currentMonthStr } from '@/lib/dates';
@@ -42,9 +55,12 @@ import {
   sha256Hex,
   uuid,
 } from '@/lib/utils';
-import type { ThemeMode, TransactionCategory, TransactionType, WaterUnit } from '@/types';
-import { Button, Card, Input, Label, Modal, SegmentedControl, Select } from '@/components/ui/primitives';
+import { buildFullIcsExport } from '@/lib/calendar';
+import type { TransactionCategory, TransactionType, WaterUnit } from '@/types';
+import { Button, Card, Input, Label, Modal, Select } from '@/components/ui/primitives';
+import { ProgressRing } from '@/components/charts/ProgressRing';
 import { clearPinSession, hasConfiguredPin, PIN_HASH_KEY } from '@/components/ui/PinGate';
+import { THEMES } from '@/themes/themes';
 
 type SettingsTab =
   | 'general'
@@ -121,8 +137,18 @@ function getNotifPermission(): NotificationPermission | 'unsupported' {
 
 export function SettingsPage() {
   const { userId, email, isLocalPreview, refreshProfile, signOut } = useAuth();
-  const { profile, settings, categories, subjects, transactions } = useUserData();
-  const { theme, setTheme, syncStatus, lastSyncedAt, lastSyncError, pushToast } = useUIStore();
+  const { profile, settings, categories, subjects, transactions, tasks, focusSessions, habits } =
+    useUserData();
+  const {
+    theme,
+    themeWorld,
+    setThemeWorld,
+    setThemeShowcaseOpen,
+    syncStatus,
+    lastSyncedAt,
+    lastSyncError,
+    pushToast,
+  } = useUIStore();
   const timer = useTimerStore();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -251,13 +277,19 @@ export function SettingsPage() {
     pushToast({ title: 'Preferences saved', variant: 'success' });
   };
 
-  const handleThemeQuickSwitch = async (next: ThemeMode) => {
-    setTheme(next);
-    if (profile) {
-      await db.profiles.put({ ...profile, theme: next, updated_at: new Date().toISOString() });
-      await syncProfileToCloud({ theme: next });
-      await refreshProfile();
+  const handleThemeWorldPick = async (world: ThemeWorld) => {
+    setThemeWorld(world);
+    applyThemeWorldToDom(world);
+    if (settings) {
+      await putAndQueue('user_settings', {
+        ...settings,
+        notification_prefs: withThemeWorldPref(settings.notification_prefs, world),
+      });
     }
+    pushToast({
+      title: `Theme set to ${THEME_LIST.find((t) => t.id === world)?.name ?? world}`,
+      variant: 'success',
+    });
   };
 
   const handleAccentQuickPick = async (nextAccent: string) => {
@@ -364,11 +396,15 @@ export function SettingsPage() {
 
   const handleSaveNotifications = async () => {
     if (!settings) return;
+    const existingWorld = readThemeWorldFromPrefs(settings.notification_prefs);
+    const nextPrefs = existingWorld
+      ? withThemeWorldPref(notifPrefs, existingWorld)
+      : notifPrefs;
     await putAndQueue('user_settings', {
       ...settings,
       quiet_hours_start: quietStart || null,
       quiet_hours_end: quietEnd || null,
-      notification_prefs: notifPrefs,
+      notification_prefs: nextPrefs,
     });
     pushToast({ title: 'Notification settings saved', variant: 'success' });
   };
@@ -493,52 +529,117 @@ export function SettingsPage() {
   };
 
   const lvl = levelFromXp(profile?.xp ?? 0);
+  const currentWorldMeta = THEMES[themeWorld];
 
   return (
     <div className="space-y-6">
-      {/* Header + Profile Summary Card */}
-      <div>
-        <h1 className="text-[1.75rem] font-bold tracking-tight">Settings</h1>
-        <p className="text-sm text-[var(--text-muted)]">
-          Personalize your workspace, goals, categories, privacy, and backups.
-        </p>
+      {/* Header */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-display text-[1.9rem] sm:text-[2.2rem] font-bold tracking-tight leading-tight">
+            Settings
+          </h1>
+          <p className="text-sm text-[var(--text-muted)] mt-0.5">
+            Sculpt your MyDync world, goals, categories, privacy, and backups.
+          </p>
+        </div>
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.95 }}
+          onClick={() => setThemeShowcaseOpen(true)}
+          className="inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-2 text-xs font-semibold text-[var(--text)] hover:border-[var(--primary)] shadow-xs transition-colors cursor-pointer min-h-[38px]"
+        >
+          <Palette className="h-3.5 w-3.5 text-[var(--primary)]" />
+          Explore 6 Themes
+        </motion.button>
       </div>
 
-      <Card className="p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4">
-        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)] text-xl font-bold">
-          {(profile?.display_name || 'U').slice(0, 1).toUpperCase()}
-        </div>
-        <div className="flex-1 min-w-0 space-y-1.5 w-full">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-bold truncate">{profile?.display_name || 'User'}</h2>
-            <span className="rounded-full bg-[var(--surface-alt)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-muted)]">
-              {isLocalPreview ? 'Local preview' : syncStatus === 'syncing' ? 'Syncing...' : syncStatus === 'offline' ? 'Offline' : 'Cloud synced'}
-            </span>
+      {/* Hero Profile Summary Card */}
+      <Card className="relative overflow-hidden p-5 sm:p-6">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-20 opacity-45"
+          style={{ background: currentWorldMeta.previewBg }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-20"
+          style={{
+            background: 'linear-gradient(180deg, transparent 0%, var(--surface) 100%)',
+          }}
+        />
+        <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center gap-5">
+          <div className="relative shrink-0">
+            <ProgressRing
+              value={lvl.progressPct}
+              max={100}
+              size={76}
+              strokeWidth={5}
+              color="var(--primary)"
+              gradientTo="var(--primary-end)"
+              label="Level progress"
+            >
+              <span className="font-display text-2xl font-extrabold text-[var(--text)]">
+                {(profile?.display_name || 'U').slice(0, 1).toUpperCase()}
+              </span>
+            </ProgressRing>
           </div>
-          <p className="text-xs text-[var(--text-muted)] truncate">{email ?? 'Offline account'}</p>
-          <div className="flex items-center gap-3 max-w-[360px]">
-            <span className="text-[11px] font-semibold tabular-nums whitespace-nowrap">
-              Lvl {lvl.level}
-            </span>
-            <div className="flex-1 h-1.5 rounded-full bg-[var(--surface-alt)] overflow-hidden">
-              <div
-                className="h-full rounded-full bg-[var(--primary)] transition-all"
-                style={{ width: `${lvl.progressPct}%` }}
-              />
+
+          <div className="flex-1 min-w-0 space-y-2 w-full">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-display text-xl font-bold truncate">
+                {profile?.display_name || 'User'}
+              </h2>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-alt)] px-2.5 py-0.5 text-[11px] font-semibold">
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    isLocalPreview
+                      ? 'bg-zinc-400'
+                      : syncStatus === 'syncing'
+                        ? 'bg-sky-400 animate-pulse'
+                        : syncStatus === 'offline'
+                          ? 'bg-amber-400'
+                          : 'bg-emerald-400'
+                  }`}
+                />
+                {isLocalPreview
+                  ? 'Local preview'
+                  : syncStatus === 'syncing'
+                    ? 'Syncing...'
+                    : syncStatus === 'offline'
+                      ? 'Offline'
+                      : 'Cloud synced'}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--primary-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--primary)]">
+                <Sparkles className="h-3 w-3" /> {currentWorldMeta.name}
+              </span>
             </div>
-            <span className="text-[11px] text-[var(--text-muted)] tabular-nums whitespace-nowrap">
-              {lvl.xpInLevel}/{lvl.xpNeeded} XP
-            </span>
+
+            <p className="text-xs text-[var(--text-muted)] truncate">{email ?? 'Offline account'}</p>
+
+            <div className="flex items-center gap-3 max-w-[380px] pt-0.5">
+              <span className="text-xs font-bold font-num whitespace-nowrap text-[var(--text)]">
+                Level {lvl.level}
+              </span>
+              <div className="flex-1 h-2 rounded-full bg-[var(--ring-track)] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[image:var(--grad-primary)] transition-all duration-500"
+                  style={{ width: `${lvl.progressPct}%` }}
+                />
+              </div>
+              <span className="text-[11px] text-[var(--text-muted)] font-num whitespace-nowrap">
+                {lvl.xpInLevel} / {lvl.xpNeeded} XP
+              </span>
+            </div>
           </div>
         </div>
       </Card>
 
-      {/* Tabbed layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-5 items-start">
-        {/* Horizontal pills on mobile/tablet, vertical rail on desktop */}
+      {/* Tabbed layout with animated active pill */}
+      <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-5 items-start">
         <nav
           aria-label="Settings sections"
-          className="flex lg:flex-col gap-1 overflow-x-auto pb-1 lg:pb-0 lg:sticky lg:top-20"
+          className="card-surface p-2 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible lg:sticky lg:top-24"
         >
           {TABS.map(({ key, label, icon: Icon }) => {
             const active = activeTab === key;
@@ -547,12 +648,19 @@ export function SettingsPage() {
                 key={key}
                 type="button"
                 onClick={() => setTab(key)}
-                className={`flex items-center gap-2.5 rounded-[14px] px-3.5 py-2.5 text-sm font-medium whitespace-nowrap transition-colors min-h-[40px] cursor-pointer ${
+                className={`relative flex items-center gap-2.5 rounded-[14px] px-3.5 py-2.5 text-sm font-semibold whitespace-nowrap transition-colors min-h-[42px] cursor-pointer ${
                   active
-                    ? 'bg-[var(--primary-soft)] text-[var(--primary)]'
-                    : 'text-[var(--text-muted)] hover:bg-[var(--surface-alt)] hover:text-[var(--text)]'
+                    ? 'text-[var(--primary)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
+                {active && (
+                  <motion.span
+                    layoutId="settings-tab-pill"
+                    transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+                    className="absolute inset-0 -z-10 rounded-[14px] bg-[var(--primary-soft)] border border-[var(--primary)]/20"
+                  />
+                )}
                 <Icon className="h-4 w-4 shrink-0" />
                 <span>{label}</span>
               </button>
@@ -561,131 +669,214 @@ export function SettingsPage() {
         </nav>
 
         {/* Active Tab Panel */}
-        <div className="min-w-0 space-y-5">
+        <motion.div
+          key={activeTab}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2 }}
+          className="min-w-0 space-y-5"
+        >
           {activeTab === 'general' && (
-            <Card className="p-6">
-              <form onSubmit={handleSaveGeneral} className="space-y-5">
-                <div>
-                  <h2 className="text-base font-semibold">General & appearance</h2>
-                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                    Theme and accent apply immediately; click Save for profile & regional details.
-                  </p>
+            <div className="space-y-5">
+              {/* 5-World Theme Studio Card */}
+              <Card className="p-5 sm:p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-display text-lg font-bold flex items-center gap-2">
+                      <Palette className="h-4.5 w-4.5 text-[var(--primary)]" />
+                      Theme Studio
+                    </h2>
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                      6 handcrafted worlds — three daylight and three dark, each transforming typography, surfaces, parallax headers, and motion.
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-[var(--surface-alt)] px-3 py-1 text-[11px] font-semibold font-num text-[var(--text-muted)]">
+                    Active: {currentWorldMeta.name}
+                  </span>
                 </div>
 
-                <div>
-                  <Label htmlFor="st-name">Display name</Label>
-                  <Input
-                    id="st-name"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label>Theme</Label>
-                  <SegmentedControl<ThemeMode>
-                    value={theme}
-                    onChange={(next) => void handleThemeQuickSwitch(next)}
-                    options={[
-                      { value: 'light', label: 'Light' },
-                      { value: 'dark', label: 'Dark' },
-                      { value: 'system', label: 'System' },
-                    ]}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label>Accent color</Label>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    {ACCENT_OPTIONS.map((opt) => {
-                      const selected = accent === opt.key;
-                      return (
-                        <button
-                          key={opt.key}
-                          type="button"
-                          onClick={() => void handleAccentQuickPick(opt.key)}
-                          aria-pressed={selected}
-                          className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
-                            selected
-                              ? 'border-[var(--text)] bg-[var(--surface-alt)] text-[var(--text)]'
-                              : 'border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-alt)]'
-                          }`}
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                  {THEME_LIST.map((w) => {
+                    const active = themeWorld === w.id;
+                    return (
+                      <motion.button
+                        key={w.id}
+                        type="button"
+                        whileHover={{ y: -2 }}
+                        whileTap={{ scale: 0.97 }}
+                        onClick={() => void handleThemeWorldPick(w.id)}
+                        aria-pressed={active}
+                        className={`group text-left overflow-hidden rounded-[20px] border transition-all cursor-pointer flex flex-col ${
+                          active
+                            ? 'border-[var(--primary)] ring-2 ring-[var(--primary)]/28 shadow-[0_12px_28px_-14px_color-mix(in_srgb,var(--primary)_55%,transparent)]'
+                            : 'border-[var(--border)] hover:border-[var(--border-strong)]'
+                        }`}
+                      >
+                        <div
+                          className="relative h-20 px-3.5 py-2.5 flex items-end justify-between"
+                          style={{ background: w.previewBg }}
                         >
+                          <div className="flex items-center gap-1.5">
+                            {w.swatches.map((hex) => (
+                              <span
+                                key={hex}
+                                className="h-3.5 w-3.5 rounded-full border border-white/40 shadow-xs"
+                                style={{ backgroundColor: hex }}
+                              />
+                            ))}
+                          </div>
                           <span
-                            className="h-3.5 w-3.5 rounded-full"
-                            style={{ backgroundColor: opt.swatch }}
-                          />
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
+                            className={`absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold backdrop-blur-md ${
+                              active
+                                ? 'text-white'
+                                : w.mode === 'light'
+                                  ? 'bg-white/75 text-slate-700'
+                                  : 'bg-black/35 text-white/85'
+                            }`}
+                            style={active ? { backgroundColor: w.previewAccent } : undefined}
+                          >
+                            {active ? (
+                              <>
+                                <Check className="h-3 w-3" /> Active
+                              </>
+                            ) : w.mode === 'light' ? (
+                              <>
+                                <Sun className="h-3 w-3" /> Light
+                              </>
+                            ) : (
+                              <>
+                                <Moon className="h-3 w-3" /> Dark
+                              </>
+                            )}
+                          </span>
+                        </div>
+                        <div className="p-3 bg-[var(--surface)] space-y-1 flex-1">
+                          <p className="text-sm font-bold">{w.name}</p>
+                          <p className="text-[11px] text-[var(--text-muted)] line-clamp-1">
+                            {w.tagline}
+                          </p>
+                          <p className="text-[10px] font-medium text-[var(--text-muted)]/80 pt-0.5">
+                            {w.fontSummary}
+                          </p>
+                        </div>
+                      </motion.button>
+                    );
+                  })}
                 </div>
+              </Card>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+              {/* Profile & Regional Preferences Card */}
+              <Card className="p-5 sm:p-6">
+                <form onSubmit={handleSaveGeneral} className="space-y-5">
                   <div>
-                    <Label htmlFor="st-curr">Currency</Label>
-                    <Select
-                      id="st-curr"
-                      value={currency}
-                      onChange={(e) => setCurrency(e.target.value)}
-                    >
-                      <option value="INR">INR (₹)</option>
-                      <option value="USD">USD ($)</option>
-                      <option value="EUR">EUR (€)</option>
-                      <option value="GBP">GBP (£)</option>
-                      <option value="AED">AED (د.إ)</option>
-                      <option value="SGD">SGD ($)</option>
-                      <option value="CAD">CAD ($)</option>
-                      <option value="AUD">AUD ($)</option>
-                      <option value="NZD">NZD ($)</option>
-                      <option value="CHF">CHF (Fr)</option>
-                      <option value="JPY">JPY (¥)</option>
-                    </Select>
+                    <h2 className="font-display text-lg font-bold">Profile & regional</h2>
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                      Changes to accent color apply right away; save to persist name, currency, and timezone.
+                    </p>
                   </div>
-                  <div>
-                    <Label htmlFor="st-unit">Water unit</Label>
-                    <Select
-                      id="st-unit"
-                      value={units}
-                      onChange={(e) => setUnits(e.target.value as WaterUnit)}
-                    >
-                      <option value="ml">Milliliters (ml)</option>
-                      <option value="oz">Fluid ounces (oz)</option>
-                    </Select>
-                  </div>
-                  <div>
-                    <Label htmlFor="st-week">First day of week</Label>
-                    <Select
-                      id="st-week"
-                      value={String(weekStart)}
-                      onChange={(e) => setWeekStart(Number(e.target.value) as 0 | 1)}
-                    >
-                      <option value="1">Monday</option>
-                      <option value="0">Sunday</option>
-                    </Select>
-                  </div>
-                  <div>
-                    <Label htmlFor="st-tz">Timezone</Label>
-                    <Select
-                      id="st-tz"
-                      value={timezone}
-                      onChange={(e) => setTimezone(e.target.value)}
-                    >
-                      {tzList.map((tz) => (
-                        <option key={tz} value={tz}>{tz}</option>
-                      ))}
-                    </Select>
-                  </div>
-                </div>
 
-                <div className="flex justify-end pt-2">
-                  <Button type="submit" disabled={savingGeneral}>
-                    {savingGeneral ? 'Saving...' : 'Save preferences'}
-                  </Button>
-                </div>
-              </form>
-            </Card>
+                  <div>
+                    <Label htmlFor="st-name">Display name</Label>
+                    <Input
+                      id="st-name"
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>Accent override (Observatory)</Label>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {ACCENT_OPTIONS.map((opt) => {
+                        const selected = accent === opt.key;
+                        return (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            onClick={() => void handleAccentQuickPick(opt.key)}
+                            aria-pressed={selected}
+                            className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                              selected
+                                ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--text)]'
+                                : 'border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-alt)]'
+                            }`}
+                          >
+                            <span
+                              className="h-3 w-3 rounded-full"
+                              style={{ backgroundColor: opt.swatch }}
+                            />
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                    <div>
+                      <Label htmlFor="st-curr">Currency</Label>
+                      <Select
+                        id="st-curr"
+                        value={currency}
+                        onChange={(e) => setCurrency(e.target.value)}
+                      >
+                        <option value="INR">INR (₹)</option>
+                        <option value="USD">USD ($)</option>
+                        <option value="EUR">EUR (€)</option>
+                        <option value="GBP">GBP (£)</option>
+                        <option value="AED">AED (د.إ)</option>
+                        <option value="SGD">SGD ($)</option>
+                        <option value="CAD">CAD ($)</option>
+                        <option value="AUD">AUD ($)</option>
+                        <option value="NZD">NZD ($)</option>
+                        <option value="CHF">CHF (Fr)</option>
+                        <option value="JPY">JPY (¥)</option>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label htmlFor="st-unit">Water unit</Label>
+                      <Select
+                        id="st-unit"
+                        value={units}
+                        onChange={(e) => setUnits(e.target.value as WaterUnit)}
+                      >
+                        <option value="ml">Milliliters (ml)</option>
+                        <option value="oz">Fluid ounces (oz)</option>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label htmlFor="st-week">First day of week</Label>
+                      <Select
+                        id="st-week"
+                        value={String(weekStart)}
+                        onChange={(e) => setWeekStart(Number(e.target.value) as 0 | 1)}
+                      >
+                        <option value="1">Monday</option>
+                        <option value="0">Sunday</option>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label htmlFor="st-tz">Timezone</Label>
+                      <Select
+                        id="st-tz"
+                        value={timezone}
+                        onChange={(e) => setTimezone(e.target.value)}
+                      >
+                        {tzList.map((tz) => (
+                          <option key={tz} value={tz}>{tz}</option>
+                        ))}
+                      </Select>
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end pt-2">
+                    <Button type="submit" disabled={savingGeneral}>
+                      {savingGeneral ? 'Saving...' : 'Save preferences'}
+                    </Button>
+                  </div>
+                </form>
+              </Card>
+            </div>
           )}
 
           {activeTab === 'goals' && (
@@ -1007,58 +1198,96 @@ export function SettingsPage() {
           )}
 
           {activeTab === 'calendar' && (
-            <Card className="p-6 space-y-4">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-semibold">Private calendar feed (.ics)</h2>
-                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                    Subscribe from Google Calendar, Apple Calendar, or Outlook. Read-only, revocable,
-                    and requires no Google permission review.
-                  </p>
+            <div className="space-y-5">
+              <Card className="p-6 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-lg font-bold">Calendar integration</h2>
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                      Use the built-in Calendar hub, export/import .ics files, or subscribe with a private live feed.
+                    </p>
+                  </div>
+                  <Link
+                    to="/calendar"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[image:var(--grad-primary)] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:brightness-110"
+                  >
+                    <Calendar className="h-3.5 w-3.5" /> Open Calendar
+                  </Link>
                 </div>
-                <span className="rounded-full bg-[var(--surface-alt)] px-2.5 py-1 text-[11px] font-medium tabular-nums shrink-0">
-                  {activeFeeds.length} active
-                </span>
-              </div>
 
-              <div className="flex flex-wrap gap-2">
-                <Button variant="secondary" size="sm" onClick={() => void handleGenerateFeed()}>
-                  <RefreshCw className="h-4 w-4" /> Generate private link
-                </Button>
-                {activeFeeds.length > 0 && (
-                  <Button variant="outline" size="sm" onClick={() => void handleRevokeFeeds()}>
-                    <Trash2 className="h-4 w-4" /> Revoke all links
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      const ics = buildFullIcsExport({ tasks, focusSessions, habits });
+                      downloadTextFile(
+                        `mydync-calendar-${new Date().toISOString().slice(0, 10)}.ics`,
+                        ics,
+                        'text/calendar;charset=utf-8',
+                      );
+                      pushToast({ title: 'Exported .ics calendar file', variant: 'success' });
+                    }}
+                  >
+                    <Download className="h-4 w-4" /> Export all (.ics)
                   </Button>
-                )}
-              </div>
-
-              {feedUrl && (
-                <div className="space-y-1.5">
-                  <p className="text-xs text-[var(--text-muted)]">
-                    Copy this link now — for security, only its hash is stored and it won&apos;t be
-                    shown again after you leave this page.
-                  </p>
-                  <div className="flex items-center gap-2 rounded-[12px] border border-[var(--border)] bg-[var(--surface-alt)] p-2.5 text-xs">
-                    <code className="flex-1 truncate">{feedUrl}</code>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        void navigator.clipboard?.writeText(feedUrl);
-                        pushToast({ title: 'Link copied' });
-                      }}
-                    >
-                      <Copy className="h-3.5 w-3.5" />
+                  <Button variant="outline" size="sm" onClick={() => void handleGenerateFeed()}>
+                    <RefreshCw className="h-4 w-4" /> Generate live feed URL
+                  </Button>
+                  {activeFeeds.length > 0 && (
+                    <Button variant="outline" size="sm" onClick={() => void handleRevokeFeeds()}>
+                      <Trash2 className="h-4 w-4" /> Revoke ({activeFeeds.length})
                     </Button>
+                  )}
+                </div>
+
+                {feedUrl && (
+                  <div className="space-y-1.5">
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Copy this link now — for security, only its hash is stored and it won&apos;t be
+                      shown again after you leave this page.
+                    </p>
+                    <div className="flex items-center gap-2 rounded-[12px] border border-[var(--border)] bg-[var(--surface-alt)] p-2.5 text-xs">
+                      <code className="flex-1 truncate">{feedUrl}</code>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(feedUrl);
+                          pushToast({ title: 'Link copied' });
+                        }}
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </Card>
+
+              <Card className="p-6 space-y-3">
+                <h3 className="text-sm font-bold">How to subscribe in your calendar app</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                  <div className="rounded-[14px] border border-[var(--border)] bg-[var(--surface-alt)]/45 p-3.5 space-y-1">
+                    <p className="font-bold text-[var(--text)]">Google Calendar</p>
+                    <p className="text-[var(--text-muted)] leading-relaxed">
+                      Settings → Add calendar → <strong>From URL</strong> → paste your private feed link.
+                    </p>
+                  </div>
+                  <div className="rounded-[14px] border border-[var(--border)] bg-[var(--surface-alt)]/45 p-3.5 space-y-1">
+                    <p className="font-bold text-[var(--text)]">Apple Calendar</p>
+                    <p className="text-[var(--text-muted)] leading-relaxed">
+                      File → <strong>New Calendar Subscription</strong> → paste the link & pick hourly refresh.
+                    </p>
+                  </div>
+                  <div className="rounded-[14px] border border-[var(--border)] bg-[var(--surface-alt)]/45 p-3.5 space-y-1">
+                    <p className="font-bold text-[var(--text)]">Outlook</p>
+                    <p className="text-[var(--text-muted)] leading-relaxed">
+                      Add calendar → <strong>Subscribe from web</strong> → paste URL & name it MyDync.
+                    </p>
                   </div>
                 </div>
-              )}
-
-              <div className="pt-3 border-t border-[var(--border)] text-xs text-[var(--text-muted)]">
-                Two-way Google Calendar API sync (<code>calendar.events</code>) is planned for
-                Phase 2 (V1.2).
-              </div>
-            </Card>
+              </Card>
+            </div>
           )}
 
           {activeTab === 'notifications' && (
@@ -1305,7 +1534,7 @@ export function SettingsPage() {
               </Card>
             </div>
           )}
-        </div>
+        </motion.div>
       </div>
 
       {/* Edit Finance Category Modal */}

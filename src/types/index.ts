@@ -89,11 +89,37 @@ export interface Task extends SyncMetadata {
   notes: string;
   priority: TaskPriority;
   due_at: string | null; // ISO UTC
+  scheduled_date?: string | null; // Optional YYYY-MM-DD (derived from due_at if absent)
+  scheduled_time?: string | null; // Optional HH:MM
+  duration_min?: number | null;
   subject_id: string | null;
   status: TaskStatus;
   sort_order: number;
   completed_at: string | null;
   remind_at: string | null;
+}
+
+export interface TaskSubtask extends SyncMetadata {
+  task_id: string;
+  title: string;
+  done: boolean;
+  sort_order: number;
+}
+
+export interface DailyChecklistItem {
+  id: string;
+  label: string;
+  done: boolean;
+}
+
+export interface DailyCheckin extends SyncMetadata {
+  checkin_date: string; // YYYY-MM-DD
+  water_drops: number;
+  water_goal_drops: number;
+  mood: number | null;
+  energy: number | null;
+  checklist: DailyChecklistItem[];
+  notes: string;
 }
 
 export interface FocusSession extends SyncMetadata {
