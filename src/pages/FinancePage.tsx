@@ -1,11 +1,17 @@
 import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Pencil,
   PiggyBank,
   Plus,
+  Search,
   Trash2,
+  Wallet,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -31,10 +37,31 @@ import {
 } from '@/db/actions';
 import { useUIStore } from '@/store';
 import { checkBudgetAlert, expenseVsSavingsRatio } from '@/lib/analytics';
-import { currentMonthStr, todayLocal } from '@/lib/dates';
+import { currentMonthStr, diffDays, todayLocal } from '@/lib/dates';
 import { downloadTextFile, formatMoney, parseMajorToMinor } from '@/lib/utils';
-import type { Transaction, TransactionType } from '@/types';
+import type { SavingsGoal, Transaction, TransactionType } from '@/types';
 import { Button, Card, Input, Label, Modal, Select } from '@/components/ui/primitives';
+
+function shiftMonthStr(monthStr: string, delta: number): string {
+  const [y, m] = monthStr.split('-').map(Number);
+  const d = new Date(y, (m ?? 1) - 1 + delta, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function formatMonthLabel(monthStr: string): string {
+  const [y, m] = monthStr.split('-').map(Number);
+  return new Date(y, (m ?? 1) - 1, 1).toLocaleDateString(undefined, {
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
+function daysRemainingInMonth(monthStr: string, todayStr: string): number {
+  const [y, m] = monthStr.split('-').map(Number);
+  const lastDay = new Date(y, m ?? 1, 0).getDate();
+  const todayDay = Number(todayStr.slice(8, 10));
+  return Math.max(1, lastDay - todayDay + 1);
+}
 
 export function FinancePage() {
   const { userId } = useAuth();
@@ -42,24 +69,36 @@ export function FinancePage() {
   const { pushToast } = useUIStore();
 
   const currency = profile?.currency ?? 'INR';
-  const month = currentMonthStr();
+  const today = todayLocal();
+  const thisMonth = currentMonthStr();
+  const [selectedMonth, setSelectedMonth] = useState(thisMonth);
+
+  // Modals
   const [txOpen, setTxOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [goalOpen, setGoalOpen] = useState(false);
+  const [editingGoal, setEditingGoal] = useState<SavingsGoal | null>(null);
   const [budgetOpen, setBudgetOpen] = useState(false);
-  const [filterType, setFilterType] = useState<'all' | TransactionType>('all');
 
-  // Quick entry / edit state
+  // Filters & sorting
+  const [filterType, setFilterType] = useState<'all' | TransactionType>('all');
+  const [filterCategoryId, setFilterCategoryId] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState<'date' | 'amount'>('date');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+
+  // Transaction form state
   const [amount, setAmount] = useState('');
   const [txType, setTxType] = useState<TransactionType>('expense');
   const [catId, setCatId] = useState('');
   const [goalId, setGoalId] = useState('');
-  const [occurredOn, setOccurredOn] = useState(todayLocal());
+  const [occurredOn, setOccurredOn] = useState(today);
   const [note, setNote] = useState('');
 
-  // Goal / budget state
+  // Goal / budget form state
   const [goalName, setGoalName] = useState('');
   const [goalTarget, setGoalTarget] = useState('');
+  const [goalDeadline, setGoalDeadline] = useState('');
   const [budgetInput, setBudgetInput] = useState('');
   const [catLimitsInput, setCatLimitsInput] = useState<Record<string, string>>({});
 
@@ -69,32 +108,44 @@ export function FinancePage() {
   );
 
   const summary = useMemo(() => {
-    const monthTxs = transactions.filter((t) => t.occurred_on.startsWith(month));
+    const monthTxs = transactions.filter((t) => t.occurred_on.startsWith(selectedMonth));
     const spent = monthTxs
       .filter((t) => t.type === 'expense')
       .reduce((a, b) => a + b.amount_minor, 0);
     const saved = monthTxs
       .filter((t) => t.type === 'savings')
       .reduce((a, b) => a + b.amount_minor, 0);
-    const currentBudget = budgets.find((b) => b.month === month);
+    const currentBudget = budgets.find((b) => b.month === selectedMonth);
     const budgetMinor = currentBudget?.total_minor ?? 0;
     const alert = checkBudgetAlert(spent, budgetMinor);
     const ratioPct = Math.round(expenseVsSavingsRatio(spent, saved) * 100);
+    const usedPct = budgetMinor > 0 ? Math.min(100, Math.round((spent / budgetMinor) * 100)) : 0;
+    const remainingMinor = Math.max(0, budgetMinor - spent);
+    const daysLeft = selectedMonth === thisMonth ? daysRemainingInMonth(selectedMonth, today) : 0;
+    const safePerDayMinor =
+      selectedMonth === thisMonth && budgetMinor > 0 && remainingMinor > 0
+        ? Math.floor(remainingMinor / daysLeft)
+        : 0;
 
-    // Category spend map
+    // Category spend breakdown
     const byCat = new Map<string, number>();
     for (const tx of monthTxs.filter((t) => t.type === 'expense')) {
       const k = tx.category_id ?? 'other';
       byCat.set(k, (byCat.get(k) ?? 0) + tx.amount_minor);
     }
-    const donut = Array.from(byCat.entries()).map(([id, minor]) => {
-      const cat = categories.find((c) => c.id === id);
-      return {
-        name: cat?.name ?? 'Other',
-        value: currency === 'JPY' ? minor : minor / 100,
-        color: cat?.color ?? '#F2A33A',
-      };
-    });
+    const donut = Array.from(byCat.entries())
+      .map(([id, minor]) => {
+        const cat = categories.find((c) => c.id === id);
+        return {
+          id,
+          name: cat?.name ?? 'Other',
+          minor,
+          value: currency === 'JPY' ? minor : minor / 100,
+          pct: spent > 0 ? Math.round((minor / spent) * 100) : 0,
+          color: cat?.color ?? '#F2A33A',
+        };
+      })
+      .sort((a, b) => b.minor - a.minor);
 
     // Per-category budget progress
     const categoryBudgets = currentBudget
@@ -133,22 +184,60 @@ export function FinancePage() {
       saved,
       currentBudget,
       budgetMinor,
+      usedPct,
+      remainingMinor,
+      daysLeft,
+      safePerDayMinor,
       alert,
       ratioPct,
       donut,
       categoryBudgets,
       dailyBars,
     };
-  }, [transactions, budgets, budgetItems, categories, month, currency]);
+  }, [transactions, budgets, budgetItems, categories, selectedMonth, thisMonth, today, currency]);
 
-  const openTxModal = () => {
+  const visibleTxs = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = summary.monthTxs.filter((t) => {
+      if (filterType !== 'all' && t.type !== filterType) return false;
+      if (filterCategoryId && t.category_id !== filterCategoryId) return false;
+      if (q) {
+        const catName = categories.find((c) => c.id === t.category_id)?.name ?? '';
+        const match =
+          t.note.toLowerCase().includes(q) ||
+          catName.toLowerCase().includes(q) ||
+          t.occurred_on.includes(q);
+        if (!match) return false;
+      }
+      return true;
+    });
+
+    return list.sort((a, b) => {
+      const cmp =
+        sortBy === 'date'
+          ? a.occurred_on.localeCompare(b.occurred_on) || a.created_at.localeCompare(b.created_at)
+          : a.amount_minor - b.amount_minor;
+      return sortDir === 'asc' ? cmp : -cmp;
+    });
+  }, [summary.monthTxs, filterType, filterCategoryId, searchQuery, categories, sortBy, sortDir]);
+
+  const toggleSort = (col: 'date' | 'amount') => {
+    if (sortBy === col) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    else {
+      setSortBy(col);
+      setSortDir('desc');
+    }
+  };
+
+  const openTxModal = (preset?: { type?: TransactionType; goalId?: string }) => {
+    const nextType = preset?.type ?? 'expense';
     setEditingTx(null);
     setAmount('');
-    setTxType('expense');
-    const first = categories.find((c) => c.kind === 'expense');
+    setTxType(nextType);
+    const first = categories.find((c) => c.kind === nextType);
     setCatId(first?.id ?? '');
-    setGoalId('');
-    setOccurredOn(todayLocal());
+    setGoalId(preset?.goalId ?? '');
+    setOccurredOn(selectedMonth === thisMonth ? today : `${selectedMonth}-01`);
     setNote('');
     setTxOpen(true);
   };
@@ -162,6 +251,21 @@ export function FinancePage() {
     setOccurredOn(tx.occurred_on);
     setNote(tx.note);
     setTxOpen(true);
+  };
+
+  const openGoalModal = (goal?: SavingsGoal) => {
+    if (goal) {
+      setEditingGoal(goal);
+      setGoalName(goal.name);
+      setGoalTarget(currency === 'JPY' ? String(goal.target_minor) : String(goal.target_minor / 100));
+      setGoalDeadline(goal.deadline ?? '');
+    } else {
+      setEditingGoal(null);
+      setGoalName('');
+      setGoalTarget('');
+      setGoalDeadline('');
+    }
+    setGoalOpen(true);
   };
 
   const openBudgetModal = () => {
@@ -210,12 +314,10 @@ export function FinancePage() {
         note: note.trim(),
         recurring_rule_id: null,
       });
-      pushToast({ title: 'Transaction saved', variant: 'success' });
+      pushToast({ title: txType === 'savings' ? 'Deposit saved' : 'Expense logged', variant: 'success' });
     }
 
     setEditingTx(null);
-    setAmount('');
-    setNote('');
     setTxOpen(false);
   };
 
@@ -224,18 +326,31 @@ export function FinancePage() {
     if (!userId || !goalName.trim()) return;
     const minor = parseMajorToMinor(goalTarget, currency);
     if (minor <= 0) return;
-    await addSavingsGoal(userId, { name: goalName.trim(), target_minor: minor, deadline: null });
-    setGoalName('');
-    setGoalTarget('');
+    if (editingGoal) {
+      await putAndQueue('savings_goals', {
+        ...editingGoal,
+        name: goalName.trim(),
+        target_minor: minor,
+        deadline: goalDeadline || null,
+      });
+      pushToast({ title: 'Savings goal updated', variant: 'success' });
+    } else {
+      await addSavingsGoal(userId, {
+        name: goalName.trim(),
+        target_minor: minor,
+        deadline: goalDeadline || null,
+      });
+      pushToast({ title: 'Savings goal added', variant: 'success' });
+    }
+    setEditingGoal(null);
     setGoalOpen(false);
-    pushToast({ title: 'Savings goal added', variant: 'success' });
   };
 
   const handleSaveBudget = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userId) return;
     const minor = budgetInput.trim() ? parseMajorToMinor(budgetInput, currency) : 0;
-    const savedBudget = await upsertBudget(userId, month, minor);
+    const savedBudget = await upsertBudget(userId, selectedMonth, minor);
     for (const cat of expenseCategories) {
       const raw = catLimitsInput[cat.id]?.trim() ?? '';
       const limitMinor = raw ? parseMajorToMinor(raw, currency) : 0;
@@ -251,28 +366,53 @@ export function FinancePage() {
   };
 
   const exportCsv = () => {
-    const header = 'date,type,category,amount_minor,note';
+    const header = 'date,type,category,amount,amount_minor,note';
     const rows = transactions
       .sort((a, b) => b.occurred_on.localeCompare(a.occurred_on))
       .map((t) => {
         const cat = categories.find((c) => c.id === t.category_id)?.name ?? '';
-        return `${t.occurred_on},${t.type},"${cat}",${t.amount_minor},"${t.note.replaceAll('"', '""')}"`;
+        const major = currency === 'JPY' ? t.amount_minor : (t.amount_minor / 100).toFixed(2);
+        return `${t.occurred_on},${t.type},"${cat}",${major},${t.amount_minor},"${t.note.replaceAll('"', '""')}"`;
       });
-    downloadTextFile(`life-tracker-finance-${month}.csv`, [header, ...rows].join('\n'), 'text/csv');
+    downloadTextFile(`life-tracker-finance-${selectedMonth}.csv`, [header, ...rows].join('\n'), 'text/csv');
   };
 
-  const visibleTxs = summary.monthTxs
-    .filter((t) => filterType === 'all' || t.type === filterType)
-    .sort((a, b) => b.occurred_on.localeCompare(a.occurred_on));
+  const SortIcon = ({ col }: { col: 'date' | 'amount' }) => {
+    if (sortBy !== col) return null;
+    return sortDir === 'asc' ? (
+      <ArrowUp className="h-3 w-3 inline ml-0.5" />
+    ) : (
+      <ArrowDown className="h-3 w-3 inline ml-0.5" />
+    );
+  };
 
   return (
     <div className="space-y-5">
+      {/* Header + Month Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div className="space-y-1">
           <h1 className="text-[1.75rem] font-bold tracking-tight">Finance</h1>
-          <p className="text-sm text-[var(--text-muted)]">
-            Track expenses, savings deposits, and budgets for {month}.
-          </p>
+          <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)] px-1 py-0.5">
+            <button
+              type="button"
+              aria-label="Previous month"
+              onClick={() => setSelectedMonth((m) => shiftMonthStr(m, -1))}
+              className="rounded-full p-1 text-[var(--text-muted)] hover:bg-[var(--surface-alt)] hover:text-[var(--text)] cursor-pointer"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <span className="px-2 text-xs font-semibold tabular-nums min-w-[116px] text-center">
+              {formatMonthLabel(selectedMonth)}
+            </span>
+            <button
+              type="button"
+              aria-label="Next month"
+              onClick={() => setSelectedMonth((m) => shiftMonthStr(m, 1))}
+              className="rounded-full p-1 text-[var(--text-muted)] hover:bg-[var(--surface-alt)] hover:text-[var(--text)] cursor-pointer"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={exportCsv}>
@@ -281,12 +421,13 @@ export function FinancePage() {
           <Button variant="secondary" size="sm" onClick={openBudgetModal}>
             Set budget
           </Button>
-          <Button onClick={openTxModal} style={{ backgroundColor: 'var(--accent-finance)' }}>
+          <Button onClick={() => openTxModal()} style={{ backgroundColor: 'var(--accent-finance)' }}>
             <Plus className="h-4 w-4" /> Log entry
           </Button>
         </div>
       </div>
 
+      {/* Budget Alert Banner */}
       {summary.alert !== 'ok' && summary.budgetMinor > 0 && (
         <div
           className={`flex items-center gap-2.5 rounded-[16px] border px-4 py-3 text-sm ${
@@ -304,50 +445,121 @@ export function FinancePage() {
         </div>
       )}
 
-      {/* Top stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <Card className="p-4">
-          <p className="text-xs text-[var(--text-muted)]">Spent this month</p>
-          <p className="text-2xl font-bold tabular-nums mt-1">{formatMoney(summary.spent, currency)}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-xs text-[var(--text-muted)]">Saved this month</p>
-          <p className="text-2xl font-bold tabular-nums mt-1 text-[var(--accent-habits)]">
-            {formatMoney(summary.saved, currency)}
-          </p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-xs text-[var(--text-muted)]">Budget remaining</p>
-          <p className="text-2xl font-bold tabular-nums mt-1">
-            {summary.budgetMinor > 0
-              ? formatMoney(Math.max(0, summary.budgetMinor - summary.spent), currency)
-              : '—'}
-          </p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-xs text-[var(--text-muted)]">Savings ratio</p>
-          <p className="text-2xl font-bold tabular-nums mt-1">{summary.ratioPct}%</p>
-        </Card>
-      </div>
+      {/* Top stats + Overall budget hero bar */}
+      <Card className="p-5 space-y-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div>
+            <p className="text-xs text-[var(--text-muted)]">Spent</p>
+            <p className="text-2xl font-bold tabular-nums mt-0.5">{formatMoney(summary.spent, currency)}</p>
+          </div>
+          <div>
+            <p className="text-xs text-[var(--text-muted)]">Saved</p>
+            <p className="text-2xl font-bold tabular-nums mt-0.5 text-[var(--accent-habits)]">
+              {formatMoney(summary.saved, currency)}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs text-[var(--text-muted)]">Remaining</p>
+            <p className="text-2xl font-bold tabular-nums mt-0.5">
+              {summary.budgetMinor > 0 ? formatMoney(summary.remainingMinor, currency) : '—'}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs text-[var(--text-muted)]">Savings ratio</p>
+            <p className="text-2xl font-bold tabular-nums mt-0.5">{summary.ratioPct}%</p>
+          </div>
+        </div>
+
+        {summary.budgetMinor > 0 ? (
+          <div className="space-y-1.5 pt-3 border-t border-[var(--border)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-[var(--text-muted)] tabular-nums">
+                Monthly budget: <strong className="text-[var(--text)]">{summary.usedPct}%</strong> of{' '}
+                {formatMoney(summary.budgetMinor, currency)}
+              </span>
+              {summary.safePerDayMinor > 0 && (
+                <span className="text-[var(--text-muted)] tabular-nums">
+                  Safe to spend:{' '}
+                  <strong className="text-[var(--text)]">
+                    {formatMoney(summary.safePerDayMinor, currency)}/day
+                  </strong>{' '}
+                  ({summary.daysLeft}d left)
+                </span>
+              )}
+            </div>
+            <div className="h-2.5 rounded-full bg-[var(--surface-alt)] overflow-hidden">
+              <div
+                className="h-full rounded-full transition-all duration-300"
+                style={{
+                  width: `${summary.usedPct}%`,
+                  backgroundColor:
+                    summary.alert === 'exceeded'
+                      ? 'var(--danger)'
+                      : summary.alert === 'warning'
+                        ? 'var(--accent-finance)'
+                        : 'var(--accent-habits)',
+                }}
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-3 pt-3 border-t border-[var(--border)] text-xs text-[var(--text-muted)]">
+            <span>No monthly budget set for {formatMonthLabel(selectedMonth)}.</span>
+            <Button size="sm" variant="ghost" onClick={openBudgetModal}>
+              Set budget
+            </Button>
+          </div>
+        )}
+      </Card>
 
       {/* Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card className="p-5 space-y-3">
           <h2 className="text-base font-semibold">Spending by category</h2>
           {summary.donut.length === 0 ? (
-            <p className="text-sm text-[var(--text-muted)] py-10 text-center">No expenses this month.</p>
+            <div className="py-8 text-center space-y-2">
+              <p className="text-sm text-[var(--text-muted)]">No expenses logged for this month.</p>
+              <Button size="sm" variant="secondary" onClick={() => openTxModal({ type: 'expense' })}>
+                <Plus className="h-3.5 w-3.5" /> Log expense
+              </Button>
+            </div>
           ) : (
-            <div className="h-[220px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie data={summary.donut} dataKey="value" nameKey="name" innerRadius={56} outerRadius={86} paddingAngle={2}>
-                    {summary.donut.map((entry) => (
-                      <Cell key={entry.name} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                </PieChart>
-              </ResponsiveContainer>
+            <div className="grid grid-cols-1 sm:grid-cols-[190px_1fr] items-center gap-4">
+              <div className="h-[190px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={summary.donut}
+                      dataKey="value"
+                      nameKey="name"
+                      innerRadius={52}
+                      outerRadius={80}
+                      paddingAngle={2}
+                    >
+                      {summary.donut.map((entry) => (
+                        <Cell key={entry.id} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <ul className="space-y-2 text-sm">
+                {summary.donut.map((item) => (
+                  <li key={item.id} className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="h-2.5 w-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: item.color }}
+                      />
+                      <span className="truncate font-medium">{item.name}</span>
+                    </span>
+                    <span className="tabular-nums text-xs text-[var(--text-muted)] shrink-0">
+                      <strong className="text-[var(--text)]">{formatMoney(item.minor, currency)}</strong> · {item.pct}%
+                    </span>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
         </Card>
@@ -355,9 +567,11 @@ export function FinancePage() {
         <Card className="p-5 space-y-3">
           <h2 className="text-base font-semibold">Daily spend</h2>
           {summary.dailyBars.length === 0 ? (
-            <p className="text-sm text-[var(--text-muted)] py-10 text-center">Log expenses to see daily bars.</p>
+            <div className="py-8 text-center space-y-2">
+              <p className="text-sm text-[var(--text-muted)]">Log expenses to see daily spending bars.</p>
+            </div>
           ) : (
-            <div className="h-[220px] w-full">
+            <div className="h-[210px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={summary.dailyBars}>
                   <XAxis dataKey="day" stroke="var(--text-muted)" fontSize={12} />
@@ -417,29 +631,59 @@ export function FinancePage() {
       <Card className="p-5 space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-semibold flex items-center gap-2">
-            <PiggyBank className="h-4 w-4 text-[var(--accent-habits)]" /> Savings goals
+            <PiggyBank className="h-4.5 w-4.5 text-[var(--accent-habits)]" /> Savings goals
           </h2>
-          <Button size="sm" variant="secondary" onClick={() => setGoalOpen(true)}>
+          <Button size="sm" variant="secondary" onClick={() => openGoalModal()}>
             <Plus className="h-3.5 w-3.5" /> Add goal
           </Button>
         </div>
         {savingsGoals.length === 0 ? (
-          <p className="text-sm text-[var(--text-muted)]">No savings goals yet.</p>
+          <p className="text-sm text-[var(--text-muted)]">
+            Create a savings goal to track deposits toward a target amount.
+          </p>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-3.5">
             {savingsGoals.map((goal) => {
               const saved = transactions
                 .filter((t) => t.type === 'savings' && t.goal_id === goal.id)
                 .reduce((a, b) => a + b.amount_minor, 0);
               const pct = Math.min(100, Math.round((saved / goal.target_minor) * 100));
+              const daysLeftGoal = goal.deadline ? diffDays(goal.deadline, today) : null;
               return (
-                <div key={goal.id} className="space-y-1.5">
-                  <div className="flex items-center justify-between text-sm gap-2">
-                    <span className="font-medium truncate">{goal.name}</span>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="tabular-nums text-[var(--text-muted)]">
-                        {formatMoney(saved, currency)} / {formatMoney(goal.target_minor, currency)} ({pct}%)
-                      </span>
+                <div
+                  key={goal.id}
+                  className="rounded-[14px] border border-[var(--border)] p-3.5 space-y-2"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <div className="min-w-0">
+                      <span className="font-semibold truncate">{goal.name}</span>
+                      {daysLeftGoal !== null && (
+                        <span className="ml-2 text-xs text-[var(--text-muted)] tabular-nums">
+                          {daysLeftGoal > 0
+                            ? `${daysLeftGoal}d left`
+                            : daysLeftGoal === 0
+                              ? 'Due today'
+                              : 'Deadline passed'}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => openTxModal({ type: 'savings', goalId: goal.id })}
+                        className="h-8 text-xs px-2.5"
+                      >
+                        <Plus className="h-3 w-3" /> Deposit
+                      </Button>
+                      <button
+                        type="button"
+                        aria-label={`Edit goal ${goal.name}`}
+                        onClick={() => openGoalModal(goal)}
+                        className="p-1.5 rounded-full text-[var(--text-muted)] hover:bg-[var(--surface-alt)] hover:text-[var(--text)] cursor-pointer"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
                       <button
                         type="button"
                         aria-label={`Delete goal ${goal.name}`}
@@ -451,14 +695,23 @@ export function FinancePage() {
                             onUndo: () => void restoreSoftDeleted('savings_goals', goal.id),
                           });
                         }}
-                        className="p-1 rounded-full text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
+                        className="p-1.5 rounded-full text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   </div>
+                  <div className="flex items-center justify-between text-xs text-[var(--text-muted)] tabular-nums">
+                    <span>
+                      {formatMoney(saved, currency)} / {formatMoney(goal.target_minor, currency)}
+                    </span>
+                    <span className="font-semibold text-[var(--accent-habits)]">{pct}%</span>
+                  </div>
                   <div className="h-2 rounded-full bg-[var(--surface-alt)] overflow-hidden">
-                    <div className="h-full rounded-full bg-[var(--accent-habits)]" style={{ width: `${pct}%` }} />
+                    <div
+                      className="h-full rounded-full bg-[var(--accent-habits)] transition-all"
+                      style={{ width: `${pct}%` }}
+                    />
                   </div>
                 </div>
               );
@@ -467,32 +720,83 @@ export function FinancePage() {
         )}
       </Card>
 
-      {/* Transactions list */}
-      <Card className="p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* Transactions table with search, category filter & sorting */}
+      <Card className="p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <h2 className="text-base font-semibold">Transactions</h2>
-          <Select
-            aria-label="Filter transactions"
-            value={filterType}
-            onChange={(e) => setFilterType(e.target.value as 'all' | TransactionType)}
-            className="w-[140px] h-9"
-          >
-            <option value="all">All types</option>
-            <option value="expense">Expenses</option>
-            <option value="savings">Savings</option>
-          </Select>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative flex-1 sm:flex-none">
+              <Search className="h-3.5 w-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search..."
+                className="pl-8 h-9 w-full sm:w-[170px]"
+              />
+            </div>
+            <Select
+              aria-label="Filter by type"
+              value={filterType}
+              onChange={(e) => setFilterType(e.target.value as 'all' | TransactionType)}
+              className="w-[120px] h-9"
+            >
+              <option value="all">All types</option>
+              <option value="expense">Expenses</option>
+              <option value="savings">Savings</option>
+            </Select>
+            <Select
+              aria-label="Filter by category"
+              value={filterCategoryId}
+              onChange={(e) => setFilterCategoryId(e.target.value)}
+              className="w-[140px] h-9"
+            >
+              <option value="">All categories</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </Select>
+          </div>
         </div>
+
         {visibleTxs.length === 0 ? (
-          <p className="text-sm text-[var(--text-muted)] py-4 text-center">No entries for this period.</p>
+          <div className="py-8 text-center space-y-2">
+            <Wallet className="h-6 w-6 mx-auto text-[var(--text-muted)] opacity-50" />
+            <p className="text-sm text-[var(--text-muted)]">
+              {summary.monthTxs.length === 0
+                ? `No entries for ${formatMonthLabel(selectedMonth)}.`
+                : 'No entries match your filters.'}
+            </p>
+            {summary.monthTxs.length === 0 && (
+              <Button size="sm" variant="secondary" onClick={() => openTxModal()}>
+                <Plus className="h-3.5 w-3.5" /> Log entry
+              </Button>
+            )}
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-[var(--border)] text-left text-xs text-[var(--text-muted)]">
-                  <th className="py-2 pr-3 font-medium">Date</th>
+                  <th className="py-2 pr-3 font-medium">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort('date')}
+                      className="hover:text-[var(--text)] cursor-pointer"
+                    >
+                      Date <SortIcon col="date" />
+                    </button>
+                  </th>
                   <th className="py-2 pr-3 font-medium">Category</th>
                   <th className="py-2 pr-3 font-medium">Note</th>
-                  <th className="py-2 text-right font-medium">Amount</th>
+                  <th className="py-2 text-right font-medium">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort('amount')}
+                      className="hover:text-[var(--text)] cursor-pointer"
+                    >
+                      Amount <SortIcon col="amount" />
+                    </button>
+                  </th>
                   <th className="py-2 w-20" />
                 </tr>
               </thead>
@@ -501,11 +805,21 @@ export function FinancePage() {
                   const cat = categories.find((c) => c.id === tx.category_id);
                   return (
                     <tr key={tx.id} className="border-b border-[var(--border)] last:border-0">
-                      <td className="py-2.5 pr-3 tabular-nums text-[var(--text-muted)]">{tx.occurred_on}</td>
-                      <td className="py-2.5 pr-3 font-medium">{cat?.name ?? (tx.type === 'savings' ? 'Savings' : 'Expense')}</td>
+                      <td className="py-2.5 pr-3 tabular-nums text-[var(--text-muted)] whitespace-nowrap">
+                        {tx.occurred_on}
+                      </td>
+                      <td className="py-2.5 pr-3 font-medium whitespace-nowrap">
+                        <span className="inline-flex items-center gap-2">
+                          <span
+                            className="h-2.5 w-2.5 rounded-full shrink-0"
+                            style={{ backgroundColor: cat?.color ?? (tx.type === 'savings' ? '#2FB67C' : '#F2A33A') }}
+                          />
+                          {cat?.name ?? (tx.type === 'savings' ? 'Savings' : 'Expense')}
+                        </span>
+                      </td>
                       <td className="py-2.5 pr-3 text-[var(--text-muted)]">{tx.note || '—'}</td>
                       <td
-                        className="py-2.5 text-right font-semibold tabular-nums"
+                        className="py-2.5 text-right font-semibold tabular-nums whitespace-nowrap"
                         style={{ color: tx.type === 'savings' ? 'var(--accent-habits)' : 'var(--text)' }}
                       >
                         {tx.type === 'savings' ? '+' : '−'}
@@ -545,6 +859,7 @@ export function FinancePage() {
         )}
       </Card>
 
+      {/* Log / Edit Transaction Modal */}
       <Modal open={txOpen} onOpenChange={setTxOpen} title={editingTx ? 'Edit entry' : 'Log entry'}>
         <form onSubmit={handleSaveTx} className="space-y-4">
           <div>
@@ -569,7 +884,7 @@ export function FinancePage() {
                   const next = e.target.value as TransactionType;
                   setTxType(next);
                   const first = categories.find((c) => c.kind === next);
-                  if (first) setCatId(first.id);
+                  setCatId(first?.id ?? '');
                 }}
               >
                 <option value="expense">Expense</option>
@@ -618,29 +933,56 @@ export function FinancePage() {
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setTxOpen(false)}>Cancel</Button>
-            <Button type="submit">Save</Button>
+            <Button type="submit" style={{ backgroundColor: 'var(--accent-finance)' }}>Save</Button>
           </div>
         </form>
       </Modal>
 
-      <Modal open={goalOpen} onOpenChange={setGoalOpen} title="New savings goal">
+      {/* New / Edit Savings Goal Modal */}
+      <Modal open={goalOpen} onOpenChange={setGoalOpen} title={editingGoal ? 'Edit savings goal' : 'New savings goal'}>
         <form onSubmit={handleSaveGoal} className="space-y-4">
           <div>
             <Label htmlFor="sg-name">Goal name</Label>
-            <Input id="sg-name" required value={goalName} onChange={(e) => setGoalName(e.target.value)} placeholder="Emergency fund" />
+            <Input
+              id="sg-name"
+              required
+              autoFocus
+              value={goalName}
+              onChange={(e) => setGoalName(e.target.value)}
+              placeholder="Emergency fund"
+            />
           </div>
-          <div>
-            <Label htmlFor="sg-target">Target ({currency})</Label>
-            <Input id="sg-target" required inputMode="decimal" value={goalTarget} onChange={(e) => setGoalTarget(e.target.value)} placeholder="1000" />
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="sg-target">Target ({currency})</Label>
+              <Input
+                id="sg-target"
+                required
+                inputMode="decimal"
+                value={goalTarget}
+                onChange={(e) => setGoalTarget(e.target.value)}
+                placeholder="50000"
+              />
+            </div>
+            <div>
+              <Label htmlFor="sg-deadline">Deadline (optional)</Label>
+              <Input
+                id="sg-deadline"
+                type="date"
+                value={goalDeadline}
+                onChange={(e) => setGoalDeadline(e.target.value)}
+              />
+            </div>
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setGoalOpen(false)}>Cancel</Button>
-            <Button type="submit">Create goal</Button>
+            <Button type="submit">{editingGoal ? 'Save changes' : 'Create goal'}</Button>
           </div>
         </form>
       </Modal>
 
-      <Modal open={budgetOpen} onOpenChange={setBudgetOpen} title={`Monthly budget (${month})`}>
+      {/* Monthly Budget Modal */}
+      <Modal open={budgetOpen} onOpenChange={setBudgetOpen} title={`Budget (${formatMonthLabel(selectedMonth)})`}>
         <form onSubmit={handleSaveBudget} className="space-y-4">
           <div>
             <Label htmlFor="bg-total">Total limit ({currency})</Label>

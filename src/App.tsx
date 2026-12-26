@@ -41,6 +41,7 @@ const queryClient = new QueryClient();
 
 function ThemeManager() {
   const theme = useUIStore((s) => s.theme);
+  const { profile } = useAuth();
 
   useEffect(() => {
     const root = document.documentElement;
@@ -54,6 +55,11 @@ function ThemeManager() {
     mq.addEventListener('change', apply);
     return () => mq.removeEventListener('change', apply);
   }, [theme]);
+
+  useEffect(() => {
+    const accent = profile?.accent || 'indigo';
+    document.documentElement.dataset.accent = accent;
+  }, [profile?.accent]);
 
   return null;
 }

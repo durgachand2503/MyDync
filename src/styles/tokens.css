@@ -52,3 +52,49 @@
   --shadow-card: none;
   --shadow-popover: 0 16px 40px rgba(0, 0, 0, 0.55);
 }
+
+/* User-selectable primary accent themes (Spec Section 5.10) */
+:root[data-accent="emerald"] {
+  --primary: #2fb67c;
+  --primary-soft: color-mix(in srgb, #2fb67c 13%, transparent);
+}
+.dark[data-accent="emerald"] {
+  --primary: #34c98b;
+  --primary-soft: color-mix(in srgb, #34c98b 18%, transparent);
+}
+
+:root[data-accent="sky"] {
+  --primary: #3aa7e8;
+  --primary-soft: color-mix(in srgb, #3aa7e8 13%, transparent);
+}
+.dark[data-accent="sky"] {
+  --primary: #52b7f0;
+  --primary-soft: color-mix(in srgb, #52b7f0 18%, transparent);
+}
+
+:root[data-accent="amber"] {
+  --primary: #d98218;
+  --primary-soft: color-mix(in srgb, #d98218 13%, transparent);
+}
+.dark[data-accent="amber"] {
+  --primary: #f5b358;
+  --primary-soft: color-mix(in srgb, #f5b358 18%, transparent);
+}
+
+:root[data-accent="rose"] {
+  --primary: #e5648b;
+  --primary-soft: color-mix(in srgb, #e5648b 13%, transparent);
+}
+.dark[data-accent="rose"] {
+  --primary: #ee7c9e;
+  --primary-soft: color-mix(in srgb, #ee7c9e 18%, transparent);
+}
+
+:root[data-accent="violet"] {
+  --primary: #8e4ec6;
+  --primary-soft: color-mix(in srgb, #8e4ec6 13%, transparent);
+}
+.dark[data-accent="violet"] {
+  --primary: #b180e0;
+  --primary-soft: color-mix(in srgb, #b180e0 18%, transparent);
+}
