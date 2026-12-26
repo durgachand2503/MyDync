@@ -1,16 +1,19 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import {
+  ArrowRight,
+  BookOpen,
   CheckCircle2,
   Circle,
   Droplets,
   Flame,
   Moon,
   Plus,
-  Smile,
   Sparkles,
   Timer,
   Wallet,
+  Zap,
 } from 'lucide-react';
 import { useAuth } from '@/app/AuthContext';
 import { useUserData } from '@/app/useUserData';
@@ -24,7 +27,6 @@ import {
 } from '@/lib/analytics';
 import {
   currentMonthStr,
-  formatDurationMin,
   formatLongDate,
   getGreeting,
   toLocalDateStr,
@@ -33,9 +35,32 @@ import {
 import { formatMoney, formatWater } from '@/lib/utils';
 import { Button, Card } from '@/components/ui/primitives';
 import { ProgressRing } from '@/components/charts/ProgressRing';
-import { StreakBadge } from '@/components/cards/CommonCards';
+import { MoodFace, MOOD_META } from '@/components/ui/MoodFace';
 
-const MOOD_EMOJIS = ['', '😞', '😕', '😐', '🙂', '😄'];
+const cardAnim = (idx: number) => ({
+  initial: { opacity: 0, y: 12 },
+  animate: { opacity: 1, y: 0 },
+  transition: { duration: 0.28, delay: Math.min(idx * 0.04, 0.28), ease: [0.22, 1, 0.36, 1] as const },
+});
+
+function SplitDuration({ minutes, size = 'lg' }: { minutes: number; size?: 'md' | 'lg' }) {
+  const h = Math.floor(minutes / 60);
+  const m = Math.round(minutes % 60);
+  const numCls = size === 'lg' ? 'text-2xl sm:text-3xl font-bold' : 'text-xl sm:text-2xl font-bold';
+  const unitCls = size === 'lg' ? 'text-sm font-medium text-[var(--text-muted)] mr-1' : 'text-xs font-medium text-[var(--text-muted)] mr-0.5';
+  return (
+    <span className="font-display tabular-nums leading-none tracking-tight">
+      {h > 0 && (
+        <>
+          <span className={numCls}>{h}</span>
+          <span className={unitCls}>h</span>
+        </>
+      )}
+      <span className={numCls}>{m}</span>
+      <span className={unitCls}>m</span>
+    </span>
+  );
+}
 
 export function DashboardPage() {
   const { userId } = useAuth();
@@ -63,7 +88,6 @@ export function DashboardPage() {
   const studyGoal = settings?.study_goal_min ?? 120;
 
   const stats = useMemo(() => {
-    // Habits scheduled today
     const scheduledToday = habits.filter((h) => h.type === 'build' && isHabitScheduledOnDate(h, today));
     const habitSum = scheduledToday.reduce((acc, h) => {
       const log = habitLogs.find((l) => l.habit_id === h.id && l.log_date === today);
@@ -81,7 +105,6 @@ export function DashboardPage() {
       .sort((a, b) => b.current_streak - a.current_streak)
       .slice(0, 3);
 
-    // Focus / study minutes today & last 7 days
     const todayFocusSec = focusSessions
       .filter((s) => toLocalDateStr(new Date(s.started_at)) === today)
       .reduce((acc, s) => acc + s.duration_sec, 0);
@@ -90,21 +113,18 @@ export function DashboardPage() {
       .filter((s) => new Date(s.started_at).getTime() >= weekStart)
       .reduce((acc, s) => acc + s.duration_sec, 0);
 
-    // Hydration today
     const todayWaterMl = waterLogs
       .filter((w) => toLocalDateStr(new Date(w.logged_at)) === today)
       .reduce((acc, w) => acc + w.amount_ml, 0);
+    const waterPct = Math.min(100, Math.round((todayWaterMl / Math.max(1, waterGoal)) * 100));
 
-    // Latest sleep
     const latestSleep = [...sleepLogs].sort((a, b) => b.sleep_date.localeCompare(a.sleep_date))[0];
     const todaySleep = sleepLogs.find((s) => s.sleep_date === today) ?? latestSleep;
 
-    // Today's mood logs
     const todayMoods = moodLogs
       .filter((m) => toLocalDateStr(new Date(m.logged_at)) === today)
       .sort((a, b) => b.logged_at.localeCompare(a.logged_at));
 
-    // Tasks due today or upcoming
     const openTasks = tasks
       .filter((t) => t.status !== 'done')
       .sort((a, b) => {
@@ -119,7 +139,6 @@ export function DashboardPage() {
     );
     const tasksCompletedToday = tasksDueToday.filter((t) => t.status === 'done').length;
 
-    // Money snapshot
     const spentToday = transactions
       .filter((t) => t.type === 'expense' && t.occurred_on === today)
       .reduce((acc, t) => acc + t.amount_minor, 0);
@@ -128,7 +147,6 @@ export function DashboardPage() {
       .reduce((acc, t) => acc + t.amount_minor, 0);
     const monthBudget = budgets.find((b) => b.month === month)?.total_minor ?? 0;
 
-    // Life Score (Spec Section 11)
     const lifeScore = calculateLifeScore({
       habitCompletionPct: habitPct,
       sleepDurationMin: todaySleep?.duration_min ?? null,
@@ -150,9 +168,10 @@ export function DashboardPage() {
       todayFocusMin: Math.round(todayFocusSec / 60),
       weekFocusHours: (weekFocusSec / 3600).toFixed(1),
       todayWaterMl,
+      waterPct,
       todaySleep,
       latestMood: todayMoods[0] ?? null,
-      upcomingTasks: openTasks.slice(0, 4),
+      upcomingTasks: openTasks.slice(0, 5),
       spentToday,
       spentMonth,
       monthBudget,
@@ -182,276 +201,431 @@ export function DashboardPage() {
     pushToast({ title: '+250 ml logged', variant: 'success' });
   };
 
+  const scoreValue = stats.lifeScore.components.length > 0 ? stats.lifeScore.total : 0;
+  const scoreCopy =
+    scoreValue >= 85
+      ? 'Peak momentum today. Keep riding the wave.'
+      : scoreValue >= 65
+        ? 'Solid rhythm across your routines.'
+        : scoreValue > 0
+          ? 'Small wins stack up—knock out one habit next.'
+          : 'Log your first habit, sleep, or water to ignite your score.';
+
   return (
     <div className="space-y-6">
-      {/* Greeting Header */}
+      {/* Greeting header */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-sm text-[var(--text-muted)]">{formatLongDate()}</p>
-          <h1 className="text-[2rem] font-bold tracking-tight leading-tight">
+          <p className="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
+            {formatLongDate()}
+          </p>
+          <h1 className="font-display text-[1.85rem] sm:text-[2.25rem] font-extrabold tracking-tight leading-tight mt-0.5">
             {getGreeting()}, {profile?.display_name || 'friend'}
           </h1>
         </div>
-
-        <Link
-          to="/insights"
-          className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-sm font-medium hover:bg-[var(--surface-alt)] transition-colors"
-        >
-          <Sparkles className="h-4 w-4 text-[var(--primary)]" />
-          <span>Life score</span>
-          <span className="font-bold tabular-nums text-[var(--primary)]">
-            {stats.lifeScore.components.length > 0 ? stats.lifeScore.total : '—'}
-          </span>
-        </Link>
       </div>
 
-      {/* Main layout: 3-column card grid + right-hand Today panel on desktop */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-5 items-start">
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-          {/* Today Habit Ring */}
-          <Link to="/habits" className="card-surface p-5 flex items-center gap-4 hover:border-[var(--accent-habits)] transition-colors">
-            <ProgressRing
-              value={stats.habitPct}
-              max={100}
-              size={84}
-              strokeWidth={8}
-              color="var(--accent-habits)"
-              label="Habit completion today"
-            />
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-[var(--text-muted)]">Today&apos;s habits</p>
-              <p className="text-lg font-bold mt-0.5 tabular-nums">
-                {stats.scheduledCount === 0 ? 'None yet' : `${stats.habitPct}% done`}
-              </p>
-              <p className="text-xs text-[var(--text-muted)] mt-1">
-                {stats.scheduledCount} scheduled today
-              </p>
-            </div>
-          </Link>
-
-          {/* Streaks card */}
-          <Link to="/habits" className="card-surface p-5 flex flex-col justify-between gap-3 hover:border-[var(--accent-habits)] transition-colors">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[var(--text-muted)]">Consistency</span>
-              <StreakBadge count={stats.consistencyStreak} />
-            </div>
-            {stats.topHabits.length === 0 ? (
-              <p className="text-sm text-[var(--text-muted)]">Add habits to build your first streak.</p>
-            ) : (
-              <div className="space-y-1.5">
-                {stats.topHabits.map((h) => (
-                  <div key={h.id} className="flex items-center justify-between text-sm">
-                    <span className="truncate">{h.name}</span>
-                    <span className="text-xs font-semibold tabular-nums text-[var(--accent-habits)]">
-                      {h.current_streak}d
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Link>
-
-          {/* Study / Focus card */}
-          <Link to="/tasks?tab=focus" className="card-surface p-5 flex flex-col justify-between gap-3 hover:border-[var(--accent-tasks)] transition-colors">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[var(--text-muted)]">Study & focus</span>
-              <Timer className="h-4 w-4 text-[var(--accent-tasks)]" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold tabular-nums">
-                {formatDurationMin(stats.todayFocusMin)}
-              </p>
-              <p className="text-xs text-[var(--text-muted)] mt-0.5 tabular-nums">
-                of {formatDurationMin(studyGoal)} goal · {stats.weekFocusHours}h this week
-              </p>
-            </div>
-            <div className="h-2 rounded-full bg-[var(--surface-alt)] overflow-hidden">
-              <div
-                className="h-full rounded-full bg-[var(--accent-tasks)] transition-all"
-                style={{ width: `${Math.min(100, (stats.todayFocusMin / Math.max(1, studyGoal)) * 100)}%` }}
-              />
-            </div>
-          </Link>
-
-          {/* Hydration card with 1-click +250 ml */}
-          <Card className="p-5 flex items-center gap-4">
-            <ProgressRing
-              value={stats.todayWaterMl}
-              max={waterGoal}
-              size={84}
-              strokeWidth={8}
-              color="var(--accent-wellness)"
-              label="Hydration today"
+      {/* Desktop: Bento Grid + Right Today's Agenda */}
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_336px] gap-4 sm:gap-5 items-start">
+        <div className="grid grid-cols-2 xl:grid-cols-6 gap-3.5 sm:gap-4">
+          {/* 1. HERO LIFE SCORE CARD */}
+          <motion.div {...cardAnim(0)} className="col-span-2 xl:col-span-6">
+            <Link
+              to="/insights"
+              className="group relative flex flex-col sm:flex-row items-center gap-5 sm:gap-7 overflow-hidden rounded-[24px] border border-[var(--border-strong)] p-5 sm:p-6 transition-all hover:border-[var(--primary)]/50"
+              style={{
+                background:
+                  'linear-gradient(135deg, rgba(99, 102, 241, 0.16) 0%, rgba(139, 92, 246, 0.08) 45%, rgba(6, 182, 212, 0.06) 100%)',
+                boxShadow: 'var(--card-inset), var(--shadow-card)',
+                backdropFilter: 'blur(24px)',
+              }}
             >
-              <Droplets className="h-4 w-4 text-[var(--accent-wellness)] mb-0.5" />
-              <span className="text-xs font-bold tabular-nums">
-                {Math.min(999, Math.round((stats.todayWaterMl / waterGoal) * 100))}%
-              </span>
-            </ProgressRing>
-            <div className="flex-1 min-w-0">
-              <Link to="/wellness" className="text-xs font-medium text-[var(--text-muted)] hover:underline">
-                Hydration
-              </Link>
-              <p className="text-base font-bold tabular-nums mt-0.5">
-                {formatWater(stats.todayWaterMl, unit)}
-              </p>
-              <p className="text-xs text-[var(--text-muted)] tabular-nums">
-                Goal {formatWater(waterGoal, unit)}
-              </p>
-              <Button size="sm" variant="secondary" className="mt-2" onClick={() => void handleQuickWater()}>
-                <Plus className="h-3.5 w-3.5" /> 250 ml
-              </Button>
-            </div>
-          </Card>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-16 -right-12 h-48 w-48 rounded-full bg-[#6366F1]/20 blur-3xl"
+              />
+              <ProgressRing
+                value={scoreValue}
+                max={100}
+                size={104}
+                strokeWidth={10}
+                color="#6366F1"
+                gradientTo="#22D3EE"
+                glow
+                label="Life score"
+              >
+                <span className="font-display text-3xl font-extrabold tabular-nums leading-none">
+                  {stats.lifeScore.components.length > 0 ? scoreValue : '—'}
+                </span>
+                <span className="text-[10px] font-medium text-[var(--text-muted)] uppercase tracking-wider mt-1">
+                  Score
+                </span>
+              </ProgressRing>
 
-          {/* Mood & energy card */}
-          <Card className="p-5 flex flex-col justify-between gap-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[var(--text-muted)]">Mood & energy</span>
-              <Smile className="h-4 w-4 text-[var(--accent-wellness)]" />
-            </div>
-            {stats.latestMood ? (
-              <div className="flex items-center gap-3">
-                <span className="text-3xl leading-none">{MOOD_EMOJIS[stats.latestMood.mood]}</span>
-                <div>
-                  <p className="text-sm font-semibold tabular-nums">
-                    Mood {stats.latestMood.mood}/5 · Energy {stats.latestMood.energy}/5
-                  </p>
-                  <p className="text-xs text-[var(--text-muted)] truncate">
-                    {stats.latestMood.note || 'Latest check-in today'}
-                  </p>
+              <div className="flex-1 min-w-0 text-center sm:text-left space-y-2.5">
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface)]/80 border border-[var(--border)] px-3 py-1 text-xs font-semibold">
+                    <Sparkles className="h-3.5 w-3.5 text-[#22D3EE]" /> Daily Life Score
+                  </span>
+                </div>
+                <p className="text-sm sm:text-base text-[var(--text-muted)] max-w-[440px]">
+                  {scoreCopy}
+                </p>
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-0.5">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface)]/75 border border-[var(--border)] px-3 py-1 text-xs font-semibold tabular-nums">
+                    <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                    {stats.habitPct}% Habits
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface)]/75 border border-[var(--border)] px-3 py-1 text-xs font-semibold tabular-nums">
+                    <Zap className="h-3 w-3 text-amber-400" />
+                    Lvl {profile?.level ?? 1} · {profile?.xp ?? 0} XP
+                  </span>
                 </div>
               </div>
-            ) : (
-              <div>
-                <p className="text-sm text-[var(--text-muted)]">No check-in yet today.</p>
+
+              <span className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-[var(--text-muted)] group-hover:text-[var(--text)] transition-colors">
+                Breakdown <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+              </span>
+            </Link>
+          </motion.div>
+
+          {/* 2. HABITS & STREAKS */}
+          <motion.div {...cardAnim(1)} className="col-span-2 xl:col-span-3">
+            <Link
+              to="/habits"
+              className="card-surface p-5 flex items-center gap-4 h-full hover:border-[var(--accent-habits)]/50 transition-all group"
+            >
+              <ProgressRing
+                value={stats.habitPct}
+                max={100}
+                size={88}
+                strokeWidth={9}
+                color="#10B981"
+                gradientTo="#14B8A6"
+                glow
+                label="Habit completion today"
+              />
+              <div className="flex-1 min-w-0 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-[var(--text-muted)]">Habits & Streaks</span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 text-emerald-400 px-2 py-0.5 text-[11px] font-semibold tabular-nums">
+                    <Flame className="h-3 w-3" /> {stats.consistencyStreak}d
+                  </span>
+                </div>
+                {stats.topHabits.length === 0 ? (
+                  <p className="text-xs text-[var(--text-muted)]">Add habits to ignite your streak.</p>
+                ) : (
+                  <div className="space-y-1">
+                    {stats.topHabits.map((h) => (
+                      <div key={h.id} className="flex items-center justify-between text-xs gap-2">
+                        <span className="truncate font-medium">{h.name}</span>
+                        <span className="tabular-nums font-semibold text-emerald-400">
+                          {h.current_streak}d
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </Link>
+          </motion.div>
+
+          {/* 3. HYDRATION WITH LIQUID WAVE FILL */}
+          <motion.div {...cardAnim(2)} className="col-span-2 xl:col-span-3">
+            <Card className="relative overflow-hidden p-5 h-full flex flex-col justify-between gap-3">
+              {/* Rising liquid water background */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 bottom-0 transition-all duration-700 ease-out"
+                style={{
+                  height: `${Math.max(8, stats.waterPct)}%`,
+                  background:
+                    'linear-gradient(180deg, rgba(6, 182, 212, 0.24) 0%, rgba(14, 165, 233, 0.14) 100%)',
+                }}
+              >
+                <svg
+                  className="animate-wave absolute -top-3 left-0 h-4 w-[200%] text-cyan-400/25"
+                  viewBox="0 0 1200 40"
+                  preserveAspectRatio="none"
+                >
+                  <path
+                    fill="currentColor"
+                    d="M0,20 C150,0 300,40 450,20 C600,0 750,40 900,20 C1050,0 1150,40 1200,20 L1200,40 L0,40 Z"
+                  />
+                </svg>
+              </div>
+
+              <div className="relative flex items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <Link
+                    to="/wellness"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
+                  >
+                    <Droplets className="h-3.5 w-3.5 text-sky-400" /> Hydration
+                  </Link>
+                  <p className="font-display text-2xl sm:text-3xl font-bold tabular-nums leading-none">
+                    {formatWater(stats.todayWaterMl, unit)}
+                  </p>
+                  <p className="text-xs text-[var(--text-muted)] tabular-nums">
+                    of {formatWater(waterGoal, unit)} · {stats.waterPct}%
+                  </p>
+                </div>
+
                 <Button
                   size="sm"
-                  variant="secondary"
-                  className="mt-2"
-                  onClick={() => openQuickAdd('mood')}
+                  onClick={() => void handleQuickWater()}
+                  className="bg-[image:var(--grad-wellness)] border-0 shadow-[0_6px_18px_-6px_rgba(14,165,233,0.6)]"
                 >
-                  Log mood
+                  <Plus className="h-3.5 w-3.5" /> 250 ml
                 </Button>
               </div>
-            )}
-          </Card>
+            </Card>
+          </motion.div>
 
-          {/* Sleep card */}
-          <Link to="/wellness" className="card-surface p-5 flex flex-col justify-between gap-3 hover:border-[var(--accent-wellness)] transition-colors">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[var(--text-muted)]">Sleep</span>
-              <Moon className="h-4 w-4 text-[var(--accent-wellness)]" />
-            </div>
-            {stats.todaySleep ? (
+          {/* 4. SLEEP TILE (side-by-side on mobile & desktop!) */}
+          <motion.div {...cardAnim(3)} className="col-span-1 xl:col-span-3">
+            <Link
+              to="/wellness"
+              className="relative overflow-hidden card-surface p-4 sm:p-5 flex flex-col justify-between gap-3 h-full hover:border-indigo-400/50 transition-all"
+              style={{
+                background:
+                  'linear-gradient(155deg, rgba(30, 27, 75, 0.35) 0%, var(--surface) 75%)',
+              }}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-[var(--text-muted)]">Sleep</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-[12px] bg-indigo-500/18 text-indigo-300">
+                  <Moon className="h-4 w-4" />
+                </span>
+              </div>
+              {stats.todaySleep ? (
+                <div className="space-y-2">
+                  <SplitDuration minutes={stats.todaySleep.duration_min} size="md" />
+                  <div className="flex items-center gap-1" aria-label={`Quality ${stats.todaySleep.quality} of 5`}>
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <span
+                        key={n}
+                        className="h-1.5 flex-1 rounded-full"
+                        style={{
+                          backgroundColor:
+                            n <= stats.todaySleep!.quality ? '#818CF8' : 'var(--ring-track)',
+                        }}
+                      />
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                    Quality {stats.todaySleep.quality}/5 · {stats.todaySleep.sleep_date.slice(5)}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-xs text-[var(--text-muted)]">Tap to log last night&apos;s sleep.</p>
+              )}
+            </Link>
+          </motion.div>
+
+          {/* 5. MOOD & ENERGY TILE (custom duotone SVG face!) */}
+          <motion.div {...cardAnim(4)} className="col-span-1 xl:col-span-3">
+            <Card className="p-4 sm:p-5 flex flex-col justify-between gap-3 h-full">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-[var(--text-muted)]">Mood & energy</span>
+                <button
+                  type="button"
+                  onClick={() => openQuickAdd('mood')}
+                  className="text-[11px] font-semibold text-sky-400 hover:underline cursor-pointer"
+                >
+                  {stats.latestMood ? 'Update' : 'Log'}
+                </button>
+              </div>
+              {stats.latestMood ? (
+                <div className="space-y-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <MoodFace level={stats.latestMood.mood} size={36} />
+                    <div className="min-w-0">
+                      <p className="font-display text-sm font-bold leading-tight">
+                        {MOOD_META[stats.latestMood.mood].label}
+                      </p>
+                      <p className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                        Energy {stats.latestMood.energy}/5
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1" aria-label={`Energy ${stats.latestMood.energy} of 5`}>
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <span
+                        key={n}
+                        className="h-1.5 flex-1 rounded-full"
+                        style={{
+                          backgroundImage:
+                            n <= stats.latestMood!.energy ? 'var(--grad-wellness)' : undefined,
+                          backgroundColor:
+                            n <= stats.latestMood!.energy ? undefined : 'var(--ring-track)',
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => openQuickAdd('mood')}
+                  className="flex items-center gap-2.5 text-left cursor-pointer group"
+                >
+                  <MoodFace level={4} size={34} />
+                  <span className="text-xs text-[var(--text-muted)] group-hover:text-[var(--text)]">
+                    Tap to check in
+                  </span>
+                </button>
+              )}
+            </Card>
+          </motion.div>
+
+          {/* 6. STUDY & FOCUS */}
+          <motion.div {...cardAnim(5)} className="col-span-2 xl:col-span-3">
+            <Link
+              to="/tasks?tab=focus"
+              className="card-surface p-5 flex flex-col justify-between gap-3 h-full hover:border-[var(--accent-tasks)]/50 transition-all"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-[var(--text-muted)]">Study & Focus</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-[12px] bg-[image:var(--grad-tasks)] text-white shadow-sm">
+                  <Timer className="h-4 w-4" />
+                </span>
+              </div>
               <div>
-                <p className="text-2xl font-bold tabular-nums">
-                  {formatDurationMin(stats.todaySleep.duration_min)}
-                </p>
-                <p className="text-xs text-[var(--text-muted)] mt-0.5 tabular-nums">
-                  Quality {stats.todaySleep.quality}/5 · {stats.todaySleep.sleep_date}
+                <SplitDuration minutes={stats.todayFocusMin} />
+                <p className="text-xs text-[var(--text-muted)] mt-1 tabular-nums">
+                  {stats.weekFocusHours}h this week · goal {Math.round(studyGoal / 60 * 10) / 10}h/day
                 </p>
               </div>
-            ) : (
-              <p className="text-sm text-[var(--text-muted)]">Log last night&apos;s sleep in Wellness.</p>
-            )}
-          </Link>
-
-          {/* Money snapshot */}
-          <Link to="/finance" className="card-surface p-5 flex flex-col justify-between gap-3 sm:col-span-2 xl:col-span-3 hover:border-[var(--accent-finance)] transition-colors">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[var(--text-muted)]">Money snapshot</span>
-              <Wallet className="h-4 w-4 text-[var(--accent-finance)]" />
-            </div>
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <div>
-                <p className="text-2xl font-bold tabular-nums">
-                  {formatMoney(stats.spentToday, currency)}
-                  <span className="text-sm font-normal text-[var(--text-muted)] ml-1.5">spent today</span>
-                </p>
-              </div>
-              <p className="text-sm text-[var(--text-muted)] tabular-nums">
-                {formatMoney(stats.spentMonth, currency)}
-                {stats.monthBudget > 0 ? ` / ${formatMoney(stats.monthBudget, currency)} this month` : ' this month'}
-              </p>
-            </div>
-            {stats.monthBudget > 0 && (
-              <div className="h-2.5 rounded-full bg-[var(--surface-alt)] overflow-hidden">
+              <div className="h-2 rounded-full bg-[var(--ring-track)] overflow-hidden">
                 <div
-                  className="h-full rounded-full transition-all"
+                  className="h-full rounded-full bg-[image:var(--grad-tasks)] transition-all duration-500"
+                  style={{ width: `${Math.min(100, (stats.todayFocusMin / Math.max(1, studyGoal)) * 100)}%` }}
+                />
+              </div>
+            </Link>
+          </motion.div>
+
+          {/* 7. MONEY SNAPSHOT */}
+          <motion.div {...cardAnim(6)} className="col-span-2 xl:col-span-3">
+            <Link
+              to="/finance"
+              className="card-surface p-5 flex flex-col justify-between gap-3 h-full hover:border-[var(--accent-finance)]/50 transition-all"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-[var(--text-muted)]">Money Snapshot</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-[12px] bg-[image:var(--grad-finance)] text-white shadow-sm">
+                  <Wallet className="h-4 w-4" />
+                </span>
+              </div>
+              <div>
+                <p className="font-display text-2xl sm:text-3xl font-bold tabular-nums leading-none">
+                  {formatMoney(stats.spentToday, currency)}
+                </p>
+                <p className="text-xs text-[var(--text-muted)] mt-1 tabular-nums">
+                  spent today · {formatMoney(stats.spentMonth, currency)}
+                  {stats.monthBudget > 0 ? ` / ${formatMoney(stats.monthBudget, currency)}` : ' this month'}
+                </p>
+              </div>
+              <div className="h-2 rounded-full bg-[var(--ring-track)] overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all duration-500"
                   style={{
-                    width: `${Math.min(100, (stats.spentMonth / stats.monthBudget) * 100)}%`,
-                    backgroundColor:
-                      stats.spentMonth >= stats.monthBudget
-                        ? 'var(--danger)'
-                        : stats.spentMonth >= stats.monthBudget * 0.8
-                          ? 'var(--accent-finance)'
-                          : 'var(--accent-habits)',
+                    width: `${stats.monthBudget > 0 ? Math.min(100, (stats.spentMonth / stats.monthBudget) * 100) : 0}%`,
+                    backgroundImage:
+                      stats.monthBudget > 0 && stats.spentMonth >= stats.monthBudget
+                        ? 'var(--grad-diary)'
+                        : 'var(--grad-finance)',
                   }}
                 />
               </div>
-            )}
-          </Link>
+            </Link>
+          </motion.div>
         </div>
 
-        {/* Right-hand "Today" panel */}
-        <Card className="p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold">Today&apos;s agenda</h2>
-            <Link to="/tasks" className="text-xs font-medium text-[var(--primary)] hover:underline">
-              View all
-            </Link>
-          </div>
-          {stats.upcomingTasks.length === 0 ? (
-            <div className="text-center py-6 space-y-2">
-              <Flame className="h-6 w-6 mx-auto text-[var(--text-muted)] opacity-50" />
-              <p className="text-sm text-[var(--text-muted)]">You&apos;re all caught up.</p>
-              <Button size="sm" variant="secondary" onClick={() => openQuickAdd('task')}>
-                Add a task
-              </Button>
+        {/* RIGHT-HAND: TODAY'S AGENDA */}
+        <motion.div {...cardAnim(7)}>
+          <Card className="p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-base font-bold">Today&apos;s Agenda</h2>
+              <Link to="/tasks" className="text-xs font-semibold text-[var(--primary)] hover:underline">
+                View all
+              </Link>
             </div>
-          ) : (
-            <ul className="space-y-2">
-              {stats.upcomingTasks.map((task) => (
-                <li
-                  key={task.id}
-                  className="flex items-start gap-2.5 rounded-[14px] border border-[var(--border)] px-3 py-2.5 hover:bg-[var(--surface-alt)] transition-colors"
-                >
-                  <button
-                    type="button"
-                    aria-label={`Mark ${task.title} complete`}
-                    onClick={() => userId && void toggleTaskComplete(userId, task)}
-                    className="mt-0.5 text-[var(--text-muted)] hover:text-[var(--accent-tasks)] cursor-pointer"
-                  >
-                    {task.status === 'done' ? (
-                      <CheckCircle2 className="h-4.5 w-4.5 text-[var(--accent-habits)]" />
-                    ) : (
-                      <Circle className="h-4.5 w-4.5" />
-                    )}
-                  </button>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate">{task.title}</p>
-                    <p className="text-xs text-[var(--text-muted)] capitalize">
-                      {task.priority} priority
-                      {task.due_at
-                        ? ` · ${new Date(task.due_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-                        : ''}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
 
-          <div className="pt-2 border-t border-[var(--border)] flex items-center justify-between">
-            <Link to="/diary" className="text-xs font-medium text-[var(--accent-diary)] hover:underline">
-              Open today&apos;s diary →
+            {stats.upcomingTasks.length === 0 ? (
+              <div className="text-center py-8 space-y-2.5">
+                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface-alt)] text-[var(--text-muted)]">
+                  <Sparkles className="h-5 w-5" />
+                </span>
+                <p className="text-sm text-[var(--text-muted)]">Clear runway for today.</p>
+                <Button size="sm" variant="secondary" onClick={() => openQuickAdd('task')}>
+                  <Plus className="h-3.5 w-3.5" /> Add a task
+                </Button>
+              </div>
+            ) : (
+              <ul className="relative space-y-2 before:absolute before:left-[18px] before:top-3 before:bottom-3 before:w-px before:bg-[var(--border)]">
+                {stats.upcomingTasks.map((task) => {
+                  const prioDot =
+                    task.priority === 'high'
+                      ? '#F43F5E'
+                      : task.priority === 'medium'
+                        ? '#F59E0B'
+                        : '#64748B';
+                  return (
+                    <li
+                      key={task.id}
+                      className="relative flex items-start gap-3 rounded-[14px] border border-[var(--border)] bg-[var(--surface-alt)]/45 px-3 py-2.5 hover:border-[var(--border-strong)] transition-colors"
+                    >
+                      <button
+                        type="button"
+                        aria-label={`Mark ${task.title} complete`}
+                        onClick={() => userId && void toggleTaskComplete(userId, task)}
+                        className="relative z-10 mt-0.5 text-[var(--text-muted)] hover:text-[var(--accent-tasks)] cursor-pointer shrink-0 bg-[var(--surface)] rounded-full"
+                      >
+                        {task.status === 'done' ? (
+                          <CheckCircle2 className="h-4.5 w-4.5 text-[var(--accent-habits)]" />
+                        ) : (
+                          <Circle className="h-4.5 w-4.5" />
+                        )}
+                      </button>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium truncate">{task.title}</p>
+                        <div className="flex flex-wrap items-center gap-2 mt-1">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[var(--text-muted)] capitalize">
+                            <span
+                              className="h-1.5 w-1.5 rounded-full"
+                              style={{ backgroundColor: prioDot }}
+                            />
+                            {task.priority}
+                          </span>
+                          {task.due_at && (
+                            <span className="rounded-full bg-[var(--surface)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-medium tabular-nums text-[var(--text-muted)]">
+                              {new Date(task.due_at).toLocaleTimeString([], {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            <Link
+              to="/diary"
+              className="flex items-center justify-between rounded-[14px] border border-[var(--border)] bg-[image:var(--grad-diary)]/10 px-3.5 py-2.5 text-xs font-semibold text-[var(--accent-diary)] hover:brightness-110 transition-all"
+            >
+              <span className="inline-flex items-center gap-2">
+                <BookOpen className="h-4 w-4" /> Open today&apos;s diary
+              </span>
+              <ArrowRight className="h-3.5 w-3.5" />
             </Link>
-            <span className="text-xs text-[var(--text-muted)] tabular-nums">
-              Lvl {profile?.level ?? 1}
-            </span>
-          </div>
-        </Card>
+          </Card>
+        </motion.div>
       </div>
     </div>
   );

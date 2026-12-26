@@ -18,6 +18,7 @@
   --color-accent-diary: var(--accent-diary);
 
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
@@ -27,7 +28,34 @@
     color: var(--text);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+  }
+
+  /* Subtle top-center ambient mesh glow in Obsidian Glass dark mode */
+  .dark body {
+    background-image:
+      radial-gradient(ellipse 80% 42% at 50% -10%, rgba(99, 102, 241, 0.11), transparent 70%),
+      radial-gradient(ellipse 40% 25% at 88% 8%, rgba(6, 182, 212, 0.06), transparent 65%);
+    background-attachment: fixed;
+  }
+
+  body {
+    background-image: radial-gradient(
+      ellipse 70% 35% at 50% -12%,
+      rgba(99, 102, 241, 0.045),
+      transparent 70%
+    );
+    background-attachment: fixed;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
   }
 
   * {
@@ -48,14 +76,44 @@
   background-color: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--card-inset), var(--shadow-card);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
 }
 
 .btn-radius {
   border-radius: var(--radius-button);
 }
 
-/* Reduced motion support (Spec Section 6.8) */
+/* Liquid water-wave background animation */
+@keyframes wave-drift {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+.animate-wave {
+  animation: wave-drift 7s linear infinite;
+}
+
+/* Ambient focus timer breathing glow */
+@keyframes focus-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.07);
+    opacity: 0.78;
+  }
+}
+.animate-focus-pulse {
+  animation: focus-pulse 4s ease-in-out infinite;
+}
+
+/* Reduced motion support */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -67,47 +125,54 @@
   }
 }
 
-/* TipTap diary content styling */
+/* Editorial Diary TipTap styling */
 .ProseMirror {
   outline: none;
-  min-height: 280px;
-  line-height: 1.7;
+  min-height: 300px;
+  line-height: 1.78;
+  font-size: 1rem;
+  color: var(--text);
+}
+.ProseMirror p {
+  margin: 0.45rem 0;
 }
 .ProseMirror h1 {
-  font-size: 1.5rem;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
   font-weight: 700;
-  margin: 0.75rem 0 0.5rem;
+  margin: 1rem 0 0.5rem;
 }
 .ProseMirror h2 {
-  font-size: 1.25rem;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
   font-weight: 600;
-  margin: 0.75rem 0 0.4rem;
+  margin: 0.9rem 0 0.4rem;
 }
 .ProseMirror ul {
   list-style: disc;
   padding-left: 1.5rem;
-  margin: 0.4rem 0;
+  margin: 0.5rem 0;
 }
 .ProseMirror ol {
   list-style: decimal;
   padding-left: 1.5rem;
-  margin: 0.4rem 0;
+  margin: 0.5rem 0;
+}
+.ProseMirror code {
+  background: var(--surface-alt);
+  border-radius: 6px;
+  padding: 0.15em 0.4em;
+  font-size: 0.88em;
 }
 .ProseMirror blockquote {
   border-left: 3px solid var(--accent-diary);
   padding-left: 1rem;
   color: var(--text-muted);
-  margin: 0.6rem 0;
-}
-.ProseMirror p.is-editor-empty:first-child::before {
-  content: attr(data-placeholder);
-  float: left;
-  color: var(--text-muted);
-  pointer-events: none;
-  height: 0;
+  font-style: italic;
+  margin: 0.8rem 0;
 }
 
-/* Print-friendly Diary styling (Spec Section 5.6) */
+/* Print-friendly Diary styling */
 @media print {
   header,
   nav,
@@ -121,27 +186,29 @@
     color: #000000 !important;
     box-shadow: none !important;
     border: none !important;
+    backdrop-filter: none !important;
   }
 }
 
 /* Scrollbar polish */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 ::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--text-muted) 30%, transparent);
+  background: color-mix(in srgb, var(--text-muted) 26%, transparent);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 
-/* Recharts tooltip theme integration */
+/* Recharts frosted-glass fallback tooltip */
 .recharts-default-tooltip {
-  background-color: var(--surface) !important;
+  background-color: var(--glass-strong) !important;
+  backdrop-filter: blur(18px) !important;
   border: 1px solid var(--border) !important;
-  border-radius: 12px !important;
+  border-radius: 14px !important;
   box-shadow: var(--shadow-popover) !important;
   color: var(--text) !important;
   font-size: 0.8125rem !important;
@@ -152,5 +219,5 @@
 }
 .recharts-tooltip-cursor {
   fill: var(--surface-alt) !important;
-  opacity: 0.5 !important;
+  opacity: 0.45 !important;
 }

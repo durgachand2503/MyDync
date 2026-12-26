@@ -7,7 +7,10 @@ import {
   XAxis,
   YAxis,
   Tooltip,
+  CartesianGrid,
 } from 'recharts';
+import { GlassTooltip } from '@/components/charts/GlassTooltip';
+import { MoodFace, MOOD_META } from '@/components/ui/MoodFace';
 import { useAuth } from '@/app/AuthContext';
 import { useUserData } from '@/app/useUserData';
 import { logMood, logSleep, logWater, softDeleteAndQueue } from '@/db/actions';
@@ -165,19 +168,42 @@ export function WellnessPage() {
         </p>
       </div>
 
-      {/* Water section */}
-      <Card className="p-6">
-        <div className="flex flex-col sm:flex-row items-center gap-6">
+      {/* Water section with glowing gauge & liquid wave */}
+      <Card className="relative overflow-hidden p-6">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 transition-all duration-700 ease-out"
+          style={{
+            height: `${Math.max(6, Math.min(100, Math.round((totalWater / Math.max(1, waterGoal)) * 100)))}%`,
+            background:
+              'linear-gradient(180deg, rgba(6, 182, 212, 0.16) 0%, rgba(14, 165, 233, 0.08) 100%)',
+          }}
+        >
+          <svg
+            className="animate-wave absolute -top-3 left-0 h-4 w-[200%] text-cyan-400/20"
+            viewBox="0 0 1200 40"
+            preserveAspectRatio="none"
+          >
+            <path
+              fill="currentColor"
+              d="M0,20 C150,0 300,40 450,20 C600,0 750,40 900,20 C1050,0 1150,40 1200,20 L1200,40 L0,40 Z"
+            />
+          </svg>
+        </div>
+
+        <div className="relative flex flex-col sm:flex-row items-center gap-6">
           <ProgressRing
             value={totalWater}
             max={waterGoal}
-            size={120}
-            strokeWidth={10}
-            color="var(--accent-wellness)"
+            size={132}
+            strokeWidth={11}
+            color="#0EA5E9"
+            gradientTo="#06B6D4"
+            glow
             label="Daily hydration"
           >
-            <Droplets className="h-5 w-5 text-[var(--accent-wellness)] mb-0.5" />
-            <span className="text-base font-bold tabular-nums">{formatWater(totalWater, unit)}</span>
+            <Droplets className="h-5 w-5 text-cyan-400 mb-0.5" />
+            <span className="font-display text-lg font-extrabold tabular-nums">{formatWater(totalWater, unit)}</span>
           </ProgressRing>
 
           <div className="flex-1 w-full space-y-3 text-center sm:text-left">
@@ -263,10 +289,20 @@ export function WellnessPage() {
           <div className="h-[190px] w-full pt-1">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={sleepChart}>
-                <XAxis dataKey="day" stroke="var(--text-muted)" fontSize={12} />
-                <YAxis stroke="var(--text-muted)" fontSize={12} />
-                <Tooltip cursor={{ fill: 'var(--surface-alt)', opacity: 0.5 }} />
-                <Bar dataKey="hours" fill="var(--accent-wellness)" radius={[6, 6, 0, 0]} />
+                <defs>
+                  <linearGradient id="sleepBarGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#38BDF8" />
+                    <stop offset="100%" stopColor="#6366F1" stopOpacity={0.75} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="day" stroke="var(--text-muted)" fontSize={11} axisLine={false} tickLine={false} />
+                <YAxis stroke="var(--text-muted)" fontSize={11} axisLine={false} tickLine={false} width={28} />
+                <Tooltip
+                  cursor={{ fill: 'var(--surface-alt)', opacity: 0.45 }}
+                  content={<GlassTooltip valueFormatter={(v) => `${v}h`} />}
+                />
+                <Bar dataKey="hours" name="Sleep" fill="url(#sleepBarGrad)" radius={[10, 10, 4, 4]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -358,13 +394,11 @@ export function WellnessPage() {
                       className="rounded-[14px] border border-[var(--border)] px-3.5 py-2.5 space-y-1.5"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="text-2xl leading-none shrink-0">
-                            {MOOD_EMOJIS[Math.max(0, Math.min(4, m.mood - 1))]}
-                          </span>
+                        <div className="flex items-center gap-3 min-w-0">
+                          <MoodFace level={m.mood} size={34} />
                           <div className="min-w-0">
                             <p className="text-sm font-semibold tabular-nums">
-                              Mood {m.mood}/5 · Energy {m.energy}/5
+                              {MOOD_META[m.mood].label} · Energy {m.energy}/5
                             </p>
                             <p className="text-[11px] text-[var(--text-muted)] tabular-nums">
                               {dateLabel} · {timeLabel}
@@ -459,6 +493,7 @@ export function WellnessPage() {
             <RatingPicker
               value={mood}
               onChange={setMood}
+              moodFaces
               labels={MOOD_EMOJIS}
               color="var(--accent-wellness)"
             />

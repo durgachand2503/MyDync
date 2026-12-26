@@ -35,7 +35,7 @@ interface UIState {
 export const useUIStore = create<UIState>((set) => ({
   theme: (typeof localStorage !== 'undefined'
     ? (localStorage.getItem('lt-theme') as ThemeMode | null)
-    : null) ?? 'system',
+    : null) ?? 'dark',
   setTheme: (theme) => {
     try {
       localStorage.setItem('lt-theme', theme);

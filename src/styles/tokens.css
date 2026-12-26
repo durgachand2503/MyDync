@@ -1,100 +1,140 @@
-/* Life Tracker — Design Tokens (Spec v2.0 Section 6.5 & 6.6) */
+/* MyDync — Design Tokens: "Obsidian Glass" (Dark default) & "Warm Alabaster" (Light) */
 
 :root {
   color-scheme: light;
-  --bg: #f7f7fb;
+  --bg: #f8f9fc;
   --surface: #ffffff;
-  --surface-alt: #eef0f6;
-  --text: #14151a;
-  --text-muted: #5b6070;
-  --border: #e2e4ec;
-  --primary: #5b5bd6;
-  --primary-foreground: #ffffff;
-  --primary-soft: color-mix(in srgb, #5b5bd6 12%, transparent);
-  --danger: #e5484d;
-  --danger-soft: color-mix(in srgb, #e5484d 12%, transparent);
+  --surface-alt: #f1f3f9;
+  --glass: rgba(255, 255, 255, 0.84);
+  --glass-strong: rgba(255, 255, 255, 0.94);
+  --text: #0f172a;
+  --text-muted: #64748b;
+  --border: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.14);
+  --ring-track: rgba(15, 23, 42, 0.08);
 
-  /* Module accents */
-  --accent-habits: #2fb67c;
-  --accent-tasks: #5b5bd6;
-  --accent-finance: #f2a33a;
-  --accent-wellness: #3aa7e8;
-  --accent-diary: #e5648b;
+  --primary: #6366f1;
+  --primary-end: #8b5cf6;
+  --primary-foreground: #ffffff;
+  --primary-soft: rgba(99, 102, 241, 0.12);
+  --danger: #e11d48;
+  --danger-soft: rgba(225, 29, 72, 0.1);
+
+  /* Module signature accents & gradients */
+  --accent-habits: #10b981;
+  --accent-habits-end: #14b8a6;
+  --accent-tasks: #6366f1;
+  --accent-tasks-end: #8b5cf6;
+  --accent-finance: #f59e0b;
+  --accent-finance-end: #f97316;
+  --accent-wellness: #0ea5e9;
+  --accent-wellness-end: #06b6d4;
+  --accent-diary: #f43f5e;
+  --accent-diary-end: #ec4899;
+
+  --grad-primary: linear-gradient(135deg, var(--primary), var(--primary-end));
+  --grad-habits: linear-gradient(135deg, #10b981, #14b8a6);
+  --grad-tasks: linear-gradient(135deg, #6366f1, #8b5cf6);
+  --grad-finance: linear-gradient(135deg, #f59e0b, #f97316);
+  --grad-wellness: linear-gradient(135deg, #0ea5e9, #06b6d4);
+  --grad-diary: linear-gradient(135deg, #f43f5e, #ec4899);
 
   /* Elevation & radii */
-  --radius-card: 20px;
+  --radius-card: 22px;
   --radius-button: 14px;
-  --shadow-card: 0 1px 2px rgba(20, 21, 26, 0.04), 0 8px 24px rgba(20, 21, 26, 0.04);
-  --shadow-popover: 0 12px 32px rgba(20, 21, 26, 0.14);
+  --shadow-card: 0 4px 24px -4px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --shadow-popover: 0 16px 40px -8px rgba(15, 23, 42, 0.14);
+  --card-inset: none;
 }
 
 .dark {
   color-scheme: dark;
-  --bg: #0e0f14;
-  --surface: #171922;
-  --surface-alt: #20232f;
-  --text: #f2f3f7;
-  --text-muted: #a0a5b8;
-  --border: #2a2d3b;
-  --primary: #8b8bf5;
-  --primary-foreground: #0e0f14;
-  --primary-soft: color-mix(in srgb, #8b8bf5 16%, transparent);
-  --danger: #ff6b70;
-  --danger-soft: color-mix(in srgb, #ff6b70 16%, transparent);
+  --bg: #09090b;
+  --surface: rgba(24, 24, 27, 0.72);
+  --surface-alt: rgba(39, 39, 42, 0.62);
+  --glass: rgba(18, 18, 22, 0.74);
+  --glass-strong: rgba(24, 24, 27, 0.9);
+  --text: #fafafa;
+  --text-muted: #a1a1aa;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --ring-track: rgba(255, 255, 255, 0.08);
 
-  /* Module accents remain vibrant on dark surfaces */
-  --accent-habits: #34c98b;
-  --accent-tasks: #8b8bf5;
-  --accent-finance: #f5b358;
-  --accent-wellness: #52b7f0;
-  --accent-diary: #ee7c9e;
+  --primary: #818cf8;
+  --primary-end: #a78bfa;
+  --primary-foreground: #09090b;
+  --primary-soft: rgba(129, 140, 248, 0.16);
+  --danger: #fb7185;
+  --danger-soft: rgba(251, 113, 133, 0.16);
 
-  --shadow-card: none;
-  --shadow-popover: 0 16px 40px rgba(0, 0, 0, 0.55);
+  --accent-habits: #34d399;
+  --accent-habits-end: #2dd4bf;
+  --accent-tasks: #818cf8;
+  --accent-tasks-end: #a78bfa;
+  --accent-finance: #fbbf24;
+  --accent-finance-end: #fb923c;
+  --accent-wellness: #38bdf8;
+  --accent-wellness-end: #22d3ee;
+  --accent-diary: #fb7185;
+  --accent-diary-end: #f472b6;
+
+  --shadow-card: 0 8px 32px -12px rgba(0, 0, 0, 0.55);
+  --shadow-popover: 0 20px 50px -12px rgba(0, 0, 0, 0.75);
+  --card-inset: inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
 }
 
-/* User-selectable primary accent themes (Spec Section 5.10) */
+/* User-selectable primary accent themes */
 :root[data-accent="emerald"] {
-  --primary: #2fb67c;
-  --primary-soft: color-mix(in srgb, #2fb67c 13%, transparent);
+  --primary: #10b981;
+  --primary-end: #14b8a6;
+  --primary-soft: rgba(16, 185, 129, 0.14);
 }
 .dark[data-accent="emerald"] {
-  --primary: #34c98b;
-  --primary-soft: color-mix(in srgb, #34c98b 18%, transparent);
+  --primary: #34d399;
+  --primary-end: #2dd4bf;
+  --primary-soft: rgba(52, 211, 153, 0.18);
 }
 
 :root[data-accent="sky"] {
-  --primary: #3aa7e8;
-  --primary-soft: color-mix(in srgb, #3aa7e8 13%, transparent);
+  --primary: #0ea5e9;
+  --primary-end: #06b6d4;
+  --primary-soft: rgba(14, 165, 233, 0.14);
 }
 .dark[data-accent="sky"] {
-  --primary: #52b7f0;
-  --primary-soft: color-mix(in srgb, #52b7f0 18%, transparent);
+  --primary: #38bdf8;
+  --primary-end: #22d3ee;
+  --primary-soft: rgba(56, 189, 248, 0.18);
 }
 
 :root[data-accent="amber"] {
-  --primary: #d98218;
-  --primary-soft: color-mix(in srgb, #d98218 13%, transparent);
+  --primary: #f59e0b;
+  --primary-end: #f97316;
+  --primary-soft: rgba(245, 158, 11, 0.14);
 }
 .dark[data-accent="amber"] {
-  --primary: #f5b358;
-  --primary-soft: color-mix(in srgb, #f5b358 18%, transparent);
+  --primary: #fbbf24;
+  --primary-end: #fb923c;
+  --primary-soft: rgba(251, 191, 36, 0.18);
 }
 
 :root[data-accent="rose"] {
-  --primary: #e5648b;
-  --primary-soft: color-mix(in srgb, #e5648b 13%, transparent);
+  --primary: #f43f5e;
+  --primary-end: #ec4899;
+  --primary-soft: rgba(244, 63, 94, 0.14);
 }
 .dark[data-accent="rose"] {
-  --primary: #ee7c9e;
-  --primary-soft: color-mix(in srgb, #ee7c9e 18%, transparent);
+  --primary: #fb7185;
+  --primary-end: #f472b6;
+  --primary-soft: rgba(251, 113, 133, 0.18);
 }
 
 :root[data-accent="violet"] {
-  --primary: #8e4ec6;
-  --primary-soft: color-mix(in srgb, #8e4ec6 13%, transparent);
+  --primary: #8b5cf6;
+  --primary-end: #d946ef;
+  --primary-soft: rgba(139, 92, 246, 0.14);
 }
 .dark[data-accent="violet"] {
-  --primary: #b180e0;
-  --primary-soft: color-mix(in srgb, #b180e0 18%, transparent);
+  --primary: #a78bfa;
+  --primary-end: #e879f9;
+  --primary-soft: rgba(167, 139, 250, 0.18);
 }

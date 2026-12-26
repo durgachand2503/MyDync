@@ -1,30 +1,31 @@
 import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { motion } from 'framer-motion';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 btn-radius min-h-[40px] md:min-h-[38px] cursor-pointer',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)] disabled:pointer-events-none disabled:opacity-50 btn-radius min-h-[44px] sm:min-h-[40px] active:scale-[0.97] cursor-pointer',
   {
     variants: {
       variant: {
         primary:
-          'bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-92 active:opacity-85',
+          'bg-[image:var(--grad-primary)] text-white shadow-[0_6px_20px_-6px_rgba(99,102,241,0.55)] hover:brightness-110',
         secondary:
-          'bg-[var(--surface-alt)] text-[var(--text)] hover:bg-[color-mix(in_srgb,var(--surface-alt)_80%,var(--text)_10%)]',
+          'bg-[var(--surface-alt)] text-[var(--text)] border border-[var(--border)] hover:bg-[color-mix(in_srgb,var(--surface-alt)_75%,var(--text)_10%)]',
         outline:
-          'border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-alt)]',
+          'border border-[var(--border-strong)] bg-transparent text-[var(--text)] hover:bg-[var(--surface-alt)]',
         ghost:
-          'text-[var(--text)] hover:bg-[var(--surface-alt)]',
+          'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)]',
         danger:
-          'bg-[var(--danger)] text-white hover:opacity-92',
+          'bg-[var(--danger)] text-white shadow-[0_6px_18px_-6px_rgba(244,63,94,0.45)] hover:brightness-110',
       },
       size: {
-        sm: 'px-3 text-sm min-h-[34px]',
+        sm: 'px-3.5 text-xs min-h-[36px] sm:min-h-[34px] rounded-[12px]',
         md: 'px-4 text-sm',
-        lg: 'px-5 text-base min-h-[44px]',
-        icon: 'h-10 w-10 p-0',
+        lg: 'px-6 text-base min-h-[48px] rounded-[16px]',
+        icon: 'h-11 w-11 sm:h-10 sm:w-10 p-0',
       },
     },
     defaultVariants: {
@@ -57,7 +58,7 @@ export const Input = React.forwardRef<
   <input
     ref={ref}
     className={cn(
-      'flex h-11 w-full rounded-[14px] border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] disabled:opacity-50',
+      'flex h-11 w-full rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface-alt)]/70 px-3.5 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:border-transparent disabled:opacity-50',
       className,
     )}
     {...props}
@@ -72,7 +73,7 @@ export const Textarea = React.forwardRef<
   <textarea
     ref={ref}
     className={cn(
-      'flex min-h-[88px] w-full rounded-[14px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] disabled:opacity-50',
+      'flex min-h-[88px] w-full rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface-alt)]/70 px-3.5 py-2.5 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:border-transparent disabled:opacity-50',
       className,
     )}
     {...props}
@@ -87,7 +88,7 @@ export const Select = React.forwardRef<
   <select
     ref={ref}
     className={cn(
-      'flex h-11 w-full rounded-[14px] border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]',
+      'flex h-11 w-full rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface-alt)]/80 px-3 text-sm text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]',
       className,
     )}
     {...props}
@@ -108,7 +109,7 @@ export function Skeleton({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        'animate-pulse rounded-[12px] bg-[var(--surface-alt)]',
+        'animate-pulse rounded-[14px] bg-[var(--surface-alt)]',
         className,
       )}
     />
@@ -128,10 +129,10 @@ export function Chip({
     <button
       type="button"
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors min-h-[32px] cursor-pointer',
+        'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all duration-150 min-h-[34px] active:scale-[0.96] cursor-pointer',
         active
-          ? 'border-transparent text-white'
-          : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)]',
+          ? 'border-transparent text-white shadow-sm'
+          : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)]',
         className,
       )}
       style={active ? { backgroundColor: accent ?? 'var(--primary)' } : undefined}
@@ -146,18 +147,23 @@ export function SegmentedControl<T extends string>({
   onChange,
   accent,
   className,
+  layoutId,
 }: {
   options: Array<{ value: T; label: string }>;
   value: T;
   onChange: (next: T) => void;
   accent?: string;
   className?: string;
+  layoutId?: string;
 }) {
+  const autoId = React.useId();
+  const pillId = layoutId ?? `seg-pill-${autoId}`;
+
   return (
     <div
       role="tablist"
       className={cn(
-        'inline-flex rounded-[14px] bg-[var(--surface-alt)] p-1 gap-1',
+        'relative inline-flex rounded-[16px] border border-[var(--border)] bg-[var(--surface-alt)] p-1 gap-0.5 backdrop-blur-lg',
         className,
       )}
     >
@@ -171,13 +177,18 @@ export function SegmentedControl<T extends string>({
             aria-selected={selected}
             onClick={() => onChange(opt.value)}
             className={cn(
-              'rounded-[10px] px-3.5 py-2 text-sm font-medium transition-all min-h-[36px] cursor-pointer',
-              selected
-                ? 'bg-[var(--surface)] text-[var(--text)] shadow-xs'
-                : 'text-[var(--text-muted)] hover:text-[var(--text)]',
+              'relative z-10 rounded-[12px] px-4 py-2 text-xs sm:text-sm font-semibold transition-colors min-h-[38px] cursor-pointer',
+              selected ? 'text-[var(--text)]' : 'text-[var(--text-muted)] hover:text-[var(--text)]',
             )}
             style={selected && accent ? { color: accent } : undefined}
           >
+            {selected && (
+              <motion.span
+                layoutId={pillId}
+                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                className="absolute inset-0 -z-10 rounded-[12px] bg-[var(--surface)] border border-[var(--border)] shadow-sm"
+              />
+            )}
             {opt.label}
           </button>
         );
@@ -202,21 +213,23 @@ export function Modal({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] animate-in fade-in duration-150" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm" />
         <DialogPrimitive.Content
           className={cn(
-            'fixed z-50 flex flex-col bg-[var(--surface)] border border-[var(--border)] shadow-[var(--shadow-popover)] focus:outline-none',
-            // Sheet on phone, centered dialog on tablet+
-            'inset-x-0 bottom-0 max-h-[90dvh] rounded-t-[24px] p-5 md:inset-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:w-full md:max-w-[480px] md:rounded-[20px] md:p-6 overflow-y-auto',
+            'fixed z-50 flex flex-col bg-[var(--glass-strong)] backdrop-blur-2xl border border-[var(--border-strong)] shadow-[var(--shadow-popover)] focus:outline-none',
+            // Glassmorphic bottom sheet on phone, centered dialog on tablet+
+            'inset-x-0 bottom-0 max-h-[90dvh] rounded-t-[28px] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:inset-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:w-full md:max-w-[500px] md:rounded-[24px] md:p-6 overflow-y-auto',
           )}
         >
+          {/* Sheet grab handle on phone */}
+          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border-strong)] md:hidden" />
           <div className="flex items-start justify-between gap-3 mb-4">
             <div>
-              <DialogPrimitive.Title className="text-lg font-semibold text-[var(--text)]">
+              <DialogPrimitive.Title className="font-display text-lg font-bold text-[var(--text)]">
                 {title}
               </DialogPrimitive.Title>
               {description && (
-                <DialogPrimitive.Description className="text-sm text-[var(--text-muted)] mt-0.5">
+                <DialogPrimitive.Description className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
                   {description}
                 </DialogPrimitive.Description>
               )}

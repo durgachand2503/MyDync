@@ -18,8 +18,8 @@ export default defineConfig({
           'Personal, private-by-default daily life tracker for habits, tasks, focus, finance, wellness, and journaling.',
         display: 'standalone',
         start_url: '/',
-        theme_color: '#5B5BD6',
-        background_color: '#F7F7FB',
+        theme_color: '#4F46E5',
+        background_color: '#09090B',
         icons: [
           { src: '/pwa-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/pwa-512.png', sizes: '512x512', type: 'image/png' },

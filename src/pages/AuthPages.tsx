@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { Button, Card, Input, Label } from '@/components/ui/primitives';
+import { MyDyncLogo } from '@/components/ui/MyDyncLogo';
 
 function AuthCardLayout({
   title,
@@ -16,9 +17,9 @@ function AuthCardLayout({
   return (
     <div className="min-h-dvh flex items-center justify-center px-4 py-10 bg-[var(--bg)]">
       <div className="w-full max-w-[420px] space-y-5">
-        <div className="flex flex-col items-center text-center gap-2">
-          <img src="/favicon.svg" alt="MyDync" className="h-11 w-11 rounded-[14px]" />
-          <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+        <div className="flex flex-col items-center text-center gap-2.5">
+          <MyDyncLogo size={48} />
+          <h1 className="font-display text-2xl font-extrabold tracking-tight">{title}</h1>
           <p className="text-sm text-[var(--text-muted)]">{subtitle}</p>
         </div>
         <Card className="p-6 space-y-4">{children}</Card>

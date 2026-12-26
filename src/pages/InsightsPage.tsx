@@ -20,6 +20,7 @@ import { currentMonthStr, shiftDateStr, toLocalDateStr, todayLocal } from '@/lib
 import { formatMoney } from '@/lib/utils';
 import { Card, SegmentedControl } from '@/components/ui/primitives';
 import { ProgressRing } from '@/components/charts/ProgressRing';
+import { GlassTooltip } from '@/components/charts/GlassTooltip';
 
 type RangeKey = '7' | '30' | '90' | '365';
 
@@ -200,12 +201,14 @@ export function InsightsPage() {
         <ProgressRing
           value={analytics.lifeScore.total}
           max={100}
-          size={124}
+          size={132}
           strokeWidth={11}
-          color="var(--primary)"
+          color="#6366F1"
+          gradientTo="#22D3EE"
+          glow
           label="Life score"
         >
-          <span className="text-3xl font-bold tabular-nums">{analytics.lifeScore.total}</span>
+          <span className="font-display text-3xl font-extrabold tabular-nums">{analytics.lifeScore.total}</span>
           <span className="text-[11px] text-[var(--text-muted)]">Life score</span>
         </ProgressRing>
 
@@ -262,24 +265,24 @@ export function InsightsPage() {
         <div className="h-[260px] w-full">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={analytics.series}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="label" stroke="var(--text-muted)" fontSize={11} />
-              <YAxis stroke="var(--text-muted)" fontSize={11} />
-              <Tooltip />
+              <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--border)" />
+              <XAxis dataKey="label" stroke="var(--text-muted)" fontSize={11} axisLine={false} tickLine={false} />
+              <YAxis stroke="var(--text-muted)" fontSize={11} axisLine={false} tickLine={false} width={32} />
+              <Tooltip content={<GlassTooltip />} />
               <Line
                 type="monotone"
                 dataKey="habits"
                 name="Habits %"
-                stroke="var(--accent-habits)"
-                strokeWidth={2}
+                stroke="#10B981"
+                strokeWidth={2.5}
                 dot={false}
               />
               <Line
                 type="monotone"
                 dataKey="focusMin"
                 name="Focus min"
-                stroke="var(--accent-tasks)"
-                strokeWidth={2}
+                stroke="#818CF8"
+                strokeWidth={2.5}
                 dot={false}
               />
             </LineChart>

@@ -289,6 +289,7 @@ export function QuickAddModal() {
             <RatingPicker
               value={mood}
               onChange={setMood}
+              moodFaces
               labels={['Low', 'Down', 'Okay', 'Good', 'Great']}
             />
           </div>

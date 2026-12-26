@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { motion } from 'framer-motion';
 import {
   DndContext,
   closestCenter,
@@ -282,12 +283,13 @@ function SortableHabitCard({
             <GripVertical className="h-4 w-4" />
           </button>
 
-          {/* Tactile completion toggle */}
-          <button
+          {/* Tactile spring-animated completion toggle */}
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.86 }}
             onClick={() => onToggleDate(today)}
             aria-label={`Toggle ${habit.name}`}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 transition-all duration-150 active:scale-90 cursor-pointer"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 transition-all duration-150 cursor-pointer"
             style={
               isSlipped
                 ? {
@@ -324,7 +326,7 @@ function SortableHabitCard({
             ) : habit.target_count > 1 ? (
               <span className="text-xs font-bold tabular-nums">+1</span>
             ) : null}
-          </button>
+          </motion.button>
 
           {/* Name, meta, stepper & progress bar */}
           <div className="flex-1 min-w-0 space-y-1">
@@ -784,7 +786,7 @@ export function HabitsPage() {
             Build daily momentum and protect your streaks. Click any dot to backfill a day.
           </p>
         </div>
-        <Button onClick={openCreateModal} style={{ backgroundColor: 'var(--accent-habits)' }}>
+        <Button onClick={openCreateModal} className="bg-[image:var(--grad-habits)] shadow-[0_6px_20px_-6px_rgba(16,185,129,0.55)]">
           <Plus className="h-4 w-4" /> New habit
         </Button>
       </div>
@@ -806,9 +808,11 @@ export function HabitsPage() {
                 <ProgressRing
                   value={summary.pct}
                   max={100}
-                  size={96}
+                  size={100}
                   strokeWidth={9}
-                  color="var(--accent-habits)"
+                  color="#10B981"
+                  gradientTo="#14B8A6"
+                  glow
                   label="Today's habit completion"
                 />
                 <div>

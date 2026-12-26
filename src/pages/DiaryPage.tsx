@@ -518,7 +518,7 @@ export function DiaryPage() {
 
           {/* Rich Text Toolbar */}
           {editor && (
-            <div className="flex flex-wrap items-center gap-0.5 border-y border-[var(--border)] py-1.5 no-print">
+            <div className="flex flex-wrap items-center gap-0.5 sticky top-16 z-10 rounded-[14px] border border-[var(--border)] bg-[var(--glass-strong)] backdrop-blur-xl px-2 py-1.5 no-print">
               <ToolbarBtn label="Bold" active={editor.isActive('bold')} onClick={() => editor.chain().focus().toggleBold().run()}>
                 <Bold className="h-4 w-4" />
               </ToolbarBtn>
@@ -589,13 +589,14 @@ export function DiaryPage() {
 
           {/* Mood & status footer */}
           <div className="pt-2 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
-            <div className="w-[240px] no-print">
+            <div className="w-[260px] no-print">
               <RatingPicker
                 value={mood}
                 onChange={(m) => {
                   setMood(m);
                   if (editor) scheduleSave(title, editor.getJSON(), editor.getText(), m, tags, videoUrl);
                 }}
+                moodFaces
                 labels={MOOD_EMOJIS}
                 color="var(--accent-diary)"
               />
@@ -662,8 +663,8 @@ export function DiaryPage() {
                         <span className="absolute bottom-1 flex gap-0.5">
                           {hasEntry && (
                             <span
-                              className={`h-1 w-1 rounded-full ${
-                                selected ? 'bg-white' : 'bg-[var(--accent-diary)]'
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                selected ? 'bg-white' : 'bg-rose-400 shadow-[0_0_6px_rgba(244,63,94,0.85)]'
                               }`}
                             />
                           )}

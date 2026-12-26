@@ -2,6 +2,7 @@ import React from 'react';
 import { Flame } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/primitives';
+import { MoodFace } from '@/components/ui/MoodFace';
 
 export function EmptyState({
   icon,
@@ -71,11 +72,13 @@ export function RatingPicker({
   onChange,
   labels,
   color = 'var(--accent-wellness)',
+  moodFaces = false,
 }: {
   value: number;
   onChange: (v: 1 | 2 | 3 | 4 | 5) => void;
   labels?: string[];
   color?: string;
+  moodFaces?: boolean;
 }) {
   const items = [1, 2, 3, 4, 5] as const;
   return (
@@ -90,14 +93,18 @@ export function RatingPicker({
             aria-label={labels ? labels[n - 1] : `Rating ${n} of 5`}
             aria-pressed={selected}
             className={cn(
-              'flex flex-1 flex-col items-center justify-center rounded-[14px] border min-h-[46px] text-sm font-semibold tabular-nums transition-all cursor-pointer',
+              'flex flex-1 flex-col items-center justify-center gap-1 rounded-[16px] border min-h-[50px] text-sm font-semibold tabular-nums transition-all active:scale-[0.96] cursor-pointer',
               selected
-                ? 'border-transparent text-white shadow-xs scale-[1.03]'
-                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:bg-[var(--surface-alt)]',
+                ? 'border-transparent text-white shadow-sm'
+                : 'border-[var(--border)] bg-[var(--surface-alt)]/60 text-[var(--text-muted)] hover:bg-[var(--surface-alt)]',
             )}
             style={selected ? { backgroundColor: color } : undefined}
           >
-            <span>{labels ? labels[n - 1] : n}</span>
+            {moodFaces ? (
+              <MoodFace level={n} size={26} active={selected} />
+            ) : (
+              <span>{labels ? labels[n - 1] : n}</span>
+            )}
           </button>
         );
       })}

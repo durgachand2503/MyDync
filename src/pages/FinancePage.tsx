@@ -23,7 +23,9 @@ import {
   Bar,
   XAxis,
   YAxis,
+  CartesianGrid,
 } from 'recharts';
+import { GlassTooltip } from '@/components/charts/GlassTooltip';
 import { useAuth } from '@/app/AuthContext';
 import { useUserData } from '@/app/useUserData';
 import {
@@ -421,7 +423,7 @@ export function FinancePage() {
           <Button variant="secondary" size="sm" onClick={openBudgetModal}>
             Set budget
           </Button>
-          <Button onClick={() => openTxModal()} style={{ backgroundColor: 'var(--accent-finance)' }}>
+          <Button onClick={() => openTxModal()} className="bg-[image:var(--grad-finance)] shadow-[0_6px_20px_-6px_rgba(245,158,11,0.55)]">
             <Plus className="h-4 w-4" /> Log entry
           </Button>
         </div>
@@ -447,26 +449,46 @@ export function FinancePage() {
 
       {/* Top stats + Overall budget hero bar */}
       <Card className="p-5 space-y-4">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div>
-            <p className="text-xs text-[var(--text-muted)]">Spent</p>
-            <p className="text-2xl font-bold tabular-nums mt-0.5">{formatMoney(summary.spent, currency)}</p>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div className="rounded-[18px] bg-[var(--surface-alt)]/65 border border-[var(--border)] p-4 space-y-2">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-[10px] bg-amber-500/15 text-amber-400">
+              <Wallet className="h-4 w-4" />
+            </span>
+            <div>
+              <p className="text-[11px] font-medium text-[var(--text-muted)]">Spent</p>
+              <p className="font-display text-xl sm:text-2xl font-bold tabular-nums mt-0.5">{formatMoney(summary.spent, currency)}</p>
+            </div>
           </div>
-          <div>
-            <p className="text-xs text-[var(--text-muted)]">Saved</p>
-            <p className="text-2xl font-bold tabular-nums mt-0.5 text-[var(--accent-habits)]">
-              {formatMoney(summary.saved, currency)}
-            </p>
+          <div className="rounded-[18px] bg-[var(--surface-alt)]/65 border border-[var(--border)] p-4 space-y-2">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-[10px] bg-emerald-500/15 text-emerald-400">
+              <PiggyBank className="h-4 w-4" />
+            </span>
+            <div>
+              <p className="text-[11px] font-medium text-[var(--text-muted)]">Saved</p>
+              <p className="font-display text-xl sm:text-2xl font-bold tabular-nums mt-0.5 text-[var(--accent-habits)]">
+                {formatMoney(summary.saved, currency)}
+              </p>
+            </div>
           </div>
-          <div>
-            <p className="text-xs text-[var(--text-muted)]">Remaining</p>
-            <p className="text-2xl font-bold tabular-nums mt-0.5">
-              {summary.budgetMinor > 0 ? formatMoney(summary.remainingMinor, currency) : '—'}
-            </p>
+          <div className="rounded-[18px] bg-[var(--surface-alt)]/65 border border-[var(--border)] p-4 space-y-2">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-[10px] bg-sky-500/15 text-sky-400">
+              <ArrowDown className="h-4 w-4" />
+            </span>
+            <div>
+              <p className="text-[11px] font-medium text-[var(--text-muted)]">Remaining</p>
+              <p className="font-display text-xl sm:text-2xl font-bold tabular-nums mt-0.5">
+                {summary.budgetMinor > 0 ? formatMoney(summary.remainingMinor, currency) : '—'}
+              </p>
+            </div>
           </div>
-          <div>
-            <p className="text-xs text-[var(--text-muted)]">Savings ratio</p>
-            <p className="text-2xl font-bold tabular-nums mt-0.5">{summary.ratioPct}%</p>
+          <div className="rounded-[18px] bg-[var(--surface-alt)]/65 border border-[var(--border)] p-4 space-y-2">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-[10px] bg-violet-500/15 text-violet-400">
+              <ArrowUp className="h-4 w-4" />
+            </span>
+            <div>
+              <p className="text-[11px] font-medium text-[var(--text-muted)]">Savings ratio</p>
+              <p className="font-display text-xl sm:text-2xl font-bold tabular-nums mt-0.5">{summary.ratioPct}%</p>
+            </div>
           </div>
         </div>
 
@@ -532,15 +554,23 @@ export function FinancePage() {
                       data={summary.donut}
                       dataKey="value"
                       nameKey="name"
-                      innerRadius={52}
-                      outerRadius={80}
-                      paddingAngle={2}
+                      innerRadius={56}
+                      outerRadius={82}
+                      paddingAngle={4}
+                      cornerRadius={6}
+                      stroke="none"
                     >
                       {summary.donut.map((entry) => (
                         <Cell key={entry.id} fill={entry.color} />
                       ))}
                     </Pie>
-                    <Tooltip />
+                    <Tooltip
+                      content={
+                        <GlassTooltip
+                          valueFormatter={(v) => `${currency === 'INR' ? '₹' : `${currency} `}${Number(v).toLocaleString()}`}
+                        />
+                      }
+                    />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
@@ -574,10 +604,24 @@ export function FinancePage() {
             <div className="h-[210px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={summary.dailyBars}>
-                  <XAxis dataKey="day" stroke="var(--text-muted)" fontSize={12} />
-                  <YAxis stroke="var(--text-muted)" fontSize={12} />
-                  <Tooltip />
-                  <Bar dataKey="amount" fill="var(--accent-finance)" radius={[6, 6, 0, 0]} />
+                  <defs>
+                    <linearGradient id="finBarGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#F59E0B" />
+                      <stop offset="100%" stopColor="#F97316" stopOpacity={0.68} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis dataKey="day" stroke="var(--text-muted)" fontSize={11} axisLine={false} tickLine={false} />
+                  <YAxis stroke="var(--text-muted)" fontSize={11} axisLine={false} tickLine={false} width={44} />
+                  <Tooltip
+                    cursor={{ fill: 'var(--surface-alt)', opacity: 0.45 }}
+                    content={
+                      <GlassTooltip
+                        valueFormatter={(v) => `${currency === 'INR' ? '₹' : `${currency} `}${Number(v).toLocaleString()}`}
+                      />
+                    }
+                  />
+                  <Bar dataKey="amount" name="Spent" fill="url(#finBarGrad)" radius={[10, 10, 4, 4]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -755,6 +799,24 @@ export function FinancePage() {
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
             </Select>
+            <button
+              type="button"
+              onClick={() => toggleSort('date')}
+              className={`rounded-[10px] border border-[var(--border)] px-2.5 h-9 text-xs font-medium cursor-pointer ${
+                sortBy === 'date' ? 'bg-[var(--surface-alt)] text-[var(--text)]' : 'text-[var(--text-muted)]'
+              }`}
+            >
+              Date <SortIcon col="date" />
+            </button>
+            <button
+              type="button"
+              onClick={() => toggleSort('amount')}
+              className={`rounded-[10px] border border-[var(--border)] px-2.5 h-9 text-xs font-medium cursor-pointer ${
+                sortBy === 'amount' ? 'bg-[var(--surface-alt)] text-[var(--text)]' : 'text-[var(--text-muted)]'
+              }`}
+            >
+              Amount <SortIcon col="amount" />
+            </button>
           </div>
         </div>
 
@@ -773,88 +835,84 @@ export function FinancePage() {
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-[var(--border)] text-left text-xs text-[var(--text-muted)]">
-                  <th className="py-2 pr-3 font-medium">
-                    <button
-                      type="button"
-                      onClick={() => toggleSort('date')}
-                      className="hover:text-[var(--text)] cursor-pointer"
-                    >
-                      Date <SortIcon col="date" />
-                    </button>
-                  </th>
-                  <th className="py-2 pr-3 font-medium">Category</th>
-                  <th className="py-2 pr-3 font-medium">Note</th>
-                  <th className="py-2 text-right font-medium">
-                    <button
-                      type="button"
-                      onClick={() => toggleSort('amount')}
-                      className="hover:text-[var(--text)] cursor-pointer"
-                    >
-                      Amount <SortIcon col="amount" />
-                    </button>
-                  </th>
-                  <th className="py-2 w-20" />
-                </tr>
-              </thead>
-              <tbody>
-                {visibleTxs.map((tx) => {
-                  const cat = categories.find((c) => c.id === tx.category_id);
-                  return (
-                    <tr key={tx.id} className="border-b border-[var(--border)] last:border-0">
-                      <td className="py-2.5 pr-3 tabular-nums text-[var(--text-muted)] whitespace-nowrap">
-                        {tx.occurred_on}
-                      </td>
-                      <td className="py-2.5 pr-3 font-medium whitespace-nowrap">
-                        <span className="inline-flex items-center gap-2">
-                          <span
-                            className="h-2.5 w-2.5 rounded-full shrink-0"
-                            style={{ backgroundColor: cat?.color ?? (tx.type === 'savings' ? '#2FB67C' : '#F2A33A') }}
-                          />
-                          {cat?.name ?? (tx.type === 'savings' ? 'Savings' : 'Expense')}
-                        </span>
-                      </td>
-                      <td className="py-2.5 pr-3 text-[var(--text-muted)]">{tx.note || '—'}</td>
-                      <td
-                        className="py-2.5 text-right font-semibold tabular-nums whitespace-nowrap"
-                        style={{ color: tx.type === 'savings' ? 'var(--accent-habits)' : 'var(--text)' }}
-                      >
-                        {tx.type === 'savings' ? '+' : '−'}
-                        {formatMoney(tx.amount_minor, currency)}
-                      </td>
-                      <td className="py-2.5 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          aria-label="Edit transaction"
-                          onClick={() => openEditTxModal(tx)}
-                          className="p-1.5 rounded-full text-[var(--text-muted)] hover:text-[var(--primary)] cursor-pointer"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Delete transaction"
-                          onClick={() => {
-                            void softDeleteAndQueue('transactions', tx.id);
-                            pushToast({
-                              title: 'Transaction deleted',
-                              undoLabel: 'Undo',
-                              onUndo: () => void restoreSoftDeleted('transactions', tx.id),
-                            });
+          <div className="space-y-4">
+            {Array.from(
+              visibleTxs.reduce((map, tx) => {
+                const list = map.get(tx.occurred_on) ?? [];
+                list.push(tx);
+                map.set(tx.occurred_on, list);
+                return map;
+              }, new Map<string, Transaction[]>()),
+            ).map(([dateKey, items]) => (
+              <div key={dateKey} className="space-y-1.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] px-1 tabular-nums">
+                  {dateKey === today ? `Today · ${dateKey}` : dateKey}
+                </p>
+                <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface-alt)]/30 divide-y divide-[var(--border)] overflow-hidden">
+                  {items.map((tx) => {
+                    const cat = categories.find((c) => c.id === tx.category_id);
+                    const iconColor = cat?.color ?? (tx.type === 'savings' ? '#10B981' : '#F59E0B');
+                    return (
+                      <div key={tx.id} className="flex items-center gap-3 px-3.5 py-2.5 hover:bg-[var(--surface-alt)]/60 transition-colors">
+                        <span
+                          className="flex h-9 w-9 items-center justify-center rounded-full shrink-0"
+                          style={{
+                            backgroundColor: `color-mix(in srgb, ${iconColor} 16%, transparent)`,
+                            color: iconColor,
                           }}
-                          className="p-1.5 rounded-full text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                          {tx.type === 'savings' ? (
+                            <PiggyBank className="h-4 w-4" />
+                          ) : (
+                            <Wallet className="h-4 w-4" />
+                          )}
+                        </span>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-semibold truncate">
+                            {cat?.name ?? (tx.type === 'savings' ? 'Savings' : 'Expense')}
+                          </p>
+                          <p className="text-xs text-[var(--text-muted)] truncate">
+                            {tx.note || (tx.type === 'savings' ? 'Savings deposit' : 'Expense')}
+                          </p>
+                        </div>
+                        <span
+                          className="font-display text-sm font-bold tabular-nums whitespace-nowrap"
+                          style={{ color: tx.type === 'savings' ? 'var(--accent-habits)' : 'var(--text)' }}
+                        >
+                          {tx.type === 'savings' ? '+' : '−'}
+                          {formatMoney(tx.amount_minor, currency)}
+                        </span>
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          <button
+                            type="button"
+                            aria-label="Edit transaction"
+                            onClick={() => openEditTxModal(tx)}
+                            className="p-2 rounded-full text-[var(--text-muted)] hover:text-[var(--primary)] hover:bg-[var(--surface)] cursor-pointer"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Delete transaction"
+                            onClick={() => {
+                              void softDeleteAndQueue('transactions', tx.id);
+                              pushToast({
+                                title: 'Transaction deleted',
+                                undoLabel: 'Undo',
+                                onUndo: () => void restoreSoftDeleted('transactions', tx.id),
+                              });
+                            }}
+                            className="p-2 rounded-full text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--danger-soft)] cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </Card>

@@ -47,7 +47,9 @@ import {
   XAxis,
   YAxis,
   Tooltip,
+  CartesianGrid,
 } from 'recharts';
+import { GlassTooltip } from '@/components/charts/GlassTooltip';
 import { useAuth } from '@/app/AuthContext';
 import { useUserData } from '@/app/useUserData';
 import {
@@ -324,7 +326,7 @@ export function TasksFocusPage() {
         <SegmentedControl
           value={tab}
           onChange={handleTabChange}
-          accent="var(--accent-tasks)"
+          layoutId="tasks-focus-tabs"
           options={[
             { value: 'tasks', label: 'Tasks' },
             { value: 'focus', label: 'Focus timer' },
@@ -1054,25 +1056,43 @@ function FocusTab() {
         </div>
       )}
 
-      <ProgressRing
-        value={timer.mode === 'stopwatch' ? elapsed % 3600 : elapsed}
-        max={timer.mode === 'stopwatch' ? 3600 : Math.max(1, planned)}
-        size={fullscreen ? 280 : 220}
-        strokeWidth={fullscreen ? 14 : 12}
-        color={timer.phase === 'focus' ? 'var(--accent-tasks)' : 'var(--accent-habits)'}
-        label="Focus timer"
-      >
-        <span
-          className={`font-bold tracking-tight tabular-nums leading-none ${
-            fullscreen ? 'text-[3.5rem]' : 'text-[2.75rem]'
-          }`}
+      <div className="relative flex items-center justify-center">
+        {timer.running && (
+          <div
+            aria-hidden="true"
+            className="animate-focus-pulse pointer-events-none absolute rounded-full blur-3xl"
+            style={{
+              width: fullscreen ? 320 : 250,
+              height: fullscreen ? 320 : 250,
+              background:
+                timer.phase === 'focus'
+                  ? 'radial-gradient(circle, rgba(99,102,241,0.45), rgba(139,92,246,0.12) 70%, transparent)'
+                  : 'radial-gradient(circle, rgba(16,185,129,0.4), rgba(20,184,166,0.1) 70%, transparent)',
+            }}
+          />
+        )}
+        <ProgressRing
+          value={timer.mode === 'stopwatch' ? elapsed % 3600 : elapsed}
+          max={timer.mode === 'stopwatch' ? 3600 : Math.max(1, planned)}
+          size={fullscreen ? 290 : 236}
+          strokeWidth={fullscreen ? 14 : 12}
+          color={timer.phase === 'focus' ? '#6366F1' : '#10B981'}
+          gradientTo={timer.phase === 'focus' ? '#8B5CF6' : '#14B8A6'}
+          glow
+          label="Focus timer"
         >
-          {formatTimerSec(displaySec)}
-        </span>
-        <span className="text-xs text-[var(--text-muted)] mt-2 capitalize">
-          {timer.mode === 'stopwatch' ? 'Elapsed' : `Cycle ${timer.cycle} · ${timer.phase.replace('_', ' ')}`}
-        </span>
-      </ProgressRing>
+          <span
+            className={`font-display font-extrabold tracking-tight tabular-nums leading-none ${
+              fullscreen ? 'text-[3.75rem]' : 'text-[2.9rem]'
+            }`}
+          >
+            {formatTimerSec(displaySec)}
+          </span>
+          <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] mt-2.5">
+            {timer.mode === 'stopwatch' ? 'Elapsed' : `Cycle ${timer.cycle} · ${timer.phase.replace('_', ' ')}`}
+          </span>
+        </ProgressRing>
+      </div>
 
       <div className="flex flex-wrap items-center justify-center gap-2.5">
         <Button size="lg" onClick={() => (timer.running ? timer.pause() : timer.start())}>
@@ -1364,10 +1384,20 @@ function StudyStatsTab() {
         <div className="h-[240px] w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data.daily}>
-              <XAxis dataKey="date" stroke="var(--text-muted)" fontSize={12} />
-              <YAxis stroke="var(--text-muted)" fontSize={12} />
-              <Tooltip />
-              <Bar dataKey="minutes" fill="var(--accent-tasks)" radius={[8, 8, 0, 0]} />
+              <defs>
+                <linearGradient id="focusBarGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#8B5CF6" />
+                  <stop offset="100%" stopColor="#6366F1" stopOpacity={0.75} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--border)" />
+              <XAxis dataKey="date" stroke="var(--text-muted)" fontSize={11} axisLine={false} tickLine={false} />
+              <YAxis stroke="var(--text-muted)" fontSize={11} axisLine={false} tickLine={false} width={32} />
+              <Tooltip
+                cursor={{ fill: 'var(--surface-alt)', opacity: 0.45 }}
+                content={<GlassTooltip valueFormatter={(v) => `${v} min`} />}
+              />
+              <Bar dataKey="minutes" name="Focus" fill="url(#focusBarGrad)" radius={[10, 10, 4, 4]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
