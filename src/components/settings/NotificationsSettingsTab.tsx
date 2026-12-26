@@ -4,6 +4,7 @@ import {
   Bell,
   BellOff,
   BellRing,
+  BookOpen,
   Check,
   CheckSquare,
   Clock,
@@ -44,6 +45,7 @@ const TOPICS: TopicMeta[] = [
   { key: 'tasks', label: 'Task due alerts', description: 'Heads up when tasks are due soon or overdue', icon: CheckSquare, color: 'var(--accent-tasks)' },
   { key: 'focus', label: 'Focus timer phases', description: 'Alert when a Pomodoro or break finishes', icon: Timer, color: 'var(--primary)' },
   { key: 'mood', label: 'Daily mood check-in', description: 'One quiet prompt to log mood & energy', icon: SmilePlus, color: 'var(--accent-wellness)' },
+  { key: 'diary', label: 'Diary reflection', description: 'Gentle evening prompt to journal your day', icon: BookOpen, color: 'var(--accent-diary)' },
   { key: 'budget', label: 'Budget alerts', description: 'Warn at 80% and 100% of monthly spend limits', icon: Wallet, color: 'var(--accent-finance)' },
   { key: 'weekly_review', label: 'Weekly review', description: 'Sunday evening summary & report card prompt', icon: Sparkles, color: 'var(--primary)' },
 ];

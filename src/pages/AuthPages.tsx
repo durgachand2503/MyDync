@@ -64,12 +64,16 @@ function GoogleButton({ onClick, disabled }: { onClick: () => void; disabled?: b
 }
 
 export function LoginPage() {
-  const { signInWithEmail, signInWithGoogle, enterLocalPreview } = useAuth();
+  const { userId, signInWithEmail, signInWithGoogle, enterLocalPreview } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (userId) navigate('/', { replace: true });
+  }, [userId, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -176,7 +180,7 @@ export function LoginPage() {
 }
 
 export function SignupPage() {
-  const { signUpWithEmail, signInWithGoogle, enterLocalPreview } = useAuth();
+  const { userId, signUpWithEmail, signInWithGoogle, enterLocalPreview } = useAuth();
   const navigate = useNavigate();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -184,6 +188,10 @@ export function SignupPage() {
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (userId) navigate('/', { replace: true });
+  }, [userId, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -289,12 +297,15 @@ export function ForgotPasswordPage() {
   const { sendPasswordReset } = useAuth();
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setSending(true);
     const res = await sendPasswordReset(email);
+    setSending(false);
     if (res.error) setError(res.error);
     else setSent(true);
   };
@@ -302,14 +313,23 @@ export function ForgotPasswordPage() {
   return (
     <AuthCardLayout
       title="Reset password"
-      subtitle="We'll email you a link to set a new password."
+      subtitle="We'll email you a secure link to set a new password."
     >
       {sent ? (
         <div className="text-center space-y-3">
-          <p className="text-sm">If an account exists for {email}, a reset link is on its way.</p>
-          <Link to="/login" className="text-sm text-[var(--primary)] hover:underline">
-            Back to sign in
-          </Link>
+          <p className="text-sm font-medium">Check your inbox</p>
+          <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+            If an account exists for <strong>{email.trim()}</strong>, a password reset link has been
+            sent. Check your Spam/Junk folder if you don&apos;t see it within a minute.
+          </p>
+          <div className="flex flex-col gap-2 pt-1">
+            <Button variant="secondary" size="sm" onClick={() => setSent(false)}>
+              Send again
+            </Button>
+            <Link to="/login" className="text-sm text-[var(--primary)] hover:underline">
+              Back to sign in
+            </Link>
+          </div>
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-3.5">
@@ -319,14 +339,15 @@ export function ForgotPasswordPage() {
               id="fp-email"
               type="email"
               required
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
             />
           </div>
           {error && <p className="text-xs text-[var(--danger)]">{error}</p>}
-          <Button type="submit" className="w-full" disabled={!isSupabaseConfigured}>
-            Send reset link
+          <Button type="submit" className="w-full" disabled={sending || !isSupabaseConfigured}>
+            {sending ? 'Sending link...' : 'Send reset link'}
           </Button>
           <div className="text-center">
             <Link to="/login" className="text-xs text-[var(--primary)] hover:underline">

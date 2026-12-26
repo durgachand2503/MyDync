@@ -60,6 +60,7 @@ import { ProgressRing } from '@/components/charts/ProgressRing';
 import { clearPinSession, hasConfiguredPin, PIN_HASH_KEY } from '@/components/ui/PinGate';
 import { ThemesSettingsTab } from '@/components/settings/ThemesSettingsTab';
 import { NotificationsSettingsTab } from '@/components/settings/NotificationsSettingsTab';
+import { DevicePermissionsCard } from '@/components/settings/DevicePermissionsCard';
 import { THEMES } from '@/themes/themes';
 
 type SettingsTab =
@@ -124,7 +125,7 @@ function getNotifPermission(): NotificationPermission | 'unsupported' {
 }
 
 export function SettingsPage() {
-  const { userId, email, isLocalPreview, refreshProfile, signOut } = useAuth();
+  const { userId, email, isLocalPreview, refreshProfile, signOut, sendPasswordReset } = useAuth();
   const { profile, settings, categories, subjects, transactions, tasks, focusSessions, habits } =
     useUserData();
   const {
@@ -210,6 +211,7 @@ export function SettingsPage() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deleting, setDeleting] = useState(false);
+  const [sendingReset, setSendingReset] = useState(false);
 
   // Backup preview state
   const [pendingImport, setPendingImport] = useState<{
@@ -1571,6 +1573,41 @@ export function SettingsPage() {
 
           {activeTab === 'security' && (
             <div className="space-y-5">
+              {!isLocalPreview && email && (
+                <Card className="p-6 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-base font-semibold">Password & sign-in</h2>
+                      <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                        Send a reset link to <strong className="text-[var(--text)]">{email}</strong> to
+                        change your password (or set one for Android APK sign-in).
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={sendingReset || !isSupabaseConfigured}
+                      onClick={async () => {
+                        setSendingReset(true);
+                        const res = await sendPasswordReset(email);
+                        setSendingReset(false);
+                        if (res.error) {
+                          pushToast({ title: res.error, variant: 'danger' });
+                        } else {
+                          pushToast({
+                            title: 'Reset email sent',
+                            description: `Check ${email} (and spam folder).`,
+                            variant: 'success',
+                          });
+                        }
+                      }}
+                    >
+                      {sendingReset ? 'Sending...' : 'Send reset email'}
+                    </Button>
+                  </div>
+                </Card>
+              )}
+
               <Card className="p-6 space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -1607,6 +1644,8 @@ export function SettingsPage() {
                   )}
                 </form>
               </Card>
+
+              <DevicePermissionsCard />
 
               <Card className="p-6 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 text-sm">

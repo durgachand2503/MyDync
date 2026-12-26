@@ -8,6 +8,7 @@ export type NotificationTopic =
   | 'tasks'
   | 'focus'
   | 'mood'
+  | 'diary'
   | 'budget'
   | 'weekly_review'
   | 'system';
@@ -36,7 +37,15 @@ export function isWithinQuietHours(
 interface MyDyncNativeBridge {
   canNotify?: () => boolean;
   requestPermission?: () => void;
+  requestPermissionByType?: (type: 'notifications' | 'calendar' | 'location') => void;
+  getPermissionStatuses?: () => string;
   notify?: (title: string, body: string) => boolean;
+  updateSessionNotification?: (
+    title: string,
+    subtitle: string,
+    endEpochMs: number,
+    isRunning: boolean,
+  ) => void;
 }
 
 function getNativeBridge(): MyDyncNativeBridge | null {
@@ -341,6 +350,17 @@ export function evaluateReminders(input: ReminderEvaluationInput): EvaluatedRemi
       title: 'Weekly review is ready',
       body: 'Open Insights to check your trends and download your Weekly Report PNG.',
       route: '/insights',
+    });
+  }
+
+  // 7. Evening Diary reflection reminder (after 8:30 PM if not written today)
+  if (isEnabled('diary') && curMin >= 20 * 60 + 30) {
+    out.push({
+      dedupeKey: `diary-${today}`,
+      topic: 'diary',
+      title: 'Evening diary reflection',
+      body: 'Take 2 minutes to capture today in your MyDync Diary.',
+      route: '/diary',
     });
   }
 

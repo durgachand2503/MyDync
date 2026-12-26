@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Bell,
   BellOff,
+  BookOpen,
   CheckCheck,
   CheckSquare,
   Clock,
@@ -31,6 +32,7 @@ const TOPIC_META: Record<
   tasks: { icon: CheckSquare, color: 'var(--accent-tasks)', label: 'Tasks' },
   focus: { icon: Timer, color: 'var(--primary)', label: 'Focus' },
   mood: { icon: SmilePlus, color: 'var(--accent-wellness)', label: 'Mood' },
+  diary: { icon: BookOpen, color: 'var(--accent-diary)', label: 'Diary' },
   budget: { icon: Wallet, color: 'var(--accent-finance)', label: 'Finance' },
   weekly_review: { icon: Sparkles, color: 'var(--primary)', label: 'Insights' },
   system: { icon: Bell, color: 'var(--primary)', label: 'System' },

@@ -4,4 +4,5 @@
     <string name="title_activity_main">MyDync</string>
     <string name="package_name">com.mydync.app</string>
     <string name="custom_url_scheme">com.mydync.app</string>
+    <string name="widget_description">Track your Life Score, habits, water, and open tasks straight from your home screen.</string>
 </resources>

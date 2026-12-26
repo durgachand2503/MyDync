@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -253,6 +253,7 @@ export function DashboardPage() {
       todaySleep,
       latestMood: todayMoods[0] ?? null,
       upcomingTasks: openTasks.slice(0, 4),
+      openTaskCount: openTasks.length,
       spentToday,
       spentMonth,
       monthBudget,
@@ -309,6 +310,45 @@ export function DashboardPage() {
   });
 
   const scoreValue = stats.lifeScore.components.length > 0 ? stats.lifeScore.total : 0;
+
+  // Push live summary snapshot to Android home-screen widget when inside APK
+  useEffect(() => {
+    const native = (
+      window as unknown as {
+        MyDyncNative?: {
+          updateWidget?: (
+            score: string,
+            habits: string,
+            water: string,
+            tasks: string,
+            date: string,
+          ) => void;
+        };
+      }
+    ).MyDyncNative;
+    if (!native?.updateWidget) return;
+
+    const doneHabits = stats.scheduledToday.filter((h) => {
+      const log = stats.todayLogByHabit.get(h.id);
+      return log?.status === 'done' || (log?.count ?? 0) >= h.target_count;
+    }).length;
+
+    native.updateWidget(
+      stats.lifeScore.components.length > 0 ? String(scoreValue) : '—',
+      `${doneHabits}/${stats.scheduledToday.length}`,
+      formatWater(stats.todayWaterMl, unit),
+      String(stats.openTaskCount),
+      new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }),
+    );
+  }, [
+    scoreValue,
+    stats.lifeScore.components.length,
+    stats.scheduledToday,
+    stats.todayLogByHabit,
+    stats.todayWaterMl,
+    stats.openTaskCount,
+    unit,
+  ]);
 
   return (
     <div className="space-y-5">

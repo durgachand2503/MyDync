@@ -289,6 +289,53 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [loadUserWorkspace]);
 
+  // Handle Google OAuth deep-link callback returned inside the Android APK
+  useEffect(() => {
+    const onDeepLink = (ev: Event) => {
+      const urlStr = (ev as CustomEvent<string>).detail;
+      if (!urlStr || !supabase) return;
+      void (async () => {
+        try {
+          const parsed = new URL(urlStr);
+          const code = parsed.searchParams.get('code');
+          if (code) {
+            const { error } = await supabase!.auth.exchangeCodeForSession(code);
+            if (error) {
+              useUIStore.getState().pushToast({
+                title: 'Google sign-in failed',
+                description: error.message,
+                variant: 'danger',
+              });
+            }
+            return;
+          }
+          const hash = parsed.hash.startsWith('#') ? parsed.hash.slice(1) : parsed.hash;
+          const hashParams = new URLSearchParams(hash);
+          const accessToken = hashParams.get('access_token');
+          const refreshToken = hashParams.get('refresh_token');
+          if (accessToken && refreshToken) {
+            const { error } = await supabase!.auth.setSession({
+              access_token: accessToken,
+              refresh_token: refreshToken,
+            });
+            if (error) {
+              useUIStore.getState().pushToast({
+                title: 'Google sign-in failed',
+                description: error.message,
+                variant: 'danger',
+              });
+            }
+          }
+        } catch {
+          // ignore malformed deep link
+        }
+      })();
+    };
+
+    window.addEventListener('mydync-oauth-callback', onDeepLink);
+    return () => window.removeEventListener('mydync-oauth-callback', onDeepLink);
+  }, []);
+
   // Start offline sync lifecycle when signed in to a Supabase account
   useEffect(() => {
     if (!userId || isLocalPreview) return;
@@ -319,6 +366,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signInWithGoogle = useCallback(async () => {
     if (!supabase) return { error: 'Supabase is not configured yet.' };
+    const native = (
+      window as unknown as {
+        MyDyncNative?: { openExternal?: (url: string) => void };
+      }
+    ).MyDyncNative;
+
+    if (native?.openExternal) {
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: 'com.mydync.app://auth/callback',
+          skipBrowserRedirect: true,
+        },
+      });
+      if (error || !data?.url) return { error: 'Could not start Google sign-in.' };
+      native.openExternal(data.url);
+      return {};
+    }
+
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
@@ -331,10 +397,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const sendPasswordReset = useCallback(async (addr: string) => {
     if (!supabase) return { error: 'Supabase is not configured yet.' };
-    const { error } = await supabase.auth.resetPasswordForEmail(addr, {
-      redirectTo: `${window.location.origin}/reset-password`,
-    });
-    if (error) return { error: 'Could not send reset email right now.' };
+    const cleanEmail = addr.trim().toLowerCase();
+    if (!cleanEmail) return { error: 'Please enter a valid email address.' };
+
+    // On native Capacitor WebView (`https://localhost`), omit `redirectTo` so Supabase
+    // automatically uses the production Site URL configured in Authentication settings.
+    const envOrigin = (import.meta.env.VITE_APP_URL as string | undefined)?.replace(/\/+$/, '');
+    const isLocalhostOrigin =
+      window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    const isNativeCapacitor = Boolean(
+      (window as unknown as { MyDyncNative?: unknown }).MyDyncNative,
+    );
+    const redirectOrigin = envOrigin || (!isNativeCapacitor && !isLocalhostOrigin ? window.location.origin : '');
+
+    const { error } = await supabase.auth.resetPasswordForEmail(
+      cleanEmail,
+      redirectOrigin ? { redirectTo: `${redirectOrigin}/reset-password` } : undefined,
+    );
+    if (error) {
+      const msg = error.message || '';
+      if (/rate limit/i.test(msg)) {
+        return { error: 'Too many requests — please wait a minute before trying again.' };
+      }
+      return { error: msg || 'Could not send reset email right now.' };
+    }
     return {};
   }, []);
 

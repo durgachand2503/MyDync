@@ -42,6 +42,7 @@ import { ThemeBackdrop } from '@/components/scene/ThemeBackdrop';
 import { QuickAddModal } from './QuickAddModal';
 import { CommandPalette } from './CommandPalette';
 import { NotificationCenter } from './NotificationCenter';
+import { SleepTimeBanner } from './SleepTimeBanner';
 import { ToastHost } from './ToastHost';
 import { PwaUpdateBanner } from './PwaUpdateBanner';
 import { PwaInstallBanner } from './PwaInstallBanner';
@@ -221,23 +222,88 @@ export function AppShell() {
     return () => window.removeEventListener('keydown', onKey);
   }, [openQuickAdd, setCommandOpen]);
 
-  // Global focus timer tab title updater & completion chime
+  // Handle navigation taps coming from Android home-screen widget buttons
   useEffect(() => {
+    const onWidgetNav = (ev: Event) => {
+      const route = (ev as CustomEvent<string>).detail;
+      if (typeof route === 'string' && route.startsWith('/')) {
+        navigate(route);
+      }
+    };
+    window.addEventListener('mydync-navigate', onWidgetNav);
+    return () => window.removeEventListener('mydync-navigate', onWidgetNav);
+  }, [navigate]);
+
+  // Global focus timer tab title updater, OnePlus Live Alert ongoing notification & completion chime
+  useEffect(() => {
+    let lastLiveRunning = false;
+    let lastLiveEndKey = 0;
+
+    const getNativeSessionFn = () =>
+      (
+        window as unknown as {
+          MyDyncNative?: {
+            updateSessionNotification?: (
+              title: string,
+              subtitle: string,
+              endEpochMs: number,
+              isRunning: boolean,
+            ) => void;
+          };
+        }
+      ).MyDyncNative?.updateSessionNotification;
+
     const interval = window.setInterval(() => {
       const t = useTimerStore.getState();
+      const updateLive = getNativeSessionFn();
+
       if (!t.running) {
         if (document.title !== 'MyDync') document.title = 'MyDync';
+        if (lastLiveRunning && updateLive) {
+          updateLive('', '', 0, false);
+          lastLiveRunning = false;
+          lastLiveEndKey = 0;
+        }
         return;
       }
+
       const elapsed = t.getElapsedSec();
       const planned = t.getPlannedSec();
       if (t.mode === 'stopwatch') {
         document.title = `${formatTimerSec(elapsed)} · Focus — MyDync`;
+        if (updateLive && !lastLiveRunning) {
+          const startEpochMs = Date.now() - Math.round(elapsed * 1000);
+          updateLive('Focus Stopwatch', 'Session in progress', startEpochMs, true);
+          lastLiveRunning = true;
+          lastLiveEndKey = startEpochMs;
+        }
       } else {
         const remaining = Math.max(0, planned - elapsed);
+        const phaseLabel =
+          t.phase === 'focus' ? 'Focus Session' : t.phase === 'short_break' ? 'Short Break' : 'Long Break';
         document.title = `${formatTimerSec(remaining)} · ${t.phase === 'focus' ? 'Focus' : 'Break'} — MyDync`;
+
+        if (updateLive) {
+          const endEpochMs = Date.now() + Math.round(remaining * 1000);
+          if (!lastLiveRunning || Math.abs(endEpochMs - lastLiveEndKey) > 4000) {
+            updateLive(
+              phaseLabel,
+              `Cycle ${t.cycle} · MyDync Live Alert`,
+              endEpochMs,
+              true,
+            );
+            lastLiveRunning = true;
+            lastLiveEndKey = endEpochMs;
+          }
+        }
+
         if (remaining <= 0) {
           t.pause();
+          if (updateLive) {
+            updateLive('', '', 0, false);
+            lastLiveRunning = false;
+            lastLiveEndKey = 0;
+          }
           const notifStore = useNotificationStore.getState();
           if (t.soundEnabled) playSoftChime(notifStore.schedule.chimeStyle);
           const msg =
@@ -611,6 +677,7 @@ export function AppShell() {
 
       <PwaUpdateBanner />
       <PwaInstallBanner />
+      <SleepTimeBanner />
 
       {/* Centered page content with smooth GPU route transition */}
       <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 md:px-6 pt-6 md:pt-8 pb-32 md:pb-14">

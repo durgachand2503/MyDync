@@ -620,16 +620,16 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
 
   return (
     <div className="space-y-4">
-      {/* View chips with live counts */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
+      {/* View chips with live counts — single sleek scrollable row on mobile */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden flex-1 min-w-0 pb-0.5">
           {(
             [
               ['today', `Today · ${counts.today}`],
               ['upcoming', `Upcoming · ${counts.upcoming}`],
               ['inbox', `Inbox · ${counts.inbox}`],
               ['all', `All · ${counts.all}`],
-              ['completed', `Completed · ${counts.completed}`],
+              ['completed', `Done · ${counts.completed}`],
             ] as Array<[TaskView, string]>
           ).map(([k, label]) => (
             <Chip
@@ -637,6 +637,7 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
               active={view === k}
               accent="var(--accent-tasks)"
               onClick={() => setView(k)}
+              className="shrink-0 whitespace-nowrap"
             >
               {label}
             </Chip>
@@ -644,31 +645,32 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
         </div>
 
         {view === 'completed' && counts.completed > 0 && (
-          <Button size="sm" variant="ghost" onClick={() => void handleClearCompleted()}>
-            <Trash2 className="h-3.5 w-3.5" /> Clear completed
+          <Button size="sm" variant="ghost" onClick={() => void handleClearCompleted()} className="shrink-0">
+            <Trash2 className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Clear completed</span>
           </Button>
         )}
       </div>
 
-      {/* Inline quick-add with natural language hint */}
-      <Card className="p-4 space-y-2.5">
-        <form onSubmit={handleAdd} className="flex flex-col sm:flex-row gap-2.5">
+      {/* Inline quick-add — symmetrical stacked grid on mobile, sleek single row on desktop */}
+      <Card className="p-3.5 sm:p-4 space-y-2.5">
+        <form onSubmit={handleAdd} className="flex flex-col sm:flex-row sm:items-center gap-2.5">
           <Input
             value={inlineTitle}
             onChange={(e) => setInlineTitle(e.target.value)}
             placeholder={
               view === 'inbox'
                 ? 'Brain-dump a task and press Enter...'
-                : 'Add task (try "Submit report tomorrow 5pm !high")...'
+                : 'Add task (e.g. "Report 5pm !high")...'
             }
-            className="flex-1"
+            className="w-full sm:flex-1 h-11 sm:h-10 text-sm"
           />
-          <div className="flex flex-wrap sm:flex-nowrap gap-2">
+          <div className="grid grid-cols-2 sm:flex sm:flex-nowrap gap-2 shrink-0">
             <Select
               aria-label="Priority"
               value={priority}
               onChange={(e) => setPriority(e.target.value as TaskPriority)}
-              className="w-[106px]"
+              className="w-full sm:w-[106px] h-10"
             >
               <option value="high">High</option>
               <option value="medium">Medium</option>
@@ -679,7 +681,7 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
               aria-label="Due date"
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
-              className="w-[146px]"
+              className="w-full sm:w-[146px] h-10"
             />
             <Select
               aria-label="Subject"
@@ -688,7 +690,7 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
                 if (e.target.value === '__new__') setNewSubjectOpen(true);
                 else setSubjectId(e.target.value);
               }}
-              className="w-[126px]"
+              className="w-full sm:w-[126px] h-10"
             >
               <option value="">No tag</option>
               {subjects.map((s) => (
@@ -696,7 +698,7 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
               ))}
               <option value="__new__">+ New tag</option>
             </Select>
-            <Button type="submit">
+            <Button type="submit" className="w-full sm:w-auto h-10 justify-center">
               <Plus className="h-4 w-4" /> Add
             </Button>
           </div>
@@ -716,16 +718,16 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
         )}
       </Card>
 
-      {/* Search & subject filter */}
+      {/* Search & subject filter — crisp edge-to-edge pair on mobile */}
       {tasks.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 min-w-[180px] max-w-[300px]">
+        <div className="grid grid-cols-[1fr_132px] sm:flex items-center gap-2">
+          <div className="relative min-w-0 sm:flex-1 sm:max-w-[300px]">
             <Search className="h-3.5 w-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search tasks..."
-              className="pl-8 h-9"
+              className="w-full pl-8 h-10"
             />
           </div>
           {subjects.length > 0 && (
@@ -733,7 +735,7 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
               aria-label="Filter by subject"
               value={subjectFilter}
               onChange={(e) => setSubjectFilter(e.target.value)}
-              className="w-[150px] h-9"
+              className="w-full sm:w-[150px] h-10"
             >
               <option value="">All subjects</option>
               {subjects.map((s) => (
@@ -746,8 +748,14 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
 
       {/* Sortable task list */}
       {filtered.length === 0 ? (
-        <Card className="p-8 text-center text-sm text-[var(--text-muted)]">
-          No tasks in this view.
+        <Card className="p-8 sm:p-10 text-center space-y-2">
+          <Sparkles className="h-5 w-5 mx-auto text-[var(--text-muted)] opacity-50" />
+          <p className="text-sm font-semibold text-[var(--text)]">No tasks in this view</p>
+          <p className="text-xs text-[var(--text-muted)]">
+            {view === 'today'
+              ? 'Add a task above to plan your day, or check Upcoming.'
+              : 'Try switching filters or clearing your search.'}
+          </p>
         </Card>
       ) : (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={(e) => void handleDragEnd(e)}>

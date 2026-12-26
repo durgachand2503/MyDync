@@ -58,7 +58,7 @@ function formatMinTo12h(totalMin: number): string {
 
 function formatHourShort(hour24: number): string {
   const h = hour24 % 12 === 0 ? 12 : hour24 % 12;
-  return `${h}${hour24 >= 12 ? 'p' : 'a'}`;
+  return `${h} ${hour24 >= 12 ? 'PM' : 'AM'}`;
 }
 
 function minToHHMM(totalMin: number): string {
@@ -600,7 +600,7 @@ export function SchedulePage({ embedded = false }: { embedded?: boolean }) {
               onClick={() => setCompactStart(false)}
               className="w-full mb-2.5 rounded-[10px] border border-dashed border-[var(--border)] bg-[var(--surface-alt)]/45 py-1.5 text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--primary)] cursor-pointer transition-colors"
             >
-              Show earlier hours (5a – {formatHourShort(effectiveStartHour - 1)})
+              Show earlier hours (5 AM – {formatHourShort(effectiveStartHour - 1)})
             </button>
           )}
           <div
@@ -623,7 +623,7 @@ export function SchedulePage({ embedded = false }: { embedded?: boolean }) {
                   className="absolute inset-x-0 flex items-start group"
                   style={{ top, height: HOUR_HEIGHT }}
                 >
-                  <span className="w-10 sm:w-16 shrink-0 -mt-2 text-[10px] sm:text-[11px] font-medium font-num text-[var(--text-muted)] select-none pr-1">
+                  <span className="w-12 sm:w-16 shrink-0 -mt-2 text-[10px] sm:text-[11px] font-medium font-num text-[var(--text-muted)] select-none pr-1 whitespace-nowrap">
                     <span className="sm:hidden">{formatHourShort(hour)}</span>
                     <span className="hidden sm:inline">{formatMinTo12h(hour * 60)}</span>
                   </span>
@@ -644,7 +644,7 @@ export function SchedulePage({ embedded = false }: { embedded?: boolean }) {
             {/* Drop Slot Preview when dragging from Unscheduled Queue */}
             {dropPreviewMin !== null && (
               <div
-                className="pointer-events-none absolute left-[44px] sm:left-[70px] right-0.5 sm:right-1 z-30 rounded-[12px] border-2 border-dashed border-[var(--primary)] bg-[var(--primary-soft)]/60 flex items-center px-3 text-xs font-bold text-[var(--primary)] font-num"
+                className="pointer-events-none absolute left-[52px] sm:left-[70px] right-0.5 sm:right-1 z-30 rounded-[12px] border-2 border-dashed border-[var(--primary)] bg-[var(--primary-soft)]/60 flex items-center px-3 text-xs font-bold text-[var(--primary)] font-num"
                 style={{
                   top: ((dropPreviewMin - visibleStartMin) / 60) * HOUR_HEIGHT + 2,
                   height: 44,
@@ -657,7 +657,7 @@ export function SchedulePage({ embedded = false }: { embedded?: boolean }) {
             {/* Current Time Indicator */}
             {nowLineTop !== null && nowMin >= visibleStartMin && (
               <div
-                className="pointer-events-none absolute left-9 sm:left-14 right-0 z-20 flex items-center"
+                className="pointer-events-none absolute left-11 sm:left-14 right-0 z-20 flex items-center"
                 style={{ top: ((nowMin - visibleStartMin) / 60) * HOUR_HEIGHT }}
               >
                 <span className="h-2.5 w-2.5 rounded-full bg-[var(--danger)] shadow-[0_0_8px_var(--danger)] shrink-0" />
@@ -684,7 +684,7 @@ export function SchedulePage({ embedded = false }: { embedded?: boolean }) {
                 <motion.div
                   key={block.id}
                   className={cn(
-                    'absolute left-[46px] sm:left-[70px] right-0.5 sm:right-1 rounded-[14px] border px-1.5 sm:px-2.5 py-1.5 sm:py-2 flex flex-col justify-between backdrop-blur-md transition-shadow touch-none overflow-hidden',
+                    'absolute left-[52px] sm:left-[70px] right-0.5 sm:right-1 rounded-[14px] border px-1.5 sm:px-2.5 py-1.5 sm:py-2 flex flex-col justify-between backdrop-blur-md transition-shadow touch-none overflow-hidden',
                     isMoving || isResizing
                       ? 'z-30 shadow-xl ring-2 ring-[var(--primary)]/60 opacity-95'
                       : 'z-10',
@@ -826,7 +826,7 @@ export function SchedulePage({ embedded = false }: { embedded?: boolean }) {
                 <div
                   key={`task-${task.id}`}
                   className={cn(
-                    'absolute left-[46px] sm:left-[70px] right-0.5 sm:right-1 rounded-[12px] border border-dashed px-1.5 sm:px-2.5 py-1.5 flex items-center justify-between gap-1.5 sm:gap-2 bg-[var(--surface)]/92 backdrop-blur-md transition-shadow touch-none overflow-hidden',
+                    'absolute left-[52px] sm:left-[70px] right-0.5 sm:right-1 rounded-[12px] border border-dashed px-1.5 sm:px-2.5 py-1.5 flex items-center justify-between gap-1.5 sm:gap-2 bg-[var(--surface)]/92 backdrop-blur-md transition-shadow touch-none overflow-hidden',
                     isMovingTask
                       ? 'z-30 shadow-xl ring-2 ring-[var(--primary)]/60'
                       : 'z-10',
