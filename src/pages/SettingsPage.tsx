@@ -114,7 +114,12 @@ const TIMEZONE_OPTIONS = [
 ];
 
 function getNotifPermission(): NotificationPermission | 'unsupported' {
-  if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
+  if (typeof window === 'undefined') return 'unsupported';
+  const native = (window as unknown as { MyDyncNative?: { canNotify?: () => boolean } }).MyDyncNative;
+  if (native?.canNotify) {
+    return native.canNotify() ? 'granted' : 'default';
+  }
+  if (!('Notification' in window)) return 'unsupported';
   return Notification.permission;
 }
 

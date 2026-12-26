@@ -33,7 +33,24 @@ export function isWithinQuietHours(
   return cur >= start || cur <= end;
 }
 
+interface MyDyncNativeBridge {
+  canNotify?: () => boolean;
+  requestPermission?: () => void;
+  notify?: (title: string, body: string) => boolean;
+}
+
+function getNativeBridge(): MyDyncNativeBridge | null {
+  if (typeof window === 'undefined') return null;
+  return (window as unknown as { MyDyncNative?: MyDyncNativeBridge }).MyDyncNative ?? null;
+}
+
 export async function requestNotificationPermission(): Promise<NotificationPermission | 'unsupported'> {
+  const native = getNativeBridge();
+  if (native?.canNotify && native?.requestPermission) {
+    if (native.canNotify()) return 'granted';
+    native.requestPermission();
+    return 'default';
+  }
   if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
   if (Notification.permission === 'granted') return 'granted';
   return Notification.requestPermission();
@@ -44,6 +61,14 @@ export async function showLocalNotification(
   body: string,
   options?: { tag?: string; route?: string; bypassQuiet?: boolean },
 ): Promise<boolean> {
+  const native = getNativeBridge();
+  if (native?.notify) {
+    try {
+      return native.notify(title, body);
+    } catch {
+      return false;
+    }
+  }
   if (typeof window === 'undefined' || !('Notification' in window)) return false;
   if (Notification.permission !== 'granted') return false;
 

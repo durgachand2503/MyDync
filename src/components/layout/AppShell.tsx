@@ -123,17 +123,41 @@ export function AppShell() {
     ambientAudio.play(activeAmbientKind, ambientVolume);
 
     const unlock = () => {
-      if (useUIStore.getState().ambiencePlaying) {
+      if (!document.hidden && useUIStore.getState().ambiencePlaying) {
         ambientAudio.play(activeAmbientKind, useUIStore.getState().ambientVolume);
       }
       window.removeEventListener('pointerdown', unlock);
       window.removeEventListener('keydown', unlock);
     };
+
+    const handlePause = () => {
+      ambientAudio.stop();
+    };
+    const handleResume = () => {
+      if (document.hidden) return;
+      if (useUIStore.getState().ambiencePlaying) {
+        ambientAudio.play(activeAmbientKind, useUIStore.getState().ambientVolume);
+      }
+    };
+    const handleVisibility = () => {
+      if (document.hidden) handlePause();
+      else handleResume();
+    };
+
     window.addEventListener('pointerdown', unlock, { passive: true });
     window.addEventListener('keydown', unlock);
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pagehide', handlePause);
+    window.addEventListener('mydync-app-pause', handlePause);
+    window.addEventListener('mydync-app-resume', handleResume);
+
     return () => {
       window.removeEventListener('pointerdown', unlock);
       window.removeEventListener('keydown', unlock);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pagehide', handlePause);
+      window.removeEventListener('mydync-app-pause', handlePause);
+      window.removeEventListener('mydync-app-resume', handleResume);
     };
   }, [ambiencePlaying, activeAmbientKind, ambientVolume]);
 
