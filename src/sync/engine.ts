@@ -6,7 +6,7 @@ import { useUIStore } from '@/store';
 import type { OutboxEntry, SyncMetadata, SyncTableName } from '@/types';
 
 /** Ordered list of user-synced tables (parent tables before children for FK integrity) */
-const SYNC_TABLES: SyncTableName[] = [
+export const SYNC_TABLES: SyncTableName[] = [
   'user_settings',
   'subjects',
   'habits',
@@ -62,7 +62,7 @@ export function mergeServerRow<T extends SyncMetadata>(params: {
   const { table, local, server, hasPendingOutbox } = params;
   if (!local) return { winner: 'server', row: server };
 
-  // Append-only logs cannot conflict; if server already has it, keep server canonical version.
+  // Append-only logs cannot conflict; keep canonical server row.
   if (APPEND_ONLY_TABLES.has(table)) {
     return { winner: 'server', row: server };
   }
@@ -84,99 +84,267 @@ function getTable(name: SyncTableName): Table<SyncMetadata, string> {
   return (db as unknown as Record<SyncTableName, Table<SyncMetadata, string>>)[name];
 }
 
+/** Subtracts a small overlap so concurrent/out-of-order commits are never skipped */
+function subtractOverlap(iso: string, overlapMs = 5000): string {
+  const ms = new Date(iso).getTime();
+  if (!Number.isFinite(ms)) return iso;
+  return new Date(Math.max(0, ms - overlapMs)).toISOString();
+}
+
+/**
+ * Strips fields Postgres should assign authoritatively on upsert:
+ * - Always omit `updated_at` so Postgres uses server `now()` on BOTH insert and update
+ *   (prevents device clock skew from hiding rows forever!).
+ * - For natural-key tables, omit `id` so Postgres keeps its existing canonical PK
+ *   (prevents FK violations like `budget_items_budget_id_fkey` when two devices create
+ *   a budget for the same month offline!).
+ */
+function prepareUpsertPayload(
+  table: SyncTableName,
+  raw: Record<string, unknown>,
+): Record<string, unknown> {
+  const payload = { ...raw };
+  delete payload.updated_at;
+  if (NATURAL_CONFLICT_KEYS[table]) {
+    delete payload.id;
+  }
+  return payload;
+}
+
+/**
+ * Removes any stale local duplicate row that shares the same natural key as the
+ * canonical server row (e.g., two devices created a habit_log for the same day offline).
+ */
+async function dedupeLocalNaturalKey(
+  table: SyncTableName,
+  canonical: SyncMetadata,
+): Promise<void> {
+  const tbl = getTable(table);
+  const r = canonical as unknown as Record<string, unknown>;
+  let dupes: string[] = [];
+
+  switch (table) {
+    case 'user_settings':
+      dupes = await tbl
+        .where('user_id')
+        .equals(String(r.user_id))
+        .filter((x) => x.id !== canonical.id)
+        .primaryKeys();
+      break;
+    case 'habit_logs':
+      dupes = await tbl
+        .where('[habit_id+log_date]')
+        .equals([String(r.habit_id), String(r.log_date)])
+        .filter((x) => x.id !== canonical.id)
+        .primaryKeys();
+      break;
+    case 'diary_entries':
+      dupes = await tbl
+        .where('[user_id+entry_date]')
+        .equals([String(r.user_id), String(r.entry_date)])
+        .filter((x) => x.id !== canonical.id)
+        .primaryKeys();
+      break;
+    case 'budgets':
+      dupes = await tbl
+        .where('[user_id+month]')
+        .equals([String(r.user_id), String(r.month)])
+        .filter((x) => x.id !== canonical.id)
+        .primaryKeys();
+      break;
+    case 'budget_items':
+      dupes = await tbl
+        .where('[budget_id+category_id]')
+        .equals([String(r.budget_id), String(r.category_id)])
+        .filter((x) => x.id !== canonical.id)
+        .primaryKeys();
+      break;
+    case 'user_achievements':
+      dupes = await tbl
+        .where('[user_id+achievement_key]')
+        .equals([String(r.user_id), String(r.achievement_key)])
+        .filter((x) => x.id !== canonical.id)
+        .primaryKeys();
+      break;
+    default:
+      break;
+  }
+
+  if (dupes.length > 0) {
+    await tbl.bulkDelete(dupes);
+  }
+}
+
 let isRunning = false;
+let rerunRequested = false;
 let debounceTimer: number | null = null;
+let retryTimer: number | null = null;
 let retryAttempt = 0;
 
-export async function runSyncNow(userId: string | null): Promise<void> {
+function clearRetryTimer() {
+  if (retryTimer !== null) {
+    window.clearTimeout(retryTimer);
+    retryTimer = null;
+  }
+}
+
+function scheduleRetry(userId: string) {
+  clearRetryTimer();
+  retryAttempt = Math.min(retryAttempt + 1, 5);
+  const delayMs = Math.min(30000, 2000 * 2 ** retryAttempt);
+  retryTimer = window.setTimeout(() => {
+    retryTimer = null;
+    void runSyncNow(userId);
+  }, delayMs);
+}
+
+export interface SyncResult {
+  ok: boolean;
+  pushed: number;
+  pulled: number;
+  error: string | null;
+}
+
+export async function runSyncNow(
+  userId: string | null,
+  options: { fullRepair?: boolean } = {},
+): Promise<SyncResult> {
   const ui = useUIStore.getState();
 
   if (!navigator.onLine) {
     ui.setSyncStatus('offline');
-    return;
+    return { ok: false, pushed: 0, pulled: 0, error: 'Offline' };
   }
 
   if (!isSupabaseConfigured || !supabase || !userId || userId.startsWith('local-')) {
     ui.setSyncStatus('idle');
-    return;
+    return { ok: true, pushed: 0, pulled: 0, error: null };
   }
 
-  if (isRunning) return;
+  if (isRunning) {
+    rerunRequested = true;
+    return { ok: true, pushed: 0, pulled: 0, error: null };
+  }
+
   isRunning = true;
+  rerunRequested = false;
+  clearRetryTimer();
   ui.setSyncStatus('syncing');
 
+  let pushed = 0;
+  let pulled = 0;
+  const errors: string[] = [];
+
   try {
-    // 1. Self-heal any locally seeded parent rows (default categories, subjects, habits)
-    //    that earlier versions wrote without enqueueing into `outbox`.
-    await healUnsyncedLocalParents(userId);
+    // 1. One-time (or manual fullRepair) backfill: ensure ALL local rows from earlier
+    //    sessions / unqueued defaults exist in Supabase in strict parent -> child order.
+    if (options.fullRepair) {
+      await reconcileAllLocalRows(userId);
+      await clearPullCursors();
+    } else {
+      const flagKey = `reconciled_v3:${userId}`;
+      const done = await db.sync_meta.get(flagKey);
+      if (!done) {
+        const ok = await reconcileAllLocalRows(userId);
+        if (ok) {
+          await db.sync_meta.put({ key: flagKey, value: new Date().toISOString() });
+        }
+      }
+    }
 
-    // 2. Push queued outbox entries (parents first; don't let one failure block pull!)
-    const pushErrors = await pushOutbox();
+    // 2. Push queued outbox entries (parent tables before child tables).
+    const pushRes = await pushOutbox();
+    pushed = pushRes.pushed;
+    errors.push(...pushRes.errors);
 
-    // 3. Always pull changes from Supabase so other devices stay up to date
-    await pullChanges(userId);
+    // 3. Always pull changes from Supabase (even if one push failed!)
+    const pullRes = await pullChanges(userId);
+    pulled = pullRes.pulled;
+    errors.push(...pullRes.errors);
 
     // 4. Purge old soft deletes locally
     await purgeOldSoftDeletes();
 
-    if (pushErrors.length > 0) {
+    if (errors.length > 0) {
       ui.setSyncStatus('error');
-      ui.setLastSyncError(pushErrors[0]);
-      retryAttempt = Math.min(retryAttempt + 1, 5);
-      const delayMs = Math.min(30000, 2000 * 2 ** retryAttempt);
-      window.setTimeout(() => {
-        void runSyncNow(userId);
-      }, delayMs);
-    } else {
-      retryAttempt = 0;
-      ui.setSyncStatus('idle');
-      ui.setLastSyncError(null);
-      ui.setLastSyncedAt(new Date().toISOString());
+      ui.setLastSyncError(errors[0]);
+      scheduleRetry(userId);
+      return { ok: false, pushed, pulled, error: errors[0] };
     }
+
+    retryAttempt = 0;
+    ui.setSyncStatus('idle');
+    ui.setLastSyncError(null);
+    ui.setLastSyncedAt(new Date().toISOString());
+    return { ok: true, pushed, pulled, error: null };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Unknown sync error';
     console.warn('Sync error:', msg);
     ui.setSyncStatus('error');
     ui.setLastSyncError(msg);
-    retryAttempt = Math.min(retryAttempt + 1, 5);
-    const delayMs = Math.min(30000, 2000 * 2 ** retryAttempt);
-    window.setTimeout(() => {
-      void runSyncNow(userId);
-    }, delayMs);
+    scheduleRetry(userId);
+    return { ok: false, pushed, pulled, error: msg };
   } finally {
     isRunning = false;
+    if (rerunRequested && navigator.onLine) {
+      rerunRequested = false;
+      window.setTimeout(() => void runSyncNow(userId), 250);
+    }
   }
+}
+
+async function clearPullCursors(): Promise<void> {
+  const keys = ['pull:profiles', ...SYNC_TABLES.map((t) => `pull:${t}`)];
+  await db.sync_meta.bulkDelete(keys);
 }
 
 /**
- * Ensures locally existing parent rows (categories & subjects) exist on the server
- * before child rows (transactions, tasks, focus_sessions) are pushed.
+ * Reconciles every local row for `userId` with Supabase in parent->child order.
+ * Fixes accounts that already had local data written before outbox seeding/fixes.
  */
-async function healUnsyncedLocalParents(userId: string): Promise<void> {
-  if (!supabase) return;
-  const flagKey = `healed_parents_v2:${userId}`;
-  const done = await db.sync_meta.get(flagKey);
-  if (done) return;
+async function reconcileAllLocalRows(userId: string): Promise<boolean> {
+  if (!supabase) return false;
+  let allOk = true;
 
-  const parentTables: SyncTableName[] = ['transaction_categories', 'subjects', 'habits'];
-  for (const table of parentTables) {
+  for (const table of SYNC_TABLES) {
     const rows = await getTable(table).where('user_id').equals(userId).toArray();
-    if (rows.length > 0) {
-      const { error } = await supabase
-        .from(table)
-        .upsert(rows, { onConflict: 'id' });
-      if (error) {
-        console.warn(`Parent heal warning on ${table}:`, error.message);
-        return; // retry next sync cycle
-      }
+    if (rows.length === 0) continue;
+
+    // Fetch existing server IDs for append-only tables so we don't duplicate or stomp
+    const conflictTarget = NATURAL_CONFLICT_KEYS[table] ?? 'id';
+    const payloads = rows.map((r) =>
+      prepareUpsertPayload(table, r as unknown as Record<string, unknown>),
+    );
+
+    const { data, error } = await supabase
+      .from(table)
+      .upsert(payloads, { onConflict: conflictTarget })
+      .select('*');
+
+    if (error) {
+      console.warn(`Reconcile warning on ${table}:`, error.message);
+      allOk = false;
+      continue;
+    }
+
+    if (data && data.length > 0) {
+      const tbl = getTable(table);
+      await db.transaction('rw', tbl, async () => {
+        for (const serverRow of data as SyncMetadata[]) {
+          if (NATURAL_CONFLICT_KEYS[table]) {
+            await dedupeLocalNaturalKey(table, serverRow);
+          }
+          await tbl.put(serverRow);
+        }
+      });
     }
   }
 
-  await db.sync_meta.put({ key: flagKey, value: new Date().toISOString() });
+  return allOk;
 }
 
-async function pushOutbox(): Promise<string[]> {
-  if (!supabase) return [];
+async function pushOutbox(): Promise<{ pushed: number; errors: string[] }> {
+  if (!supabase) return { pushed: 0, errors: [] };
   const entries = await db.outbox.orderBy('id').toArray();
   // Push parent tables before child tables to satisfy foreign key constraints.
   entries.sort((a, b) => {
@@ -185,30 +353,47 @@ async function pushOutbox(): Promise<string[]> {
     return (a.id ?? 0) - (b.id ?? 0);
   });
 
-  const errors: string[] = [];
+  // Deduplicate redundant queued updates for the exact same (table, row_id) — keep latest payload!
+  const latestByKey = new Map<string, OutboxEntry>();
+  const obsoleteIds: number[] = [];
   for (const entry of entries) {
+    const key = `${entry.table}:${entry.row_id}`;
+    const prev = latestByKey.get(key);
+    if (prev && prev.id !== undefined) {
+      obsoleteIds.push(prev.id);
+    }
+    latestByKey.set(key, entry);
+  }
+  if (obsoleteIds.length > 0) {
+    await db.outbox.bulkDelete(obsoleteIds);
+  }
+
+  const deduped = Array.from(latestByKey.values()).sort((a, b) => {
+    const orderDiff = (TABLE_ORDER.get(a.table) ?? 99) - (TABLE_ORDER.get(b.table) ?? 99);
+    if (orderDiff !== 0) return orderDiff;
+    return (a.id ?? 0) - (b.id ?? 0);
+  });
+
+  let pushed = 0;
+  const errors: string[] = [];
+  for (const entry of deduped) {
     const err = await pushSingleEntry(entry);
     if (err) errors.push(err);
+    else pushed += 1;
   }
-  return errors;
+  return { pushed, errors };
 }
 
 async function pushSingleEntry(entry: OutboxEntry): Promise<string | null> {
   if (!supabase || entry.id === undefined) return null;
   const conflictTarget = NATURAL_CONFLICT_KEYS[entry.table] ?? 'id';
+  const payload = prepareUpsertPayload(entry.table, entry.payload);
 
-  // For user_settings, omit `id` when upserting by `user_id` so Postgres updates the
-  // existing row created by handle_new_user() without conflicting on PK.
-  let payload = entry.payload;
-  if (entry.table === 'user_settings') {
-    const { id: _ignored, ...rest } = entry.payload;
-    void _ignored;
-    payload = rest;
-  }
-
-  const { error } = await supabase
+  const { data: canonical, error } = await supabase
     .from(entry.table)
-    .upsert(payload, { onConflict: conflictTarget });
+    .upsert(payload, { onConflict: conflictTarget })
+    .select('*')
+    .single();
 
   if (error) {
     const msg = `${entry.table}: ${error.message}`;
@@ -219,78 +404,100 @@ async function pushSingleEntry(entry: OutboxEntry): Promise<string | null> {
     console.warn('Push failed:', msg);
     return msg;
   }
+
+  // Persist canonical server row (with authoritative `id` and `updated_at`) locally
+  if (canonical) {
+    const serverRow = canonical as SyncMetadata;
+    const tbl = getTable(entry.table);
+    await db.transaction('rw', tbl, async () => {
+      if (NATURAL_CONFLICT_KEYS[entry.table]) {
+        await dedupeLocalNaturalKey(entry.table, serverRow);
+      }
+      await tbl.put(serverRow);
+    });
+  }
+
   await db.outbox.delete(entry.id);
   return null;
 }
 
-async function pullChanges(userId: string): Promise<void> {
-  if (!supabase) return;
+async function pullChanges(userId: string): Promise<{ pulled: number; errors: string[] }> {
+  if (!supabase) return { pulled: 0, errors: [] };
   const pendingOutbox = await db.outbox.toArray();
   const pendingIds = new Set(pendingOutbox.map((e) => `${e.table}:${e.row_id}`));
+  let pulled = 0;
+  const errors: string[] = [];
 
   // Pull profile separately (keyed on id)
-  const profileCursorKey = 'pull:profiles';
-  const profileLast = (await db.sync_meta.get(profileCursorKey))?.value;
-  let profileQuery = supabase.from('profiles').select('*').eq('id', userId);
-  if (profileLast) profileQuery = profileQuery.gte('updated_at', profileLast);
-  const { data: profiles } = await profileQuery;
-  if (profiles && profiles.length > 0) {
-    await db.profiles.put(profiles[0]);
-    await db.sync_meta.put({ key: profileCursorKey, value: profiles[0].updated_at });
+  try {
+    const profileCursorKey = 'pull:profiles';
+    const profileLast = (await db.sync_meta.get(profileCursorKey))?.value;
+    let profileQuery = supabase.from('profiles').select('*').eq('id', userId);
+    if (profileLast) profileQuery = profileQuery.gte('updated_at', subtractOverlap(profileLast));
+    const { data: profiles, error: pErr } = await profileQuery;
+    if (pErr) errors.push(`profiles: ${pErr.message}`);
+    else if (profiles && profiles.length > 0) {
+      await db.profiles.put(profiles[0]);
+      await db.sync_meta.put({ key: profileCursorKey, value: profiles[0].updated_at });
+      pulled += profiles.length;
+    }
+  } catch (err) {
+    errors.push(`profiles: ${err instanceof Error ? err.message : 'pull failed'}`);
   }
 
   for (const table of SYNC_TABLES) {
-    const cursorKey = `pull:${table}`;
-    const lastPull = (await db.sync_meta.get(cursorKey))?.value;
-    // Use >= with idempotent merge so rows sharing the exact same timestamp are never skipped.
-    let query = supabase
-      .from(table)
-      .select('*')
-      .eq('user_id', userId)
-      .order('updated_at', { ascending: true });
-    if (lastPull) query = query.gte('updated_at', lastPull);
+    try {
+      const cursorKey = `pull:${table}`;
+      const lastPull = (await db.sync_meta.get(cursorKey))?.value;
+      let query = supabase
+        .from(table)
+        .select('*')
+        .eq('user_id', userId)
+        .order('updated_at', { ascending: true });
+      if (lastPull) query = query.gte('updated_at', subtractOverlap(lastPull));
 
-    const { data, error } = await query;
-    if (error) {
-      throw new Error(`Pull failed on ${table}: ${error.message}`);
-    }
-    if (!data || data.length === 0) continue;
-
-    const tbl = getTable(table);
-    let maxUpdated = lastPull ?? '';
-
-    await db.transaction('rw', tbl, async () => {
-      for (const serverRow of data as SyncMetadata[]) {
-        // Keep only one local user_settings row per user_id
-        if (table === 'user_settings') {
-          const dupes = await tbl
-            .where('user_id')
-            .equals(userId)
-            .filter((r) => r.id !== serverRow.id)
-            .primaryKeys();
-          if (dupes.length > 0) await tbl.bulkDelete(dupes);
-        }
-
-        const localRow = await tbl.get(serverRow.id);
-        const { winner, row } = mergeServerRow({
-          table,
-          local: localRow,
-          server: serverRow,
-          hasPendingOutbox: pendingIds.has(`${table}:${serverRow.id}`),
-        });
-        if (winner === 'server') {
-          await tbl.put(row);
-        }
-        if (!maxUpdated || serverRow.updated_at > maxUpdated) {
-          maxUpdated = serverRow.updated_at;
-        }
+      const { data, error } = await query;
+      if (error) {
+        errors.push(`${table}: ${error.message}`);
+        continue;
       }
-    });
+      if (!data || data.length === 0) continue;
 
-    if (maxUpdated) {
-      await db.sync_meta.put({ key: cursorKey, value: maxUpdated });
+      const tbl = getTable(table);
+      let maxUpdated = lastPull ?? '';
+
+      await db.transaction('rw', tbl, async () => {
+        for (const serverRow of data as SyncMetadata[]) {
+          if (NATURAL_CONFLICT_KEYS[table]) {
+            await dedupeLocalNaturalKey(table, serverRow);
+          }
+
+          const localRow = await tbl.get(serverRow.id);
+          const { winner, row } = mergeServerRow({
+            table,
+            local: localRow,
+            server: serverRow,
+            hasPendingOutbox: pendingIds.has(`${table}:${serverRow.id}`),
+          });
+          if (winner === 'server') {
+            await tbl.put(row);
+            pulled += 1;
+          }
+          if (!maxUpdated || serverRow.updated_at > maxUpdated) {
+            maxUpdated = serverRow.updated_at;
+          }
+        }
+      });
+
+      if (maxUpdated) {
+        await db.sync_meta.put({ key: cursorKey, value: maxUpdated });
+      }
+    } catch (err) {
+      errors.push(`${table}: ${err instanceof Error ? err.message : 'pull failed'}`);
     }
   }
+
+  return { pulled, errors };
 }
 
 /** Purge locally cached soft-deleted rows older than 30 days (Spec Section 8) */
@@ -308,7 +515,7 @@ async function purgeOldSoftDeletes(): Promise<void> {
 }
 
 export function startSyncLifecycle(getUserId: () => string | null): () => void {
-  const scheduleSync = (delay = 600) => {
+  const scheduleSync = (delay = 500) => {
     if (debounceTimer) window.clearTimeout(debounceTimer);
     debounceTimer = window.setTimeout(() => {
       void runSyncNow(getUserId());
@@ -320,6 +527,7 @@ export function startSyncLifecycle(getUserId: () => string | null): () => void {
     void runSyncNow(getUserId());
   };
   const handleOffline = () => {
+    clearRetryTimer();
     useUIStore.getState().setSyncStatus('offline');
   };
   const handleVisibility = () => {
@@ -327,31 +535,54 @@ export function startSyncLifecycle(getUserId: () => string | null): () => void {
       void runSyncNow(getUserId());
     }
   };
+  const handleFocus = () => {
+    void runSyncNow(getUserId());
+  };
 
   window.addEventListener('online', handleOnline);
   window.addEventListener('offline', handleOffline);
+  window.addEventListener('focus', handleFocus);
   document.addEventListener('visibilitychange', handleVisibility);
 
-  const unsubLocal = onLocalMutation(() => scheduleSync(800));
-  const unsubTab = subscribeCrossTab(() => scheduleSync(400));
+  const unsubLocal = onLocalMutation(() => scheduleSync(450));
+  const unsubTab = subscribeCrossTab(() => scheduleSync(300));
 
-  // Periodic background sync every 30s while the tab is visible
+  // Subscribe to Supabase Realtime for instant cross-device sync (falls back cleanly to poll)
+  const uid = getUserId();
+  let channel: ReturnType<NonNullable<typeof supabase>['channel']> | null = null;
+  if (isSupabaseConfigured && supabase && uid && !uid.startsWith('local-')) {
+    channel = supabase
+      .channel(`lt-sync-${uid}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', filter: `user_id=eq.${uid}` },
+        () => scheduleSync(250),
+      )
+      .subscribe();
+  }
+
+  // Gentle fallback poll every 15s while visible (works even if Realtime isn't enabled on a table)
   const pollId = window.setInterval(() => {
     if (document.visibilityState === 'visible' && navigator.onLine) {
       void runSyncNow(getUserId());
     }
-  }, 30000);
+  }, 15000);
 
   // Initial sync kick
-  scheduleSync(200);
+  scheduleSync(150);
 
   return () => {
     window.removeEventListener('online', handleOnline);
     window.removeEventListener('offline', handleOffline);
+    window.removeEventListener('focus', handleFocus);
     document.removeEventListener('visibilitychange', handleVisibility);
     window.clearInterval(pollId);
+    clearRetryTimer();
     unsubLocal();
     unsubTab();
     if (debounceTimer) window.clearTimeout(debounceTimer);
+    if (channel && supabase) {
+      void supabase.removeChannel(channel);
+    }
   };
 }

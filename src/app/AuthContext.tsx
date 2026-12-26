@@ -3,7 +3,7 @@ import { db, requestPersistentStorage, wipeLocalDatabase } from '@/db';
 import { ensureUserDefaults } from '@/db/seed';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { getBrowserCurrency, getBrowserTimezone, uuid } from '@/lib/utils';
-import { startSyncLifecycle } from '@/sync/engine';
+import { runSyncNow, startSyncLifecycle } from '@/sync/engine';
 import { useUIStore } from '@/store';
 import type { Profile } from '@/types';
 
@@ -134,11 +134,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         setLoading(false);
 
+        let activeUid: string | null = session?.user?.id ?? null;
+
         const {
           data: { subscription },
         } = supabase.auth.onAuthStateChange(async (event, nextSession) => {
           if (!mounted) return;
           if (event === 'SIGNED_OUT' || !nextSession?.user) {
+            activeUid = null;
             setUserId(null);
             setEmail(null);
             setProfile(null);
@@ -146,6 +149,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             await wipeLocalDatabase();
             return;
           }
+          // Avoid tearing down and re-seeding the workspace on routine token refreshes
+          if (event === 'TOKEN_REFRESHED' || activeUid === nextSession.user.id) {
+            void runSyncNow(nextSession.user.id);
+            return;
+          }
+          activeUid = nextSession.user.id;
           setEmail(nextSession.user.email ?? null);
           const name =
             (nextSession.user.user_metadata?.full_name as string | undefined) ||

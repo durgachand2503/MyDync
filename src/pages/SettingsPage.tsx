@@ -30,7 +30,7 @@ import {
   softDeleteAndQueue,
 } from '@/db/actions';
 import { useTimerStore, useUIStore } from '@/store';
-import { runSyncNow } from '@/sync/engine';
+import { runSyncNow, SYNC_TABLES } from '@/sync/engine';
 import { levelFromXp } from '@/lib/analytics';
 import { currentMonthStr } from '@/lib/dates';
 import { requestNotificationPermission } from '@/lib/notifications';
@@ -442,14 +442,31 @@ export function SettingsPage() {
     try {
       const text = await file.text();
       const parsed = JSON.parse(text) as Record<string, unknown[]>;
+      const syncable = new Set<string>(SYNC_TABLES);
+      const now = new Date().toISOString();
       for (const table of db.tables) {
         if (table.name === 'outbox' || table.name === 'sync_meta') continue;
         const rows = parsed[table.name];
         if (Array.isArray(rows) && rows.length > 0) {
           await table.bulkPut(rows as never[]);
+          if (syncable.has(table.name) && userId && !isLocalPreview) {
+            await db.outbox.bulkAdd(
+              rows.map((r) => ({
+                operation: 'upsert' as const,
+                table: table.name as (typeof SYNC_TABLES)[number],
+                row_id: String((r as { id?: string }).id ?? ''),
+                payload: r as Record<string, unknown>,
+                attempt_count: 0,
+                created_at: now,
+              })),
+            );
+          }
         }
       }
-      pushToast({ title: 'Backup imported', variant: 'success' });
+      if (userId && !isLocalPreview) {
+        void runSyncNow(userId, { fullRepair: true });
+      }
+      pushToast({ title: 'Backup imported and queued to sync', variant: 'success' });
     } catch {
       pushToast({
         title: 'Could not import file. Make sure it is a valid JSON export.',
@@ -1196,15 +1213,47 @@ export function SettingsPage() {
                       </p>
                     )}
                   </div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={isLocalPreview || syncStatus === 'syncing'}
-                    onClick={() => void runSyncNow(userId)}
-                  >
-                    <RefreshCw className={`h-4 w-4 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`} />
-                    Sync now
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={isLocalPreview || syncStatus === 'syncing'}
+                      onClick={() => {
+                        void runSyncNow(userId).then((res) => {
+                          if (res.ok) {
+                            pushToast({
+                              title: `Synced (${res.pushed} sent, ${res.pulled} updated)`,
+                              variant: 'success',
+                            });
+                          } else if (res.error) {
+                            pushToast({ title: res.error, variant: 'danger' });
+                          }
+                        });
+                      }}
+                    >
+                      <RefreshCw className={`h-4 w-4 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`} />
+                      Sync now
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={isLocalPreview || syncStatus === 'syncing'}
+                      onClick={() => {
+                        void runSyncNow(userId, { fullRepair: true }).then((res) => {
+                          if (res.ok) {
+                            pushToast({
+                              title: `Full sync complete (${res.pulled} rows refreshed)`,
+                              variant: 'success',
+                            });
+                          } else if (res.error) {
+                            pushToast({ title: res.error, variant: 'danger' });
+                          }
+                        });
+                      }}
+                    >
+                      Full sync (repair)
+                    </Button>
+                  </div>
                 </div>
               </Card>
 
