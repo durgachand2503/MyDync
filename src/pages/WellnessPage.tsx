@@ -11,6 +11,7 @@ import {
 } from 'recharts';
 import { GlassTooltip } from '@/components/charts/GlassTooltip';
 import { MoodFace, MOOD_META } from '@/components/ui/MoodFace';
+import { WaterFillBackground } from '@/components/ui/WaterFillBackground';
 import { useAuth } from '@/app/AuthContext';
 import { useUserData } from '@/app/useUserData';
 import { logMood, logSleep, logWater, softDeleteAndQueue } from '@/db/actions';
@@ -169,40 +170,21 @@ export function WellnessPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch">
-        {/* Water section with glowing gauge & liquid wave */}
-        <Card className="relative overflow-hidden p-6 flex flex-col justify-between gap-5">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 transition-all duration-700 ease-out"
-            style={{
-              height: `${Math.min(40, Math.round((totalWater / Math.max(1, waterGoal)) * 40))}%`,
-              background:
-                'linear-gradient(180deg, rgba(6, 182, 212, 0.16) 0%, rgba(14, 165, 233, 0.12) 100%)',
-            }}
-          >
-            <svg
-              className="animate-wave absolute -top-2.5 left-0 h-3.5 w-[200%] text-cyan-400/20"
-              viewBox="0 0 1200 40"
-              preserveAspectRatio="none"
-            >
-              <path
-                fill="currentColor"
-                d="M0,20 C150,0 300,40 450,20 C600,0 750,40 900,20 C1050,0 1150,40 1200,20 L1200,40 L0,40 Z"
-              />
-            </svg>
-          </div>
+        {/* Water section with glowing gauge & true 0%-100% liquid wave */}
+        <Card className={`relative overflow-hidden p-6 flex flex-col justify-between gap-5 ${totalWater >= waterGoal ? 'border-cyan-400/50 shadow-[0_0_28px_-10px_rgba(34,211,238,0.5)]' : ''}`}>
+          <WaterFillBackground pct={Math.round((totalWater / Math.max(1, waterGoal)) * 100)} />
 
-          <div className="relative flex items-center justify-between gap-2">
+          <div className="relative z-10 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Droplets className="h-5 w-5 text-sky-400" />
+              <Droplets className="h-5 w-5 text-sky-300" />
               <h2 className="font-display text-base font-bold">Hydration</h2>
             </div>
-            <span className="text-xs text-[var(--text-muted)] tabular-nums">
+            <span className="text-xs text-[var(--text)]/80 tabular-nums">
               Goal {formatWater(waterGoal, unit)}
             </span>
           </div>
 
-          <div className="relative flex flex-col items-center gap-4">
+          <div className="relative z-10 flex flex-col items-center gap-4">
             <ProgressRing
               value={totalWater}
               max={waterGoal}

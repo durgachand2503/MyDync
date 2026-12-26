@@ -36,6 +36,7 @@ import { formatMoney, formatWater } from '@/lib/utils';
 import { Card } from '@/components/ui/primitives';
 import { ProgressRing } from '@/components/charts/ProgressRing';
 import { MoodFace, MOOD_META } from '@/components/ui/MoodFace';
+import { WaterFillBackground } from '@/components/ui/WaterFillBackground';
 
 const cardAnim = (idx: number) => ({
   initial: { opacity: 0, y: 12 },
@@ -208,9 +209,6 @@ export function DashboardPage() {
         : scoreValue > 0
           ? 'Steady start—knock out one habit to lift your score.'
           : 'Log your first habit, sleep, or water to ignite your score.';
-
-  // Strictly keep the decorative liquid wave in the bottom 40% so it never overlaps text
-  const visualWavePct = stats.waterPct === 0 ? 0 : Math.min(40, Math.max(12, Math.round(stats.waterPct * 0.4)));
 
   return (
     <div className="space-y-6">
@@ -400,51 +398,35 @@ export function DashboardPage() {
           </Link>
         </motion.div>
 
-        {/* ROW 2 — HYDRATION (4 cols, liquid wave strictly in bottom 40%!) */}
+        {/* ROW 2 — HYDRATION (4 cols, true 0%–100% liquid fill with animated waves & bubbles!) */}
         <motion.div {...cardAnim(3)} className="md:col-span-4">
-          <Card className="relative overflow-hidden p-6 h-full flex flex-col justify-between gap-4">
-            {visualWavePct > 0 && (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 transition-all duration-700 ease-out"
-                style={{
-                  height: `${visualWavePct}%`,
-                  background:
-                    'linear-gradient(180deg, rgba(6, 182, 212, 0.16) 0%, rgba(14, 165, 233, 0.22) 100%)',
-                }}
-              >
-                <svg
-                  className="animate-wave absolute -top-2.5 left-0 h-3.5 w-[200%] text-cyan-400/25"
-                  viewBox="0 0 1200 40"
-                  preserveAspectRatio="none"
-                >
-                  <path
-                    fill="currentColor"
-                    d="M0,20 C150,0 300,40 450,20 C600,0 750,40 900,20 C1050,0 1150,40 1200,20 L1200,40 L0,40 Z"
-                  />
-                </svg>
-              </div>
-            )}
+          <Card className={`relative overflow-hidden p-6 h-full flex flex-col justify-between gap-4 ${stats.waterPct >= 100 ? 'border-cyan-400/50 shadow-[0_0_28px_-10px_rgba(34,211,238,0.55)]' : ''}`}>
+            <WaterFillBackground pct={stats.waterPct} />
 
-            <div className="relative flex items-center justify-between">
+            <div className="relative z-10 flex items-center justify-between">
               <Link
                 to="/wellness"
-                className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] hover:text-[var(--text)]"
+                className={`text-xs font-semibold uppercase tracking-wider transition-colors ${
+                  stats.waterPct >= 75
+                    ? 'text-[var(--text)]/90'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
               >
                 Hydration
               </Link>
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-500/15 text-sky-400">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-500/20 text-sky-300 backdrop-blur-sm">
                 <Droplets className="h-4 w-4" />
               </span>
             </div>
 
-            <div className="relative flex items-end justify-between gap-3">
+            <div className="relative z-10 flex items-end justify-between gap-3">
               <div>
                 <p className="font-display text-3xl font-bold tabular-nums leading-none">
                   {formatWater(stats.todayWaterMl, unit)}
                 </p>
-                <p className="text-xs text-[var(--text-muted)] mt-1.5 tabular-nums">
+                <p className={`text-xs mt-1.5 tabular-nums ${stats.waterPct >= 60 ? 'text-[var(--text)]/80' : 'text-[var(--text-muted)]'}`}>
                   Goal {formatWater(waterGoal, unit)} · {stats.waterPct}%
+                  {stats.waterPct >= 100 ? ' ✓' : ''}
                 </p>
               </div>
 
@@ -452,7 +434,7 @@ export function DashboardPage() {
                 type="button"
                 whileTap={{ scale: 0.94 }}
                 onClick={() => void handleQuickWater()}
-                className="inline-flex items-center gap-1 rounded-full bg-[var(--glass-strong)] border border-sky-400/35 px-3.5 py-2 text-xs font-semibold text-sky-300 backdrop-blur-xl hover:bg-sky-500/20 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-full bg-[var(--glass-strong)] border border-sky-400/40 px-3.5 py-2 text-xs font-semibold text-sky-300 backdrop-blur-xl hover:bg-sky-500/25 transition-colors cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" /> 250 ml
               </motion.button>
