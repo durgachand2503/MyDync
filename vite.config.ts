@@ -12,8 +12,8 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'pwa-192.png', 'pwa-512.png', 'pwa-maskable-512.png'],
       manifest: {
-        name: 'Life Tracker',
-        short_name: 'LifeTracker',
+        name: 'MyDync',
+        short_name: 'MyDync',
         description:
           'Personal, private-by-default daily life tracker for habits, tasks, focus, finance, wellness, and journaling.',
         display: 'standalone',

@@ -101,16 +101,16 @@ export function AppShell() {
     const interval = window.setInterval(() => {
       const t = useTimerStore.getState();
       if (!t.running) {
-        if (document.title !== 'Life Tracker') document.title = 'Life Tracker';
+        if (document.title !== 'MyDync') document.title = 'MyDync';
         return;
       }
       const elapsed = t.getElapsedSec();
       const planned = t.getPlannedSec();
       if (t.mode === 'stopwatch') {
-        document.title = `${formatTimerSec(elapsed)} · Focus — Life Tracker`;
+        document.title = `${formatTimerSec(elapsed)} · Focus — MyDync`;
       } else {
         const remaining = Math.max(0, planned - elapsed);
-        document.title = `${formatTimerSec(remaining)} · ${t.phase === 'focus' ? 'Focus' : 'Break'} — Life Tracker`;
+        document.title = `${formatTimerSec(remaining)} · ${t.phase === 'focus' ? 'Focus' : 'Break'} — MyDync`;
         if (remaining <= 0) {
           t.pause();
           if (t.soundEnabled) playSoftChime();
@@ -118,7 +118,7 @@ export function AppShell() {
             t.phase === 'focus'
               ? 'Focus session complete! Take a short break.'
               : 'Break is over. Ready for the next round?';
-          showLocalNotification('Life Tracker', msg);
+          showLocalNotification('MyDync', msg);
           pushToast({ title: 'Timer complete', description: msg, variant: 'success' });
         }
       }
@@ -139,7 +139,7 @@ export function AppShell() {
           <Link to="/" className="flex items-center gap-2.5 px-2 lg:px-2.5">
             <img src="/favicon.svg" alt="" className="h-8 w-8 rounded-[10px] shrink-0" />
             <span className="hidden lg:block text-base font-bold tracking-tight">
-              Life Tracker
+              MyDync
             </span>
           </Link>
 

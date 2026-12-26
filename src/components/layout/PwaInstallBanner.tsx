@@ -53,7 +53,7 @@ export function PwaInstallBanner() {
   return (
     <div className="bg-[var(--surface)] border-b border-[var(--border)] px-4 py-2 flex items-center justify-between gap-3 text-xs sm:text-sm">
       <span className="text-[var(--text-muted)]">
-        Install <strong className="text-[var(--text)]">Life Tracker</strong> for quick offline access.
+        Install <strong className="text-[var(--text)]">MyDync</strong> for quick offline access.
       </span>
       <div className="flex items-center gap-2 shrink-0">
         <Button size="sm" onClick={() => void handleInstall()}>

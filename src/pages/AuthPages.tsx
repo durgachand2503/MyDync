@@ -17,7 +17,7 @@ function AuthCardLayout({
     <div className="min-h-dvh flex items-center justify-center px-4 py-10 bg-[var(--bg)]">
       <div className="w-full max-w-[420px] space-y-5">
         <div className="flex flex-col items-center text-center gap-2">
-          <img src="/favicon.svg" alt="Life Tracker" className="h-11 w-11 rounded-[14px]" />
+          <img src="/favicon.svg" alt="MyDync" className="h-11 w-11 rounded-[14px]" />
           <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
           <p className="text-sm text-[var(--text-muted)]">{subtitle}</p>
         </div>
@@ -82,7 +82,7 @@ export function LoginPage() {
   return (
     <AuthCardLayout
       title="Welcome back"
-      subtitle="Sign in to your private Life Tracker workspace."
+      subtitle="Sign in to your private MyDync workspace."
     >
       {!isSupabaseConfigured && (
         <div className="rounded-[14px] border border-[var(--border)] bg-[var(--surface-alt)] p-3.5 text-xs space-y-2">

@@ -139,7 +139,7 @@ export function buildTaskIcs(task: Task): string {
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Life Tracker//Task Export//EN',
+    'PRODID:-//MyDync//Task Export//EN',
     'BEGIN:VEVENT',
     `UID:task-${task.id}@lifetracker`,
     `DTSTAMP:${toIcsUtc(new Date().toISOString())}`,

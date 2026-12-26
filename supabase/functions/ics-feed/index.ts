@@ -79,10 +79,10 @@ Deno.serve(async (req) => {
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Life Tracker//Calendar Feed//EN',
+    'PRODID:-//MyDync//Calendar Feed//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    'X-WR-CALNAME:Life Tracker',
+    'X-WR-CALNAME:MyDync',
     'REFRESH-INTERVAL;VALUE=DURATION:PT1H',
   ];
 

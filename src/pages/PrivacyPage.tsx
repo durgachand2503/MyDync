@@ -10,7 +10,7 @@ export function PrivacyPage() {
           to="/"
           className="inline-flex items-center gap-1.5 text-sm text-[var(--text-muted)] hover:text-[var(--text)]"
         >
-          <ArrowLeft className="h-4 w-4" /> Back to Life Tracker
+          <ArrowLeft className="h-4 w-4" /> Back to MyDync
         </Link>
 
         <div className="flex items-center gap-3">
@@ -27,7 +27,7 @@ export function PrivacyPage() {
           <section className="space-y-1.5">
             <h2 className="text-base font-semibold text-[var(--text)]">1. Private by default</h2>
             <p>
-              Life Tracker stores your habits, tasks, focus sessions, personal finance entries,
+              MyDync stores your habits, tasks, focus sessions, personal finance entries,
               wellness logs, and diary entries in your own isolated account. Row Level Security in
               Supabase ensures no other user can read or modify your records.
             </p>

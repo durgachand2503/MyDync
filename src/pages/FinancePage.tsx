@@ -374,7 +374,7 @@ export function FinancePage() {
         const major = currency === 'JPY' ? t.amount_minor : (t.amount_minor / 100).toFixed(2);
         return `${t.occurred_on},${t.type},"${cat}",${major},${t.amount_minor},"${t.note.replaceAll('"', '""')}"`;
       });
-    downloadTextFile(`life-tracker-finance-${selectedMonth}.csv`, [header, ...rows].join('\n'), 'text/csv');
+    downloadTextFile(`mydync-finance-${selectedMonth}.csv`, [header, ...rows].join('\n'), 'text/csv');
   };
 
   const SortIcon = ({ col }: { col: 'date' | 'amount' }) => {

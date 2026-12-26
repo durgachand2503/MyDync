@@ -418,7 +418,7 @@ export function SettingsPage() {
       if (table.name === 'outbox' || table.name === 'sync_meta') continue;
       dump[table.name] = await table.toArray();
     }
-    downloadTextFile('life-tracker-backup.json', JSON.stringify(dump, null, 2));
+    downloadTextFile('mydync-backup.json', JSON.stringify(dump, null, 2));
     pushToast({ title: 'JSON backup downloaded', variant: 'success' });
   };
 
@@ -431,7 +431,7 @@ export function SettingsPage() {
         return `${t.occurred_on},${t.type},"${cat}",${t.amount_minor},"${t.note.replaceAll('"', '""')}"`;
       });
     downloadTextFile(
-      `life-tracker-finance-${currentMonthStr()}.csv`,
+      `mydync-finance-${currentMonthStr()}.csv`,
       [header, ...rows].join('\n'),
       'text/csv',
     );
