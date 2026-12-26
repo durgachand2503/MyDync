@@ -29,6 +29,7 @@ import { QuickAddModal } from './QuickAddModal';
 import { CommandPalette } from './CommandPalette';
 import { ToastHost } from './ToastHost';
 import { PwaUpdateBanner } from './PwaUpdateBanner';
+import { PwaInstallBanner } from './PwaInstallBanner';
 
 const PRIMARY_NAV = [
   { to: '/', label: 'Dashboard', short: 'Home', icon: LayoutDashboard, accent: 'var(--primary)' },
@@ -343,6 +344,7 @@ export function AppShell() {
         </header>
 
         <PwaUpdateBanner />
+        <PwaInstallBanner />
 
         {/* Page content */}
         <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 md:px-6 pt-5 pb-28 md:pb-10">

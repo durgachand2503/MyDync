@@ -1,28 +1,49 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Bell,
   Calendar,
   Copy,
   Download,
+  Lock,
+  Plus,
   RefreshCw,
+  Shield,
+  Tag,
   Trash2,
   Upload,
 } from 'lucide-react';
 import { useAuth } from '@/app/AuthContext';
 import { useUserData } from '@/app/useUserData';
 import { db } from '@/db';
-import { putAndQueue } from '@/db/actions';
+import {
+  addFinanceCategory,
+  putAndQueue,
+  restoreSoftDeleted,
+  softDeleteAndQueue,
+} from '@/db/actions';
 import { useUIStore } from '@/store';
 import { requestNotificationPermission } from '@/lib/notifications';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { downloadTextFile, generateFeedToken, sha256Hex, uuid } from '@/lib/utils';
-import type { ThemeMode, WaterUnit } from '@/types';
+import type { ThemeMode, TransactionType, WaterUnit } from '@/types';
 import { Button, Card, Input, Label, Select } from '@/components/ui/primitives';
+import { clearPinSession, hasConfiguredPin, PIN_HASH_KEY } from '@/components/ui/PinGate';
+
+const CATEGORY_COLORS = [
+  '#F2A33A',
+  '#E5484D',
+  '#E5648B',
+  '#5B5BD6',
+  '#3AA7E8',
+  '#2FB67C',
+  '#8E4EC6',
+  '#6E7781',
+];
 
 export function SettingsPage() {
   const { userId, email, isLocalPreview, refreshProfile, signOut } = useAuth();
-  const { profile, settings } = useUserData();
+  const { profile, settings, categories } = useUserData();
   const { theme, setTheme, pushToast } = useUIStore();
   const navigate = useNavigate();
 
@@ -35,6 +56,15 @@ export function SettingsPage() {
   const [consistency, setConsistency] = useState(String(settings?.consistency_threshold ?? 80));
   const [feedUrl, setFeedUrl] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  // Custom finance category state
+  const [newCatName, setNewCatName] = useState('');
+  const [newCatKind, setNewCatKind] = useState<TransactionType>('expense');
+  const [newCatColor, setNewCatColor] = useState(CATEGORY_COLORS[0]);
+
+  // PIN lock state
+  const [pinInput, setPinInput] = useState('');
+  const [pinConfigured, setPinConfigured] = useState(hasConfiguredPin);
 
   useEffect(() => {
     if (profile) {
@@ -88,6 +118,38 @@ export function SettingsPage() {
     pushToast({ title: 'Settings saved', variant: 'success' });
   };
 
+  const handleAddCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!userId) return;
+    const trimmed = newCatName.trim();
+    if (!trimmed) return;
+    const duplicate = categories.some(
+      (c) => c.kind === newCatKind && c.name.toLowerCase() === trimmed.toLowerCase(),
+    );
+    if (duplicate) {
+      pushToast({ title: `"${trimmed}" already exists in ${newCatKind}.`, variant: 'danger' });
+      return;
+    }
+    await addFinanceCategory(userId, {
+      name: trimmed,
+      icon: 'tag',
+      color: newCatColor,
+      kind: newCatKind,
+      is_default: false,
+    });
+    setNewCatName('');
+    pushToast({ title: `Added category "${trimmed}"`, variant: 'success' });
+  };
+
+  const handleDeleteCategory = async (id: string, name: string) => {
+    await softDeleteAndQueue('transaction_categories', id);
+    pushToast({
+      title: `Deleted "${name}"`,
+      undoLabel: 'Undo',
+      onUndo: () => void restoreSoftDeleted('transaction_categories', id),
+    });
+  };
+
   const handleGenerateFeed = async () => {
     if (!userId) return;
     const token = generateFeedToken();
@@ -132,6 +194,32 @@ export function SettingsPage() {
     } catch {
       pushToast({ title: 'Could not import file. Make sure it is a valid JSON export.', variant: 'danger' });
     }
+  };
+
+  const handleSetPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!settings) return;
+    const clean = pinInput.trim();
+    if (clean.length < 4 || clean.length > 6 || !/^\d+$/.test(clean)) {
+      pushToast({ title: 'PIN must be 4 to 6 digits.', variant: 'danger' });
+      return;
+    }
+    const hash = await sha256Hex(clean);
+    localStorage.setItem(PIN_HASH_KEY, hash);
+    clearPinSession();
+    setPinConfigured(true);
+    setPinInput('');
+    await putAndQueue('user_settings', { ...settings, pin_lock_enabled: true });
+    pushToast({ title: 'PIN lock enabled for Diary and Finance', variant: 'success' });
+  };
+
+  const handleRemovePin = async () => {
+    if (!settings) return;
+    localStorage.removeItem(PIN_HASH_KEY);
+    clearPinSession();
+    setPinConfigured(false);
+    await putAndQueue('user_settings', { ...settings, pin_lock_enabled: false });
+    pushToast({ title: 'PIN lock disabled' });
   };
 
   const handleEnableNotifications = async () => {
@@ -249,6 +337,106 @@ export function SettingsPage() {
         </form>
       </Card>
 
+      {/* Finance Categories */}
+      <Card className="p-6 space-y-4">
+        <div className="flex items-center gap-2">
+          <Tag className="h-5 w-5 text-[var(--accent-finance)]" />
+          <h2 className="text-base font-semibold">Finance categories</h2>
+        </div>
+        <p className="text-sm text-[var(--text-muted)]">
+          Add your own expense or savings categories. They appear immediately in Finance and Quick Add.
+        </p>
+
+        <form onSubmit={handleAddCategory} className="space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-[1fr_140px_auto] gap-2.5 items-end">
+            <div>
+              <Label htmlFor="st-cat-name">Category name</Label>
+              <Input
+                id="st-cat-name"
+                value={newCatName}
+                onChange={(e) => setNewCatName(e.target.value)}
+                placeholder="e.g., Rent, Subscriptions, Gym"
+              />
+            </div>
+            <div>
+              <Label htmlFor="st-cat-kind">Type</Label>
+              <Select
+                id="st-cat-kind"
+                value={newCatKind}
+                onChange={(e) => setNewCatKind(e.target.value as TransactionType)}
+              >
+                <option value="expense">Expense</option>
+                <option value="savings">Savings</option>
+              </Select>
+            </div>
+            <Button type="submit" style={{ backgroundColor: 'var(--accent-finance)' }}>
+              <Plus className="h-4 w-4" /> Add
+            </Button>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-[var(--text-muted)]">Color:</span>
+            {CATEGORY_COLORS.map((hex) => (
+              <button
+                key={hex}
+                type="button"
+                aria-label={`Select color ${hex}`}
+                aria-pressed={newCatColor === hex}
+                onClick={() => setNewCatColor(hex)}
+                className={`h-6 w-6 rounded-full transition-transform cursor-pointer ${
+                  newCatColor === hex ? 'ring-2 ring-offset-2 ring-[var(--text)] scale-110' : 'opacity-80 hover:opacity-100'
+                }`}
+                style={{ backgroundColor: hex }}
+              />
+            ))}
+          </div>
+        </form>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+          {(['expense', 'savings'] as TransactionType[]).map((kind) => {
+            const list = categories.filter((c) => c.kind === kind);
+            return (
+              <div key={kind} className="space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  {kind === 'expense' ? 'Expenses' : 'Savings'}
+                </p>
+                {list.length === 0 ? (
+                  <p className="text-xs text-[var(--text-muted)]">No categories yet.</p>
+                ) : (
+                  <ul className="space-y-1.5">
+                    {list.map((cat) => (
+                      <li
+                        key={cat.id}
+                        className="flex items-center justify-between gap-2 rounded-[12px] border border-[var(--border)] px-3 py-2 text-sm"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className="h-3 w-3 rounded-full shrink-0"
+                            style={{ backgroundColor: cat.color }}
+                          />
+                          <span className="truncate font-medium">{cat.name}</span>
+                        </div>
+                        {cat.is_default ? (
+                          <span className="text-[10px] text-[var(--text-muted)]">Default</span>
+                        ) : (
+                          <button
+                            type="button"
+                            aria-label={`Delete ${cat.name}`}
+                            onClick={() => void handleDeleteCategory(cat.id, cat.name)}
+                            className="p-1 rounded-full text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+
       {/* Calendar Feed (Phase 1 MVP) */}
       <Card className="p-6 space-y-3">
         <div className="flex items-center gap-2">
@@ -279,6 +467,50 @@ export function SettingsPage() {
             </Button>
           </div>
         )}
+      </Card>
+
+      {/* PIN Lock & Privacy */}
+      <Card className="p-6 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Lock className="h-5 w-5 text-[var(--primary)]" />
+            <h2 className="text-base font-semibold">PIN lock (Diary & Finance)</h2>
+          </div>
+          {pinConfigured && settings?.pin_lock_enabled && (
+            <span className="rounded-full bg-[color-mix(in_srgb,var(--accent-habits)_16%,transparent)] px-2.5 py-0.5 text-xs font-medium text-[var(--accent-habits)]">
+              Active
+            </span>
+          )}
+        </div>
+        <p className="text-sm text-[var(--text-muted)]">
+          Add an optional 4–6 digit PIN to lock Diary and Finance on shared devices. Stored only as
+          a SHA-256 hash on this device.
+        </p>
+        <form onSubmit={handleSetPin} className="flex flex-wrap items-center gap-2.5">
+          <Input
+            type="password"
+            inputMode="numeric"
+            maxLength={6}
+            value={pinInput}
+            onChange={(e) => setPinInput(e.target.value.replace(/\D/g, ''))}
+            placeholder={pinConfigured ? 'New 4–6 digit PIN' : 'Set 4–6 digit PIN'}
+            className="w-[180px]"
+          />
+          <Button type="submit" size="sm" variant="secondary">
+            {pinConfigured ? 'Update PIN' : 'Enable PIN'}
+          </Button>
+          {pinConfigured && (
+            <Button type="button" size="sm" variant="ghost" onClick={() => void handleRemovePin()}>
+              Disable lock
+            </Button>
+          )}
+        </form>
+        <div className="pt-2 border-t border-[var(--border)] flex items-center gap-2 text-xs text-[var(--text-muted)]">
+          <Shield className="h-3.5 w-3.5" />
+          <Link to="/privacy" className="text-[var(--primary)] hover:underline">
+            Read our Privacy Policy
+          </Link>
+        </div>
       </Card>
 
       {/* Notifications */}

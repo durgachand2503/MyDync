@@ -22,6 +22,9 @@ function AuthCardLayout({
           <p className="text-sm text-[var(--text-muted)]">{subtitle}</p>
         </div>
         <Card className="p-6 space-y-4">{children}</Card>
+        <p className="text-center text-xs text-[var(--text-muted)]">
+          <Link to="/privacy" className="hover:underline">Privacy policy</Link>
+        </p>
       </div>
     </div>
   );

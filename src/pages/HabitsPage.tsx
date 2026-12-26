@@ -1,6 +1,23 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Flame, Plus, ShieldAlert, Trash2 } from 'lucide-react';
+import {
+  DndContext,
+  closestCenter,
+  PointerSensor,
+  KeyboardSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { Check, Flame, GripVertical, Plus, ShieldAlert, Trash2 } from 'lucide-react';
 import { useAuth } from '@/app/AuthContext';
 import { useUserData } from '@/app/useUserData';
 import {
@@ -25,11 +42,120 @@ const ROUTINES: Array<{ key: HabitRoutine; label: string }> = [
   { key: 'anytime', label: 'Anytime' },
 ];
 
+function SortableHabitCard({
+  habit,
+  isDone,
+  logStatus,
+  scheduled,
+  countText,
+  onToggle,
+  onDelete,
+}: {
+  habit: Habit;
+  isDone: boolean;
+  logStatus?: string;
+  scheduled: boolean;
+  countText: string | null;
+  onToggle: () => void;
+  onDelete: () => void;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: habit.id });
+
+  const style: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.65 : 1,
+    zIndex: isDragging ? 20 : undefined,
+  };
+
+  return (
+    <div ref={setNodeRef} style={style}>
+      <Card className="p-4 flex items-center gap-3 hover:border-[var(--accent-habits)] transition-colors">
+        <button
+          type="button"
+          aria-label={`Drag to reorder ${habit.name}`}
+          className="text-[var(--text-muted)] hover:text-[var(--text)] cursor-grab active:cursor-grabbing p-1 -ml-1 shrink-0 touch-none"
+          {...attributes}
+          {...listeners}
+        >
+          <GripVertical className="h-4 w-4" />
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-label={`Toggle ${habit.name}`}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] border transition-all cursor-pointer"
+          style={
+            habit.type === 'quit' && logStatus === 'slipped'
+              ? { backgroundColor: 'var(--danger-soft)', borderColor: 'var(--danger)', color: 'var(--danger)' }
+              : isDone
+                ? { backgroundColor: 'var(--accent-habits)', borderColor: 'var(--accent-habits)', color: '#fff' }
+                : { borderColor: 'var(--border)', backgroundColor: 'var(--surface-alt)', color: 'var(--text-muted)' }
+          }
+        >
+          {habit.type === 'quit' && logStatus === 'slipped' ? (
+            <ShieldAlert className="h-5 w-5" />
+          ) : isDone ? (
+            <Check className="h-5 w-5" />
+          ) : (
+            <span className="text-xs font-bold tabular-nums">
+              {habit.target_count > 1 ? `+1` : ''}
+            </span>
+          )}
+        </button>
+
+        <Link to={`/habits/${habit.id}`} className="flex-1 min-w-0">
+          <div className="flex items-center gap-2">
+            <p className="font-semibold truncate">{habit.name}</p>
+            {habit.type === 'quit' && (
+              <span className="rounded-full bg-[var(--surface-alt)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-muted)]">
+                Quit
+              </span>
+            )}
+            {!scheduled && (
+              <span className="text-[10px] text-[var(--text-muted)]">(Rest day)</span>
+            )}
+          </div>
+          <p className="text-xs text-[var(--text-muted)] mt-0.5">
+            {countText ?? habit.schedule_type.replaceAll('_', ' ')}
+            {logStatus === 'frozen' ? ' · Frozen' : ''}
+            {logStatus === 'slipped' ? ' · Slipped today' : ''}
+          </p>
+        </Link>
+
+        <StreakBadge count={habit.current_streak} className="hidden sm:inline-flex" />
+
+        <button
+          type="button"
+          onClick={onDelete}
+          aria-label={`Delete ${habit.name}`}
+          className="rounded-full p-2 text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] cursor-pointer"
+        >
+          <Trash2 className="h-4 w-4" />
+        </button>
+      </Card>
+    </div>
+  );
+}
+
 export function HabitsPage() {
   const { userId } = useAuth();
   const { habits, habitLogs } = useUserData();
   const { pushToast } = useUIStore();
   const today = todayLocal();
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
 
   const [modalOpen, setModalOpen] = useState(false);
   const [name, setName] = useState('');
@@ -132,6 +258,20 @@ export function HabitsPage() {
     });
   };
 
+  const handleDragEnd = async (routineKey: HabitRoutine, event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const list = habits.filter((h) => h.routine === routineKey);
+    const oldIdx = list.findIndex((h) => h.id === active.id);
+    const newIdx = list.findIndex((h) => h.id === over.id);
+    if (oldIdx < 0 || newIdx < 0) return;
+    const reordered = arrayMove(list, oldIdx, newIdx);
+    const baseOffset = ROUTINES.findIndex((r) => r.key === routineKey) * 1000;
+    await Promise.all(
+      reordered.map((h, i) => putAndQueue('habits', { ...h, sort_order: baseOffset + i })),
+    );
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -164,83 +304,46 @@ export function HabitsPage() {
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] px-1">
                   {label}
                 </h2>
-                <div className="space-y-2">
-                  {list.map((habit) => {
-                    const log = habitLogs.find(
-                      (l) => l.habit_id === habit.id && l.log_date === today,
-                    );
-                    const scheduled = isHabitScheduledOnDate(habit, today);
-                    const isDone =
-                      habit.type === 'quit'
-                        ? log?.status !== 'slipped'
-                        : log?.status === 'done' || (log?.count ?? 0) >= habit.target_count;
-                    const countText =
-                      habit.target_count > 1
-                        ? `${log?.count ?? 0} / ${habit.target_count}${habit.unit ? ` ${habit.unit}` : ''}`
-                        : null;
+                <DndContext
+                  sensors={sensors}
+                  collisionDetection={closestCenter}
+                  onDragEnd={(e) => void handleDragEnd(key, e)}
+                >
+                  <SortableContext
+                    items={list.map((h) => h.id)}
+                    strategy={verticalListSortingStrategy}
+                  >
+                    <div className="space-y-2">
+                      {list.map((habit) => {
+                        const log = habitLogs.find(
+                          (l) => l.habit_id === habit.id && l.log_date === today,
+                        );
+                        const scheduled = isHabitScheduledOnDate(habit, today);
+                        const isDone =
+                          habit.type === 'quit'
+                            ? log?.status !== 'slipped'
+                            : log?.status === 'done' || (log?.count ?? 0) >= habit.target_count;
+                        const countText =
+                          habit.target_count > 1
+                            ? `${log?.count ?? 0} / ${habit.target_count}${habit.unit ? ` ${habit.unit}` : ''}`
+                            : null;
 
-                    return (
-                      <Card
-                        key={habit.id}
-                        className="p-4 flex items-center gap-3.5 hover:border-[var(--accent-habits)] transition-colors"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => void handleToggleHabit(habit)}
-                          aria-label={`Toggle ${habit.name}`}
-                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] border transition-all cursor-pointer"
-                          style={
-                            habit.type === 'quit' && log?.status === 'slipped'
-                              ? { backgroundColor: 'var(--danger-soft)', borderColor: 'var(--danger)', color: 'var(--danger)' }
-                              : isDone
-                                ? { backgroundColor: 'var(--accent-habits)', borderColor: 'var(--accent-habits)', color: '#fff' }
-                                : { borderColor: 'var(--border)', backgroundColor: 'var(--surface-alt)', color: 'var(--text-muted)' }
-                          }
-                        >
-                          {habit.type === 'quit' && log?.status === 'slipped' ? (
-                            <ShieldAlert className="h-5 w-5" />
-                          ) : isDone ? (
-                            <Check className="h-5 w-5" />
-                          ) : (
-                            <span className="text-xs font-bold tabular-nums">
-                              {habit.target_count > 1 ? `+1` : ''}
-                            </span>
-                          )}
-                        </button>
-
-                        <Link to={`/habits/${habit.id}`} className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <p className="font-semibold truncate">{habit.name}</p>
-                            {habit.type === 'quit' && (
-                              <span className="rounded-full bg-[var(--surface-alt)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-muted)]">
-                                Quit
-                              </span>
-                            )}
-                            {!scheduled && (
-                              <span className="text-[10px] text-[var(--text-muted)]">(Rest day)</span>
-                            )}
-                          </div>
-                          <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                            {countText ?? habit.schedule_type.replaceAll('_', ' ')}
-                            {log?.status === 'frozen' ? ' · Frozen' : ''}
-                            {log?.status === 'slipped' ? ' · Slipped today' : ''}
-                          </p>
-                        </Link>
-
-                        <StreakBadge count={habit.current_streak} className="hidden sm:inline-flex" />
-
-                        <button
-                          type="button"
-                          onClick={() => void handleDelete(habit)}
-                          aria-label={`Delete ${habit.name}`}
-                          className="rounded-full p-2 text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] cursor-pointer"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </Card>
-                    );
-                  })}
-                </div>
+                        return (
+                          <SortableHabitCard
+                            key={habit.id}
+                            habit={habit}
+                            isDone={isDone}
+                            logStatus={log?.status}
+                            scheduled={scheduled}
+                            countText={countText}
+                            onToggle={() => void handleToggleHabit(habit)}
+                            onDelete={() => void handleDelete(habit)}
+                          />
+                        );
+                      })}
+                    </div>
+                  </SortableContext>
+                </DndContext>
               </section>
             );
           })}

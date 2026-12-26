@@ -17,6 +17,8 @@ import { HabitsPage } from '@/pages/HabitsPage';
 import { HabitDetailPage } from '@/pages/HabitDetailPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { AchievementsPage } from '@/pages/AchievementsPage';
+import { PrivacyPage } from '@/pages/PrivacyPage';
+import { PinGate } from '@/components/ui/PinGate';
 
 // Route-based code splitting for heavier modules (charts & TipTap editor — Spec Section 6.10)
 const TasksFocusPage = lazy(() =>
@@ -91,6 +93,7 @@ export function App() {
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/auth/callback" element={<AuthCallbackPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
 
             {/* Onboarding */}
             <Route
@@ -124,9 +127,11 @@ export function App() {
               <Route
                 path="finance"
                 element={
-                  <Suspense fallback={<PageFallback />}>
-                    <FinancePage />
-                  </Suspense>
+                  <PinGate moduleName="Finance">
+                    <Suspense fallback={<PageFallback />}>
+                      <FinancePage />
+                    </Suspense>
+                  </PinGate>
                 }
               />
               <Route
@@ -140,17 +145,21 @@ export function App() {
               <Route
                 path="diary"
                 element={
-                  <Suspense fallback={<PageFallback />}>
-                    <DiaryPage />
-                  </Suspense>
+                  <PinGate moduleName="Diary">
+                    <Suspense fallback={<PageFallback />}>
+                      <DiaryPage />
+                    </Suspense>
+                  </PinGate>
                 }
               />
               <Route
                 path="diary/:date"
                 element={
-                  <Suspense fallback={<PageFallback />}>
-                    <DiaryPage />
-                  </Suspense>
+                  <PinGate moduleName="Diary">
+                    <Suspense fallback={<PageFallback />}>
+                      <DiaryPage />
+                    </Suspense>
+                  </PinGate>
                 }
               />
               <Route

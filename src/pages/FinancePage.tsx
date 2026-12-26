@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Download,
+  Pencil,
   PiggyBank,
   Plus,
   Trash2,
@@ -22,30 +23,33 @@ import { useUserData } from '@/app/useUserData';
 import {
   addSavingsGoal,
   addTransaction,
+  putAndQueue,
   restoreSoftDeleted,
   softDeleteAndQueue,
   upsertBudget,
+  upsertBudgetItem,
 } from '@/db/actions';
 import { useUIStore } from '@/store';
 import { checkBudgetAlert, expenseVsSavingsRatio } from '@/lib/analytics';
 import { currentMonthStr, todayLocal } from '@/lib/dates';
 import { downloadTextFile, formatMoney, parseMajorToMinor } from '@/lib/utils';
-import type { TransactionType } from '@/types';
+import type { Transaction, TransactionType } from '@/types';
 import { Button, Card, Input, Label, Modal, Select } from '@/components/ui/primitives';
 
 export function FinancePage() {
   const { userId } = useAuth();
-  const { profile, categories, transactions, budgets, savingsGoals } = useUserData();
+  const { profile, categories, transactions, budgets, budgetItems, savingsGoals } = useUserData();
   const { pushToast } = useUIStore();
 
   const currency = profile?.currency ?? 'INR';
   const month = currentMonthStr();
   const [txOpen, setTxOpen] = useState(false);
+  const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [goalOpen, setGoalOpen] = useState(false);
   const [budgetOpen, setBudgetOpen] = useState(false);
   const [filterType, setFilterType] = useState<'all' | TransactionType>('all');
 
-  // Quick entry state
+  // Quick entry / edit state
   const [amount, setAmount] = useState('');
   const [txType, setTxType] = useState<TransactionType>('expense');
   const [catId, setCatId] = useState('');
@@ -57,6 +61,12 @@ export function FinancePage() {
   const [goalName, setGoalName] = useState('');
   const [goalTarget, setGoalTarget] = useState('');
   const [budgetInput, setBudgetInput] = useState('');
+  const [catLimitsInput, setCatLimitsInput] = useState<Record<string, string>>({});
+
+  const expenseCategories = useMemo(
+    () => categories.filter((c) => c.kind === 'expense'),
+    [categories],
+  );
 
   const summary = useMemo(() => {
     const monthTxs = transactions.filter((t) => t.occurred_on.startsWith(month));
@@ -66,11 +76,12 @@ export function FinancePage() {
     const saved = monthTxs
       .filter((t) => t.type === 'savings')
       .reduce((a, b) => a + b.amount_minor, 0);
-    const budgetMinor = budgets.find((b) => b.month === month)?.total_minor ?? 0;
+    const currentBudget = budgets.find((b) => b.month === month);
+    const budgetMinor = currentBudget?.total_minor ?? 0;
     const alert = checkBudgetAlert(spent, budgetMinor);
     const ratioPct = Math.round(expenseVsSavingsRatio(spent, saved) * 100);
 
-    // Category donut
+    // Category spend map
     const byCat = new Map<string, number>();
     for (const tx of monthTxs.filter((t) => t.type === 'expense')) {
       const k = tx.category_id ?? 'other';
@@ -85,7 +96,25 @@ export function FinancePage() {
       };
     });
 
-    // Daily spending bars (last 10 days of month entries)
+    // Per-category budget progress
+    const categoryBudgets = currentBudget
+      ? budgetItems
+          .filter((bi) => bi.budget_id === currentBudget.id && bi.limit_minor > 0)
+          .map((bi) => {
+            const cat = categories.find((c) => c.id === bi.category_id);
+            const catSpent = byCat.get(bi.category_id) ?? 0;
+            return {
+              id: bi.id,
+              name: cat?.name ?? 'Category',
+              color: cat?.color ?? '#F2A33A',
+              spent: catSpent,
+              limit: bi.limit_minor,
+              alert: checkBudgetAlert(catSpent, bi.limit_minor),
+            };
+          })
+      : [];
+
+    // Daily spending bars
     const byDay = new Map<string, number>();
     for (const tx of monthTxs.filter((t) => t.type === 'expense')) {
       byDay.set(tx.occurred_on, (byDay.get(tx.occurred_on) ?? 0) + tx.amount_minor);
@@ -98,13 +127,60 @@ export function FinancePage() {
         amount: currency === 'JPY' ? minor : minor / 100,
       }));
 
-    return { monthTxs, spent, saved, budgetMinor, alert, ratioPct, donut, dailyBars };
-  }, [transactions, budgets, categories, month, currency]);
+    return {
+      monthTxs,
+      spent,
+      saved,
+      currentBudget,
+      budgetMinor,
+      alert,
+      ratioPct,
+      donut,
+      categoryBudgets,
+      dailyBars,
+    };
+  }, [transactions, budgets, budgetItems, categories, month, currency]);
 
   const openTxModal = () => {
-    const first = categories.find((c) => c.kind === txType);
-    if (first) setCatId(first.id);
+    setEditingTx(null);
+    setAmount('');
+    setTxType('expense');
+    const first = categories.find((c) => c.kind === 'expense');
+    setCatId(first?.id ?? '');
+    setGoalId('');
+    setOccurredOn(todayLocal());
+    setNote('');
     setTxOpen(true);
+  };
+
+  const openEditTxModal = (tx: Transaction) => {
+    setEditingTx(tx);
+    setAmount(currency === 'JPY' ? String(tx.amount_minor) : String(tx.amount_minor / 100));
+    setTxType(tx.type);
+    setCatId(tx.category_id ?? '');
+    setGoalId(tx.goal_id ?? '');
+    setOccurredOn(tx.occurred_on);
+    setNote(tx.note);
+    setTxOpen(true);
+  };
+
+  const openBudgetModal = () => {
+    const current = summary.currentBudget;
+    setBudgetInput(
+      current && current.total_minor > 0
+        ? String(currency === 'JPY' ? current.total_minor : current.total_minor / 100)
+        : '',
+    );
+    const map: Record<string, string> = {};
+    if (current) {
+      for (const bi of budgetItems.filter((item) => item.budget_id === current.id)) {
+        if (bi.limit_minor > 0) {
+          map[bi.category_id] = String(currency === 'JPY' ? bi.limit_minor : bi.limit_minor / 100);
+        }
+      }
+    }
+    setCatLimitsInput(map);
+    setBudgetOpen(true);
   };
 
   const handleSaveTx = async (e: React.FormEvent) => {
@@ -112,19 +188,35 @@ export function FinancePage() {
     if (!userId) return;
     const minor = parseMajorToMinor(amount, currency);
     if (minor <= 0) return;
-    await addTransaction(userId, {
-      type: txType,
-      amount_minor: minor,
-      category_id: catId || null,
-      goal_id: txType === 'savings' && goalId ? goalId : null,
-      occurred_on: occurredOn,
-      note: note.trim(),
-      recurring_rule_id: null,
-    });
+
+    if (editingTx) {
+      await putAndQueue('transactions', {
+        ...editingTx,
+        type: txType,
+        amount_minor: minor,
+        category_id: catId || null,
+        goal_id: txType === 'savings' && goalId ? goalId : null,
+        occurred_on: occurredOn,
+        note: note.trim(),
+      });
+      pushToast({ title: 'Transaction updated', variant: 'success' });
+    } else {
+      await addTransaction(userId, {
+        type: txType,
+        amount_minor: minor,
+        category_id: catId || null,
+        goal_id: txType === 'savings' && goalId ? goalId : null,
+        occurred_on: occurredOn,
+        note: note.trim(),
+        recurring_rule_id: null,
+      });
+      pushToast({ title: 'Transaction saved', variant: 'success' });
+    }
+
+    setEditingTx(null);
     setAmount('');
     setNote('');
     setTxOpen(false);
-    pushToast({ title: 'Transaction saved', variant: 'success' });
   };
 
   const handleSaveGoal = async (e: React.FormEvent) => {
@@ -142,8 +234,18 @@ export function FinancePage() {
   const handleSaveBudget = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userId) return;
-    const minor = parseMajorToMinor(budgetInput, currency);
-    await upsertBudget(userId, month, minor);
+    const minor = budgetInput.trim() ? parseMajorToMinor(budgetInput, currency) : 0;
+    const savedBudget = await upsertBudget(userId, month, minor);
+    for (const cat of expenseCategories) {
+      const raw = catLimitsInput[cat.id]?.trim() ?? '';
+      const limitMinor = raw ? parseMajorToMinor(raw, currency) : 0;
+      const existing = budgetItems.find(
+        (bi) => bi.budget_id === savedBudget.id && bi.category_id === cat.id,
+      );
+      if (limitMinor > 0 || existing) {
+        await upsertBudgetItem(userId, savedBudget.id, cat.id, limitMinor);
+      }
+    }
     setBudgetOpen(false);
     pushToast({ title: 'Monthly budget updated', variant: 'success' });
   };
@@ -176,7 +278,7 @@ export function FinancePage() {
           <Button variant="outline" size="sm" onClick={exportCsv}>
             <Download className="h-4 w-4" /> CSV
           </Button>
-          <Button variant="secondary" size="sm" onClick={() => setBudgetOpen(true)}>
+          <Button variant="secondary" size="sm" onClick={openBudgetModal}>
             Set budget
           </Button>
           <Button onClick={openTxModal} style={{ backgroundColor: 'var(--accent-finance)' }}>
@@ -269,6 +371,48 @@ export function FinancePage() {
         </Card>
       </div>
 
+      {/* Per-category budget progress */}
+      {summary.categoryBudgets.length > 0 && (
+        <Card className="p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold">Category budgets</h2>
+            <Button size="sm" variant="ghost" onClick={openBudgetModal}>
+              Edit limits
+            </Button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {summary.categoryBudgets.map((cb) => {
+              const pct = Math.min(100, Math.round((cb.spent / cb.limit) * 100));
+              const barColor =
+                cb.alert === 'exceeded'
+                  ? 'var(--danger)'
+                  : cb.alert === 'warning'
+                    ? 'var(--accent-finance)'
+                    : cb.color;
+              return (
+                <div key={cb.id} className="space-y-1.5">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="font-medium flex items-center gap-2">
+                      <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: cb.color }} />
+                      {cb.name}
+                    </span>
+                    <span className="tabular-nums text-xs text-[var(--text-muted)]">
+                      {formatMoney(cb.spent, currency)} / {formatMoney(cb.limit, currency)} ({pct}%)
+                    </span>
+                  </div>
+                  <div className="h-2 rounded-full bg-[var(--surface-alt)] overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{ width: `${pct}%`, backgroundColor: barColor }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
+
       {/* Savings goals */}
       <Card className="p-5 space-y-3">
         <div className="flex items-center justify-between">
@@ -290,11 +434,28 @@ export function FinancePage() {
               const pct = Math.min(100, Math.round((saved / goal.target_minor) * 100));
               return (
                 <div key={goal.id} className="space-y-1.5">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="font-medium">{goal.name}</span>
-                    <span className="tabular-nums text-[var(--text-muted)]">
-                      {formatMoney(saved, currency)} / {formatMoney(goal.target_minor, currency)} ({pct}%)
-                    </span>
+                  <div className="flex items-center justify-between text-sm gap-2">
+                    <span className="font-medium truncate">{goal.name}</span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="tabular-nums text-[var(--text-muted)]">
+                        {formatMoney(saved, currency)} / {formatMoney(goal.target_minor, currency)} ({pct}%)
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Delete goal ${goal.name}`}
+                        onClick={() => {
+                          void softDeleteAndQueue('savings_goals', goal.id);
+                          pushToast({
+                            title: `Deleted goal "${goal.name}"`,
+                            undoLabel: 'Undo',
+                            onUndo: () => void restoreSoftDeleted('savings_goals', goal.id),
+                          });
+                        }}
+                        className="p-1 rounded-full text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
                   <div className="h-2 rounded-full bg-[var(--surface-alt)] overflow-hidden">
                     <div className="h-full rounded-full bg-[var(--accent-habits)]" style={{ width: `${pct}%` }} />
@@ -332,7 +493,7 @@ export function FinancePage() {
                   <th className="py-2 pr-3 font-medium">Category</th>
                   <th className="py-2 pr-3 font-medium">Note</th>
                   <th className="py-2 text-right font-medium">Amount</th>
-                  <th className="py-2 w-9" />
+                  <th className="py-2 w-20" />
                 </tr>
               </thead>
               <tbody>
@@ -350,7 +511,15 @@ export function FinancePage() {
                         {tx.type === 'savings' ? '+' : '−'}
                         {formatMoney(tx.amount_minor, currency)}
                       </td>
-                      <td className="py-2.5 text-right">
+                      <td className="py-2.5 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          aria-label="Edit transaction"
+                          onClick={() => openEditTxModal(tx)}
+                          className="p-1.5 rounded-full text-[var(--text-muted)] hover:text-[var(--primary)] cursor-pointer"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
                         <button
                           type="button"
                           aria-label="Delete transaction"
@@ -376,7 +545,7 @@ export function FinancePage() {
         )}
       </Card>
 
-      <Modal open={txOpen} onOpenChange={setTxOpen} title="Log entry">
+      <Modal open={txOpen} onOpenChange={setTxOpen} title={editingTx ? 'Edit entry' : 'Log entry'}>
         <form onSubmit={handleSaveTx} className="space-y-4">
           <div>
             <Label htmlFor="fin-amt">Amount ({currency})</Label>
@@ -477,13 +646,44 @@ export function FinancePage() {
             <Label htmlFor="bg-total">Total limit ({currency})</Label>
             <Input
               id="bg-total"
-              required
               inputMode="decimal"
               value={budgetInput}
               onChange={(e) => setBudgetInput(e.target.value)}
-              placeholder="e.g., 1500"
+              placeholder="e.g., 25000"
             />
           </div>
+
+          {expenseCategories.length > 0 && (
+            <div className="space-y-2.5 pt-2 border-t border-[var(--border)]">
+              <p className="text-xs font-semibold text-[var(--text-muted)]">
+                Optional per-category limits ({currency})
+              </p>
+              <div className="space-y-2 max-h-[240px] overflow-y-auto pr-1">
+                {expenseCategories.map((cat) => (
+                  <div key={cat.id} className="flex items-center gap-3">
+                    <span className="flex items-center gap-2 text-sm flex-1 min-w-0">
+                      <span
+                        className="h-2.5 w-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: cat.color }}
+                      />
+                      <span className="truncate">{cat.name}</span>
+                    </span>
+                    <Input
+                      aria-label={`${cat.name} budget limit`}
+                      inputMode="decimal"
+                      value={catLimitsInput[cat.id] ?? ''}
+                      onChange={(e) =>
+                        setCatLimitsInput((prev) => ({ ...prev, [cat.id]: e.target.value }))
+                      }
+                      placeholder="No limit"
+                      className="w-[120px] h-9"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setBudgetOpen(false)}>Cancel</Button>
             <Button type="submit">Save budget</Button>

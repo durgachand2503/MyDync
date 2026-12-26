@@ -85,6 +85,35 @@ export function DiaryPage() {
     return text.trim() ? text.trim().split(/\s+/).length : 0;
   }, [editor?.state.doc.content.size, entry?.body_text]);
 
+  const entryDates = useMemo(() => {
+    const set = new Set<string>();
+    for (const d of diaryEntries) {
+      if (d.body_text.trim().length > 0 || d.title.trim().length > 0) {
+        set.add(d.entry_date);
+      }
+    }
+    return set;
+  }, [diaryEntries]);
+
+  const calendarDays = useMemo(() => {
+    const [yr, mo] = currentDate.split('-').map(Number);
+    const firstDow = new Date(yr, (mo ?? 1) - 1, 1).getDay();
+    const daysInMonth = new Date(yr, mo ?? 1, 0).getDate();
+    const label = new Date(yr, (mo ?? 1) - 1, 1).toLocaleDateString(undefined, {
+      month: 'long',
+      year: 'numeric',
+    });
+    const cells: Array<{ date: string; day: number } | null> = [];
+    for (let i = 0; i < firstDow; i++) cells.push(null);
+    for (let d = 1; d <= daysInMonth; d++) {
+      cells.push({
+        day: d,
+        date: `${yr}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
+      });
+    }
+    return { label, cells };
+  }, [currentDate]);
+
   const filteredEntries = useMemo(() => {
     const q = search.trim().toLowerCase();
     return [...diaryEntries]
@@ -224,9 +253,47 @@ export function DiaryPage() {
         </Card>
 
         {!focusMode && (
-          <Card className="p-4 space-y-3 no-print">
-            <div className="relative">
-              <Search className="h-4 w-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
+          <Card className="p-4 space-y-4 no-print">
+            {/* Compact month calendar with dots for entry days */}
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-center">{calendarDays.label}</p>
+              <div className="grid grid-cols-7 gap-1 text-center text-[10px] text-[var(--text-muted)]">
+                {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((wd, idx) => (
+                  <span key={`${wd}-${idx}`}>{wd}</span>
+                ))}
+              </div>
+              <div className="grid grid-cols-7 gap-1">
+                {calendarDays.cells.map((cell, i) => {
+                  if (!cell) return <span key={`empty-${i}`} />;
+                  const selected = cell.date === currentDate;
+                  const hasEntry = entryDates.has(cell.date);
+                  return (
+                    <button
+                      key={cell.date}
+                      type="button"
+                      onClick={() => navigate(`/diary/${cell.date}`)}
+                      className={`relative flex flex-col items-center justify-center h-8 rounded-[10px] text-xs tabular-nums transition-colors cursor-pointer ${
+                        selected
+                          ? 'bg-[var(--accent-diary)] text-white font-semibold'
+                          : 'hover:bg-[var(--surface-alt)] text-[var(--text)]'
+                      }`}
+                    >
+                      <span>{cell.day}</span>
+                      {hasEntry && (
+                        <span
+                          className={`absolute bottom-1 h-1 w-1 rounded-full ${
+                            selected ? 'bg-white' : 'bg-[var(--accent-diary)]'
+                          }`}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="relative pt-2 border-t border-[var(--border)]">
+              <Search className="h-4 w-4 text-[var(--text-muted)] absolute left-3 top-[calc(50%+4px)] -translate-y-1/2" />
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
