@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { User } from 'lucide-react';
 import { useAuth } from '@/app/AuthContext';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { Button, Card, Input, Label } from '@/components/ui/primitives';
@@ -152,6 +153,18 @@ export function LoginPage() {
         </Button>
       </form>
 
+      <Button
+        variant="secondary"
+        className="w-full"
+        onClick={() => void enterLocalPreview().then(() => navigate('/'))}
+      >
+        <User className="h-4 w-4" />
+        Continue as Guest
+      </Button>
+      <p className="text-center text-[11px] text-[var(--text-muted)] -mt-1.5">
+        Explores instantly on this device. No account needed.
+      </p>
+
       <p className="text-center text-xs text-[var(--text-muted)]">
         New here?{' '}
         <Link to="/signup" className="text-[var(--primary)] font-medium hover:underline">
@@ -163,7 +176,7 @@ export function LoginPage() {
 }
 
 export function SignupPage() {
-  const { signUpWithEmail, signInWithGoogle } = useAuth();
+  const { signUpWithEmail, signInWithGoogle, enterLocalPreview } = useAuth();
   const navigate = useNavigate();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -252,6 +265,14 @@ export function SignupPage() {
               {submitting ? 'Creating account...' : 'Create account'}
             </Button>
           </form>
+          <Button
+            variant="secondary"
+            className="w-full"
+            onClick={() => void enterLocalPreview().then(() => navigate('/'))}
+          >
+            <User className="h-4 w-4" />
+            Continue as Guest
+          </Button>
           <p className="text-center text-xs text-[var(--text-muted)]">
             Already have an account?{' '}
             <Link to="/login" className="text-[var(--primary)] font-medium hover:underline">

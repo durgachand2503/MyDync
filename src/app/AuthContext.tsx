@@ -125,12 +125,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         if (!mounted) return;
         if (session?.user) {
+          localStorage.removeItem('lt-local-user-id');
           setEmail(session.user.email ?? null);
           const name =
             (session.user.user_metadata?.full_name as string | undefined) ||
             session.user.email?.split('@')[0] ||
             'Friend';
           await loadUserWorkspace(session.user.id, name, false);
+        } else {
+          // Restore active guest session across refreshes even when Supabase is configured
+          const savedLocal = localStorage.getItem('lt-local-user-id');
+          if (savedLocal) {
+            setEmail('Guest mode (this device)');
+            await loadUserWorkspace(savedLocal, 'Guest', true);
+          }
         }
         setLoading(false);
 
@@ -245,8 +253,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       uid = `local-${uuid()}`;
       localStorage.setItem('lt-local-user-id', uid);
     }
-    setEmail('local@offline.device');
-    await loadUserWorkspace(uid, 'Local User', true);
+    setEmail('Guest mode (this device)');
+    await loadUserWorkspace(uid, 'Guest', true);
   }, [loadUserWorkspace]);
 
   const signOut = useCallback(async () => {
