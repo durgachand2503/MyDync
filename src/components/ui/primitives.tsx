@@ -54,24 +54,37 @@ Button.displayName = 'Button';
 export const Input = React.forwardRef<
   HTMLInputElement,
   React.InputHTMLAttributes<HTMLInputElement>
->(({ className, ...props }, ref) => (
-  <input
-    ref={ref}
-    className={cn(
-      'flex h-11 w-full rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface-alt)]/70 px-3.5 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:border-transparent disabled:opacity-50',
-      className,
-    )}
-    {...props}
-  />
-));
+>(({ className, type = 'text', autoComplete, autoCorrect, autoCapitalize, spellCheck, ...props }, ref) => {
+  const isTextLike =
+    type === 'text' || type === 'search' || type === 'textarea' || type === undefined;
+  return (
+    <input
+      ref={ref}
+      type={type}
+      autoComplete={autoComplete ?? (isTextLike ? 'on' : undefined)}
+      autoCorrect={autoCorrect ?? (isTextLike ? 'on' : undefined)}
+      autoCapitalize={autoCapitalize ?? (isTextLike ? 'sentences' : undefined)}
+      spellCheck={spellCheck ?? (isTextLike ? true : undefined)}
+      className={cn(
+        'flex h-11 w-full rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface-alt)]/70 px-3.5 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:border-transparent disabled:opacity-50',
+        className,
+      )}
+      {...props}
+    />
+  );
+});
 Input.displayName = 'Input';
 
 export const Textarea = React.forwardRef<
   HTMLTextAreaElement,
   React.TextareaHTMLAttributes<HTMLTextAreaElement>
->(({ className, ...props }, ref) => (
+>(({ className, autoComplete = 'on', autoCorrect = 'on', autoCapitalize = 'sentences', spellCheck = true, ...props }, ref) => (
   <textarea
     ref={ref}
+    autoComplete={autoComplete}
+    autoCorrect={autoCorrect}
+    autoCapitalize={autoCapitalize}
+    spellCheck={spellCheck}
     className={cn(
       'flex min-h-[88px] w-full rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface-alt)]/70 px-3.5 py-2.5 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:border-transparent disabled:opacity-50',
       className,

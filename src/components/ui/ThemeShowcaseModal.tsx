@@ -86,8 +86,8 @@ export function ThemeShowcaseModal() {
           })}
         </div>
 
-        {/* Theme grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[58dvh] overflow-y-auto pr-1">
+        {/* Theme grid — compact 2-column cards on phone, 2-col on tablet/modal */}
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 max-h-[58dvh] overflow-y-auto pr-0.5 sm:pr-1">
           {visibleThemes.map((t, idx) => {
             const active = themeWorld === t.id;
             return (
@@ -100,43 +100,44 @@ export function ThemeShowcaseModal() {
                 whileTap={{ scale: 0.98 }}
                 onClick={() => void selectWorld(t.id)}
                 className={cn(
-                  'w-full text-left overflow-hidden rounded-[18px] border transition-all cursor-pointer flex flex-col',
+                  'w-full text-left overflow-hidden rounded-[16px] sm:rounded-[18px] border transition-all cursor-pointer flex flex-col',
                   active
                     ? 'border-[var(--primary)] ring-2 ring-[var(--primary)]/28'
                     : 'border-[var(--border)] hover:border-[var(--border-strong)]',
                 )}
               >
                 <div
-                  className="relative h-24 w-full px-3.5 py-2.5 flex items-end justify-between overflow-hidden"
+                  className="relative h-[82px] sm:h-24 w-full px-2.5 sm:px-3.5 py-2 sm:py-2.5 flex items-end justify-between overflow-hidden"
                   style={{ background: t.previewBg }}
                 >
-                  <div className="flex flex-col items-start gap-1.5 z-10">
+                  <div className="flex flex-col items-start gap-1 sm:gap-1.5 z-10 min-w-0">
                     <div
-                      className="inline-flex items-center gap-1.5 rounded-[10px] px-2.5 py-1 text-xs font-bold shadow-sm backdrop-blur-md border border-white/20"
+                      className="inline-flex items-center gap-1 rounded-[9px] px-2 sm:px-2.5 py-0.5 sm:py-1 text-[11px] sm:text-xs font-bold shadow-sm backdrop-blur-md border border-white/20 max-w-full"
                       style={{
                         backgroundColor: t.previewSurface,
                         color: t.mode === 'light' ? '#1E293B' : '#F8FAFC',
                       }}
                     >
-                      <span>{t.emoji}</span>
-                      <span>{t.name}</span>
+                      <span className="shrink-0">{t.emoji}</span>
+                      <span className="truncate">{t.name}</span>
                     </div>
                     <div className="flex items-center gap-1">
                       {t.swatches.slice(0, 3).map((hex) => (
                         <span
                           key={hex}
-                          className="h-3 w-3 rounded-full border border-white/40"
+                          className="h-2.5 w-2.5 sm:h-3 sm:w-3 rounded-full border border-white/40"
                           style={{ backgroundColor: hex }}
                         />
                       ))}
                     </div>
                   </div>
-                  <div className="z-10 pr-1">
-                    <ThemeCharacter world={t.id} size={56} />
+                  <div className="z-10 shrink-0 -mr-1 sm:pr-1">
+                    <ThemeCharacter world={t.id} size={40} className="sm:hidden" />
+                    <ThemeCharacter world={t.id} size={56} className="hidden sm:inline-flex" />
                   </div>
                   <span
                     className={cn(
-                      'absolute top-2 right-2.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold backdrop-blur-md',
+                      'absolute top-1.5 sm:top-2 right-1.5 sm:right-2.5 inline-flex items-center gap-0.5 sm:gap-1 rounded-full px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-bold backdrop-blur-md',
                       active
                         ? 'text-white'
                         : t.mode === 'light'
@@ -147,7 +148,7 @@ export function ThemeShowcaseModal() {
                   >
                     {active ? (
                       <>
-                        <Check className="h-3 w-3" /> Active
+                        <Check className="h-2.5 w-2.5 sm:h-3 sm:w-3" /> Active
                       </>
                     ) : t.mode === 'light' ? (
                       <>
@@ -160,11 +161,12 @@ export function ThemeShowcaseModal() {
                     )}
                   </span>
                 </div>
-                <div className="p-3 bg-[var(--surface)] space-y-1 flex-1">
-                  <p className="text-xs font-bold">{t.tagline}</p>
-                  <p className="text-[11px] text-[var(--text-muted)] line-clamp-1">{t.description}</p>
-                  <p className="text-[10px] font-medium text-[var(--primary)]/90 inline-flex items-center gap-1 pt-0.5">
-                    <Volume2 className="h-2.5 w-2.5" /> {AMBIENT_LABELS[t.ambientDefault]}
+                <div className="p-2.5 sm:p-3 bg-[var(--surface)] space-y-0.5 sm:space-y-1 flex-1">
+                  <p className="text-[11px] sm:text-xs font-bold line-clamp-1">{t.tagline}</p>
+                  <p className="hidden sm:block text-[11px] text-[var(--text-muted)] line-clamp-1">{t.description}</p>
+                  <p className="text-[10px] font-medium text-[var(--primary)]/90 inline-flex items-center gap-1 pt-0.5 max-w-full">
+                    <Volume2 className="h-2.5 w-2.5 shrink-0" />
+                    <span className="truncate">{AMBIENT_LABELS[t.ambientDefault]}</span>
                   </p>
                 </div>
               </motion.button>

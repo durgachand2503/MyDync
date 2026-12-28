@@ -39,7 +39,15 @@ import {
   upsertBudgetItem,
 } from '@/db/actions';
 import { useUIStore } from '@/store';
-import { useFinanceExtrasStore } from '@/store/financeExtras';
+import {
+  BILL_FREQUENCY_LABEL,
+  BILL_FREQUENCY_SHORT,
+  isBillCategoryName,
+  monthlyEquivalentMinor,
+  normalizeBillKey,
+  useFinanceExtrasStore,
+  type BillFrequency,
+} from '@/store/financeExtras';
 import { checkBudgetAlert, expenseVsSavingsRatio } from '@/lib/analytics';
 import { currentMonthStr, diffDays, todayLocal } from '@/lib/dates';
 import { downloadTextFile, formatMoney, parseMajorToMinor } from '@/lib/utils';
@@ -71,7 +79,14 @@ export function FinancePage() {
   const { userId } = useAuth();
   const { profile, categories, transactions, budgets, budgetItems, savingsGoals } = useUserData();
   const { pushToast } = useUIStore();
-  const { incomes, addIncome, deleteIncome } = useFinanceExtrasStore();
+  const {
+    incomes,
+    billFrequencies,
+    txBillFrequencies,
+    addIncome,
+    deleteIncome,
+    setBillFrequency,
+  } = useFinanceExtrasStore();
 
   const [incomeOpen, setIncomeOpen] = useState(false);
   const [incSource, setIncSource] = useState('');
@@ -105,6 +120,7 @@ export function FinancePage() {
   const [goalId, setGoalId] = useState('');
   const [occurredOn, setOccurredOn] = useState(today);
   const [note, setNote] = useState('');
+  const [billFreq, setBillFreq] = useState<BillFrequency>('monthly');
 
   // Goal / budget form state
   const [goalName, setGoalName] = useState('');
@@ -242,18 +258,39 @@ export function FinancePage() {
     }
 
     const items = Array.from(byKey.values())
-      .filter((r) => r.months.size >= 2 || r.keywordMatch)
+      .filter((r) => {
+        const key = normalizeBillKey(r.label);
+        const explicitFreq = billFrequencies[key];
+        if (explicitFreq === 'one_time') return false;
+        const cat = categories.find((c) => c.id === r.categoryId);
+        return (
+          explicitFreq === 'weekly' ||
+          explicitFreq === 'monthly' ||
+          explicitFreq === 'yearly' ||
+          r.months.size >= 2 ||
+          r.keywordMatch ||
+          isBillCategoryName(cat?.name)
+        );
+      })
       .sort((a, b) => b.latestMinor - a.latestMinor)
-      .slice(0, 8)
-      .map((r) => ({
-        ...r,
-        monthCount: r.months.size,
-        categoryName: categories.find((c) => c.id === r.categoryId)?.name ?? 'Expense',
-      }));
+      .slice(0, 12)
+      .map((r) => {
+        const key = normalizeBillKey(r.label);
+        const stored = billFrequencies[key];
+        const frequency: Exclude<BillFrequency, 'one_time'> =
+          stored === 'weekly' || stored === 'monthly' || stored === 'yearly' ? stored : 'monthly';
+        return {
+          ...r,
+          monthCount: r.months.size,
+          categoryName: categories.find((c) => c.id === r.categoryId)?.name ?? 'Expense',
+          frequency,
+          monthlyEqMinor: monthlyEquivalentMinor(r.latestMinor, frequency),
+        };
+      });
 
-    const totalMinor = items.reduce((acc, i) => acc + i.latestMinor, 0);
+    const totalMinor = items.reduce((acc, i) => acc + i.monthlyEqMinor, 0);
     return { items, totalMinor };
-  }, [transactions, categories]);
+  }, [transactions, categories, billFrequencies]);
 
   const cashFlow = useMemo(() => {
     const monthIncomes = incomes
@@ -332,6 +369,7 @@ export function FinancePage() {
     setGoalId(preset?.goalId ?? '');
     setOccurredOn(selectedMonth === thisMonth ? today : `${selectedMonth}-01`);
     setNote('');
+    setBillFreq('monthly');
     setTxOpen(true);
   };
 
@@ -343,6 +381,9 @@ export function FinancePage() {
     setGoalId(tx.goal_id ?? '');
     setOccurredOn(tx.occurred_on);
     setNote(tx.note);
+    const savedTxFreq = txBillFrequencies[tx.id];
+    const savedLabelFreq = billFrequencies[normalizeBillKey(tx.note)];
+    setBillFreq(savedTxFreq ?? savedLabelFreq ?? 'monthly');
     setTxOpen(true);
   };
 
@@ -386,6 +427,9 @@ export function FinancePage() {
     const minor = parseMajorToMinor(amount, currency);
     if (minor <= 0) return;
 
+    const selectedCatName = categories.find((c) => c.id === catId)?.name;
+    const isBill = txType === 'expense' && isBillCategoryName(selectedCatName);
+
     if (editingTx) {
       await putAndQueue('transactions', {
         ...editingTx,
@@ -396,9 +440,12 @@ export function FinancePage() {
         occurred_on: occurredOn,
         note: note.trim(),
       });
+      if (isBill && note.trim()) {
+        setBillFrequency(note.trim(), billFreq, editingTx.id);
+      }
       pushToast({ title: 'Transaction updated', variant: 'success' });
     } else {
-      await addTransaction(userId, {
+      const created = await addTransaction(userId, {
         type: txType,
         amount_minor: minor,
         category_id: catId || null,
@@ -407,6 +454,9 @@ export function FinancePage() {
         note: note.trim(),
         recurring_rule_id: null,
       });
+      if (isBill && note.trim()) {
+        setBillFrequency(note.trim(), billFreq, created.id);
+      }
       pushToast({ title: txType === 'savings' ? 'Deposit saved' : 'Expense logged', variant: 'success' });
     }
 
@@ -877,22 +927,47 @@ export function FinancePage() {
               Est. {formatMoney(recurringBills.totalMinor, currency)}/mo
             </span>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {recurringBills.items.map((bill) => (
               <div
                 key={bill.label.toLowerCase()}
-                className="flex items-center gap-2.5 rounded-[14px] border border-[var(--border)] bg-[var(--surface-alt)]/55 px-3 py-2 text-xs"
+                className="flex items-center justify-between gap-2.5 rounded-[14px] border border-[var(--border)] bg-[var(--surface-alt)]/55 px-3 py-2.5 text-xs"
               >
-                <div className="min-w-0">
-                  <p className="font-semibold truncate max-w-[160px]">{bill.label}</p>
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold truncate">{bill.label}</p>
                   <p className="text-[10px] text-[var(--text-muted)]">
                     {bill.categoryName}
                     {bill.monthCount >= 2 ? ` · ${bill.monthCount} mos` : ''}
                   </p>
                 </div>
-                <span className="font-bold font-num text-[var(--accent-finance)] shrink-0">
-                  {formatMoney(bill.latestMinor, currency)}
-                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <select
+                    aria-label={`Billing frequency for ${bill.label}`}
+                    value={bill.frequency}
+                    onChange={(e) => {
+                      const next = e.target.value as BillFrequency;
+                      setBillFrequency(bill.label, next);
+                      pushToast({
+                        title: `${bill.label} set to ${BILL_FREQUENCY_LABEL[next]}`,
+                        variant: 'success',
+                      });
+                    }}
+                    className="h-7 rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[10px] font-semibold text-[var(--text)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-finance)] cursor-pointer"
+                  >
+                    <option value="weekly">Weekly</option>
+                    <option value="monthly">Monthly</option>
+                    <option value="yearly">Yearly</option>
+                    <option value="one_time">One-time</option>
+                  </select>
+                  <div className="text-right">
+                    <span className="font-bold font-num text-[var(--accent-finance)] block leading-tight">
+                      {formatMoney(bill.latestMinor, currency)}
+                    </span>
+                    <span className="text-[9px] font-medium text-[var(--text-muted)] font-num">
+                      {BILL_FREQUENCY_SHORT[bill.frequency]}
+                    </span>
+                  </div>
+                </div>
               </div>
             ))}
           </div>
@@ -1197,6 +1272,33 @@ export function FinancePage() {
                 ))}
             </Select>
           </div>
+          {txType === 'expense' &&
+            isBillCategoryName(categories.find((c) => c.id === catId)?.name) && (
+              <div>
+                <Label>Bill frequency</Label>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {(['one_time', 'weekly', 'monthly', 'yearly'] as BillFrequency[]).map((f) => {
+                    const active = billFreq === f;
+                    return (
+                      <button
+                        key={f}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setBillFreq(f)}
+                        className={`h-9 rounded-[12px] border text-xs font-semibold transition-colors cursor-pointer ${
+                          active
+                            ? 'border-transparent text-white shadow-sm'
+                            : 'border-[var(--border)] bg-[var(--surface-alt)]/60 text-[var(--text-muted)] hover:text-[var(--text)]'
+                        }`}
+                        style={active ? { backgroundColor: 'var(--accent-finance)' } : undefined}
+                      >
+                        {BILL_FREQUENCY_LABEL[f]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           {txType === 'savings' && savingsGoals.length > 0 && (
             <div>
               <Label htmlFor="fin-goal">Link to savings goal</Label>

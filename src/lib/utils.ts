@@ -110,8 +110,29 @@ export function formatMoney(amountMinor: number, currency = 'INR'): string {
 }
 
 export function parseMajorToMinor(raw: string, currency = 'INR'): number {
-  const cleaned = raw.replace(/[^0-9.,-]/g, '').replace(',', '.');
-  const num = Number.parseFloat(cleaned);
+  const stripped = raw.replace(/[^0-9.,-]/g, '').trim();
+  if (!stripped) return 0;
+  let normalized = stripped;
+  const hasDot = stripped.includes('.');
+  const hasComma = stripped.includes(',');
+  if (hasDot && hasComma) {
+    // Whichever separator appears last is treated as the decimal separator.
+    if (stripped.lastIndexOf(',') > stripped.lastIndexOf('.')) {
+      normalized = stripped.replace(/\./g, '').replace(',', '.');
+    } else {
+      normalized = stripped.replace(/,/g, '');
+    }
+  } else if (hasComma) {
+    const parts = stripped.split(',');
+    // Single comma with 1–2 trailing digits (e.g. "12,5" or "12,50") => decimal comma;
+    // otherwise treat commas as thousands separators (e.g. "1,000" or "1,00,000").
+    if (parts.length === 2 && parts[1].length > 0 && parts[1].length <= 2) {
+      normalized = `${parts[0]}.${parts[1]}`;
+    } else {
+      normalized = stripped.replace(/,/g, '');
+    }
+  }
+  const num = Number.parseFloat(normalized);
   if (!Number.isFinite(num) || num <= 0) return 0;
   return currency === 'JPY' ? Math.round(num) : Math.round(num * 100);
 }

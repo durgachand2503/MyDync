@@ -246,7 +246,7 @@ export function ThemesSettingsTab({
         </div>
 
         {/* Theme cards grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
+        <div className="grid grid-cols-2 xl:grid-cols-3 gap-2.5 sm:gap-3.5">
           {visibleThemes.map((w) => {
             const active = themeWorld === w.id;
             return (
@@ -258,32 +258,32 @@ export function ThemesSettingsTab({
                 onClick={() => void handleSelectWorld(w.id)}
                 aria-pressed={active}
                 className={cn(
-                  'group text-left overflow-hidden rounded-[20px] border transition-all cursor-pointer flex flex-col',
+                  'group text-left overflow-hidden rounded-[16px] sm:rounded-[20px] border transition-all cursor-pointer flex flex-col',
                   active
                     ? 'border-[var(--primary)] ring-2 ring-[var(--primary)]/28 shadow-[0_12px_28px_-14px_color-mix(in_srgb,var(--primary)_55%,transparent)]'
                     : 'border-[var(--border)] hover:border-[var(--border-strong)]',
                 )}
               >
                 <div
-                  className="relative h-24 px-3.5 py-2.5 flex items-end justify-between overflow-hidden"
+                  className="relative h-[82px] sm:h-24 px-2.5 sm:px-3.5 py-2 sm:py-2.5 flex items-end justify-between overflow-hidden"
                   style={{ background: w.previewBg }}
                 >
-                  <div className="flex flex-col items-start gap-1.5 z-10">
+                  <div className="flex flex-col items-start gap-1 sm:gap-1.5 z-10 min-w-0">
                     <span
-                      className="inline-flex items-center gap-1.5 rounded-[10px] px-2.5 py-1 text-xs font-bold shadow-sm backdrop-blur-md border border-white/20"
+                      className="inline-flex items-center gap-1 rounded-[9px] px-2 sm:px-2.5 py-0.5 sm:py-1 text-[11px] sm:text-xs font-bold shadow-sm backdrop-blur-md border border-white/20 max-w-full"
                       style={{
                         backgroundColor: w.previewSurface,
                         color: w.mode === 'light' ? '#1E293B' : '#F8FAFC',
                       }}
                     >
-                      <span>{w.emoji}</span>
-                      <span>{w.name}</span>
+                      <span className="shrink-0">{w.emoji}</span>
+                      <span className="truncate">{w.name}</span>
                     </span>
                     <div className="flex items-center gap-1">
                       {w.swatches.slice(0, 3).map((hex) => (
                         <span
                           key={hex}
-                          className="h-3 w-3 rounded-full border border-white/40 shadow-xs"
+                          className="h-2.5 w-2.5 sm:h-3 sm:w-3 rounded-full border border-white/40 shadow-xs"
                           style={{ backgroundColor: hex }}
                         />
                       ))}
@@ -291,8 +291,9 @@ export function ThemesSettingsTab({
                   </div>
 
                   {/* Live animated character preview right inside the theme card */}
-                  <div className="z-10 pr-1">
-                    <ThemeCharacter world={w.id} size={58} />
+                  <div className="z-10 shrink-0 -mr-1 sm:pr-1">
+                    <ThemeCharacter world={w.id} size={40} className="sm:hidden" />
+                    <ThemeCharacter world={w.id} size={58} className="hidden sm:inline-flex" />
                   </div>
 
                   <span
@@ -322,13 +323,13 @@ export function ThemesSettingsTab({
                   </span>
                 </div>
 
-                <div className="p-3 bg-[var(--surface)] space-y-1 flex-1">
-                  <p className="text-xs font-bold">{w.tagline}</p>
-                  <p className="text-[11px] text-[var(--text-muted)] line-clamp-1">
+                <div className="p-2.5 sm:p-3 bg-[var(--surface)] space-y-0.5 sm:space-y-1 flex-1">
+                  <p className="text-[11px] sm:text-xs font-bold line-clamp-1">{w.tagline}</p>
+                  <p className="hidden sm:block text-[11px] text-[var(--text-muted)] line-clamp-1">
                     {w.description}
                   </p>
-                  <div className="flex items-center justify-between gap-2 pt-1 text-[10px]">
-                    <span className="text-[var(--text-muted)]/85">{w.fontSummary}</span>
+                  <div className="flex items-center justify-between gap-2 pt-0.5 sm:pt-1 text-[10px]">
+                    <span className="hidden sm:inline text-[var(--text-muted)]/85 truncate">{w.fontSummary}</span>
                     <span className="font-semibold text-[var(--primary)] truncate">
                       ♪ {AMBIENT_LABELS[w.ambientDefault]}
                     </span>

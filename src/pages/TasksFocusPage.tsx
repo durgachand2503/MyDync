@@ -397,6 +397,7 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
   const [inlineTitle, setInlineTitle] = useState('');
   const [priority, setPriority] = useState<TaskPriority>('medium');
   const [dueDate, setDueDate] = useState('');
+  const [dueTime, setDueTime] = useState('');
   const [subjectId, setSubjectId] = useState('');
   const [search, setSearch] = useState('');
   const [subjectFilter, setSubjectFilter] = useState('');
@@ -464,7 +465,12 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
     e.preventDefault();
     if (!userId || !inlineTitle.trim()) return;
     const parsed = parseNaturalTask(inlineTitle);
-    const finalDue = parsed.dueAt ?? (dueDate ? new Date(`${dueDate}T18:00:00`).toISOString() : null);
+    const chosenDate = dueDate || (dueTime ? today : '');
+    const finalDue =
+      parsed.dueAt ??
+      (chosenDate
+        ? new Date(`${chosenDate}T${dueTime || '18:00'}:00`).toISOString()
+        : null);
     await createTask(userId, {
       title: parsed.title,
       priority: parsed.priority ?? priority,
@@ -474,6 +480,7 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
     });
     setInlineTitle('');
     setDueDate('');
+    setDueTime('');
   };
 
   const openEditTask = (task: Task) => {
@@ -574,11 +581,19 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
   };
 
   const handleFocusNow = (task: Task) => {
+    const elapsed = timer.getElapsedSec();
+    const planned = timer.focusMinutes * 60;
+    const needsReset =
+      timer.taskId !== task.id ||
+      timer.mode !== 'pomodoro' ||
+      timer.phase !== 'focus' ||
+      elapsed >= planned;
     timer.setConfig({
       mode: 'pomodoro',
       taskId: task.id,
       subjectId: task.subject_id,
     });
+    if (needsReset) timer.setPhase('focus');
     timer.start();
     onOpenFocus();
   };
@@ -665,12 +680,12 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
             }
             className="w-full sm:flex-1 h-11 sm:h-10 text-sm"
           />
-          <div className="grid grid-cols-2 sm:flex sm:flex-nowrap gap-2 shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap lg:flex-nowrap gap-2 shrink-0">
             <Select
               aria-label="Priority"
               value={priority}
               onChange={(e) => setPriority(e.target.value as TaskPriority)}
-              className="w-full sm:w-[106px] h-10"
+              className="w-full sm:w-[100px] h-10"
             >
               <option value="high">High</option>
               <option value="medium">Medium</option>
@@ -681,7 +696,14 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
               aria-label="Due date"
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
-              className="w-full sm:w-[146px] h-10"
+              className="w-full sm:w-[140px] h-10"
+            />
+            <Input
+              type="time"
+              aria-label="Due time"
+              value={dueTime}
+              onChange={(e) => setDueTime(e.target.value)}
+              className="w-full sm:w-[118px] h-10"
             />
             <Select
               aria-label="Subject"
@@ -690,7 +712,7 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
                 if (e.target.value === '__new__') setNewSubjectOpen(true);
                 else setSubjectId(e.target.value);
               }}
-              className="w-full sm:w-[126px] h-10"
+              className="w-full sm:w-[118px] h-10"
             >
               <option value="">No tag</option>
               {subjects.map((s) => (
@@ -698,7 +720,7 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
               ))}
               <option value="__new__">+ New tag</option>
             </Select>
-            <Button type="submit" className="w-full sm:w-auto h-10 justify-center">
+            <Button type="submit" className="col-span-2 sm:col-span-1 w-full sm:w-auto h-10 justify-center">
               <Plus className="h-4 w-4" /> Add
             </Button>
           </div>

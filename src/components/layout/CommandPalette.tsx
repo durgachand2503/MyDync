@@ -170,7 +170,12 @@ export function CommandPalette() {
         <div className="flex items-center gap-2 rounded-[14px] border border-[var(--border)] bg-[var(--surface-alt)] px-3">
           <Search className="h-4 w-4 text-[var(--text-muted)]" />
           <input
+            type="text"
             autoFocus
+            autoComplete="on"
+            autoCorrect="on"
+            autoCapitalize="sentences"
+            spellCheck
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search tasks, habits, diary, transactions, or run an action..."

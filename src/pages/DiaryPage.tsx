@@ -124,6 +124,7 @@ export function DiaryPage() {
   const [savedAt, setSavedAt] = useState<string | null>(null);
 
   const saveTimerRef = useRef<number | null>(null);
+  const selfSavedAtRef = useRef<string | null>(null);
   const latestRef = useRef<{
     date: string;
     title: string;
@@ -141,13 +142,14 @@ export function DiaryPage() {
       ...payload.json,
       ...(payload.videoUrl ? { videoUrl: payload.videoUrl } : {}),
     };
-    await upsertDiaryEntry(userId, payload.date, {
+    const saved = await upsertDiaryEntry(userId, payload.date, {
       title: payload.title,
       body_json: bodyJson,
       body_text: payload.text,
       mood: payload.mood,
       tags: payload.tags,
     });
+    selfSavedAtRef.current = saved.updated_at;
     setSaveState('saved');
     setSavedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
   };
@@ -183,6 +185,14 @@ export function DiaryPage() {
   const editor = useEditor({
     extensions: [StarterKit],
     content: getTipTapDoc(entry),
+    editorProps: {
+      attributes: {
+        spellcheck: 'true',
+        autocorrect: 'on',
+        autocapitalize: 'sentences',
+        autocomplete: 'on',
+      },
+    },
     onUpdate: ({ editor: ed }) => {
       scheduleSave(title, ed.getJSON(), ed.getText(), mood, tags, videoUrl);
     },
@@ -210,11 +220,26 @@ export function DiaryPage() {
     setVideoUrl(getEntryVideoUrl(entry));
     setCalendarMonth(currentDate.slice(0, 7));
     setSaveState('idle');
+    selfSavedAtRef.current = entry?.updated_at ?? null;
     if (editor && !editor.isDestroyed) {
       editor.commands.setContent(getTipTapDoc(entry), { emitUpdate: false });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentDate, entry?.id]);
+
+  // Reflect external updates (e.g., Quick Add diary note) when no local save is pending
+  useEffect(() => {
+    if (!entry || !editor || editor.isDestroyed) return;
+    if (latestRef.current || saveState === 'saving') return;
+    if (entry.updated_at === selfSavedAtRef.current) return;
+    selfSavedAtRef.current = entry.updated_at;
+    setTitle(entry.title ?? '');
+    setMood(entry.mood ?? 3);
+    setTags(entry.tags ?? []);
+    setVideoUrl(getEntryVideoUrl(entry));
+    editor.commands.setContent(getTipTapDoc(entry), { emitUpdate: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entry?.updated_at]);
 
   // Flush on unmount
   useEffect(() => {

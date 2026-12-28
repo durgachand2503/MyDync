@@ -46,6 +46,10 @@ interface MyDyncNativeBridge {
     endEpochMs: number,
     isRunning: boolean,
   ) => void;
+  scheduleAlarms?: (alarmsJson: string) => void;
+  cancelAllAlarms?: () => void;
+  scheduleFocusAlarm?: (triggerAtMs: number, title: string, body: string) => void;
+  cancelFocusAlarm?: () => void;
 }
 
 function getNativeBridge(): MyDyncNativeBridge | null {
@@ -365,4 +369,188 @@ export function evaluateReminders(input: ReminderEvaluationInput): EvaluatedRemi
   }
 
   return out;
+}
+
+export interface BackgroundAlarmSpec {
+  id: number;
+  triggerAtMs: number;
+  title: string;
+  body: string;
+  route: string;
+  repeat: 'once' | 'daily' | 'weekly';
+}
+
+function nextOccurrenceAtHHMM(hhmm: string, fallbackH: number, now: Date): number {
+  const [hRaw, mRaw] = hhmm.split(':').map(Number);
+  const h = Number.isFinite(hRaw) ? hRaw : fallbackH;
+  const m = Number.isFinite(mRaw) ? mRaw : 0;
+  const d = new Date(now);
+  d.setHours(h, m, 0, 0);
+  if (d.getTime() <= now.getTime() + 5000) {
+    d.setDate(d.getDate() + 1);
+  }
+  return d.getTime();
+}
+
+function nextSundayAt(hour: number, minute: number, now: Date): number {
+  const d = new Date(now);
+  d.setHours(hour, minute, 0, 0);
+  const daysUntilSun = (7 - d.getDay()) % 7;
+  d.setDate(d.getDate() + daysUntilSun);
+  if (d.getTime() <= now.getTime() + 5000) {
+    d.setDate(d.getDate() + 7);
+  }
+  return d.getTime();
+}
+
+/**
+ * Builds the native Android AlarmManager payload so reminders fire reliably
+ * even after the app is swiped away, closed, or the phone reboots.
+ */
+export function buildBackgroundAlarms(input: {
+  now: Date;
+  tasks: Task[];
+  prefs: Record<string, boolean>;
+  habitTime: string;
+  moodTime: string;
+  waterIntervalHours: number;
+  quietStart?: string | null;
+  quietEnd?: string | null;
+}): BackgroundAlarmSpec[] {
+  const { now, tasks, prefs, habitTime, moodTime, waterIntervalHours, quietStart, quietEnd } = input;
+  const alarms: BackgroundAlarmSpec[] = [];
+  const isEnabled = (topic: NotificationTopic) => prefs[topic] !== false;
+  const isQuiet = (ms: number) => isWithinQuietHours(quietStart, quietEnd, new Date(ms));
+
+  // 1. Daily habits reminder
+  if (isEnabled('habits')) {
+    const ms = nextOccurrenceAtHHMM(habitTime, 19, now);
+    if (!isQuiet(ms)) {
+      alarms.push({
+        id: 2101,
+        triggerAtMs: ms,
+        title: 'Habit check-in',
+        body: 'Keep your daily streaks alive in MyDync.',
+        route: '/habits',
+        repeat: 'daily',
+      });
+    }
+  }
+
+  // 2. Daily mood check-in
+  if (isEnabled('mood')) {
+    const ms = nextOccurrenceAtHHMM(moodTime, 20, now);
+    if (!isQuiet(ms)) {
+      alarms.push({
+        id: 2102,
+        triggerAtMs: ms,
+        title: 'How are you feeling today?',
+        body: 'Take 10 seconds to log your mood and energy.',
+        route: '/wellness',
+        repeat: 'daily',
+      });
+    }
+  }
+
+  // 3. Evening diary reflection (8:30 PM)
+  if (isEnabled('diary')) {
+    const ms = nextOccurrenceAtHHMM('20:30', 20, now);
+    if (!isQuiet(ms)) {
+      alarms.push({
+        id: 2103,
+        triggerAtMs: ms,
+        title: 'Evening diary reflection',
+        body: 'Take 2 minutes to capture today in your MyDync Diary.',
+        route: '/diary',
+        repeat: 'daily',
+      });
+    }
+  }
+
+  // 4. Hydration slots between 9 AM and 9 PM
+  if (isEnabled('water')) {
+    const step = Math.max(1, Math.min(6, Math.round(waterIntervalHours)));
+    let slotIdx = 0;
+    for (let h = 9; h <= 21; h += step) {
+      const hhmm = `${String(h).padStart(2, '0')}:00`;
+      const ms = nextOccurrenceAtHHMM(hhmm, h, now);
+      if (isQuiet(ms)) continue;
+      alarms.push({
+        id: 2200 + slotIdx,
+        triggerAtMs: ms,
+        title: 'Hydration check-in',
+        body: 'Time for a quick sip of water to hit your daily goal!',
+        route: '/wellness',
+        repeat: 'daily',
+      });
+      slotIdx += 1;
+    }
+  }
+
+  // 5. Weekly review every Sunday at 5:00 PM
+  if (isEnabled('weekly_review')) {
+    const ms = nextSundayAt(17, 0, now);
+    alarms.push({
+      id: 2104,
+      triggerAtMs: ms,
+      title: 'Weekly review is ready',
+      body: 'Open Insights to check your trends and download your Weekly Report PNG.',
+      route: '/insights',
+      repeat: 'weekly',
+    });
+  }
+
+  // 6. Exact one-shot alarms for the next 20 upcoming tasks with a due date/time
+  if (isEnabled('tasks')) {
+    const nowMs = now.getTime();
+    const upcoming = tasks
+      .filter((t) => t.status !== 'done' && t.due_at)
+      .map((t) => ({ task: t, dueMs: new Date(t.due_at!).getTime() }))
+      .filter((x) => Number.isFinite(x.dueMs) && x.dueMs > nowMs + 10_000)
+      .sort((a, b) => a.dueMs - b.dueMs)
+      .slice(0, 20);
+
+    upcoming.forEach(({ task, dueMs }, idx) => {
+      alarms.push({
+        id: 3000 + idx,
+        triggerAtMs: dueMs,
+        title: 'Task due now',
+        body: task.title,
+        route: '/tasks',
+        repeat: 'once',
+      });
+    });
+  }
+
+  return alarms;
+}
+
+export function syncNativeBackgroundAlarms(alarms: BackgroundAlarmSpec[]): void {
+  const native = getNativeBridge();
+  if (!native?.scheduleAlarms) return;
+  try {
+    native.scheduleAlarms(JSON.stringify(alarms));
+  } catch {
+    // Ignore on unsupported webviews
+  }
+}
+
+export function scheduleNativeFocusAlarm(triggerAtMs: number, title: string, body: string): void {
+  const native = getNativeBridge();
+  if (!native?.scheduleFocusAlarm) return;
+  try {
+    native.scheduleFocusAlarm(triggerAtMs, title, body);
+  } catch {
+    // Ignore
+  }
+}
+
+export function cancelNativeFocusAlarm(): void {
+  const native = getNativeBridge();
+  if (!native?.cancelFocusAlarm) return;
+  try {
+    native.cancelFocusAlarm();
+  } catch {
+    // Ignore
+  }
 }

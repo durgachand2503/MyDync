@@ -9,8 +9,10 @@ import {
   xpForNextLevel,
 } from '@/lib/analytics';
 import { computeSleepDurationMin, resolveSleepWindow } from '@/lib/dates';
-import { extractYouTubeVideoId, getBrowserCurrency, formatMoney } from '@/lib/utils';
+import { extractYouTubeVideoId, getBrowserCurrency, formatMoney, parseMajorToMinor } from '@/lib/utils';
 import { parseNaturalTask, parseTaskNotes, serializeTaskNotes } from '@/lib/tasks';
+import { buildBackgroundAlarms } from '@/lib/notifications';
+import { isBillCategoryName, monthlyEquivalentMinor } from '@/store/financeExtras';
 import { mergeServerRow } from '@/sync/engine';
 import type { Habit, HabitLog, Task } from '@/types';
 
@@ -282,6 +284,18 @@ describe('Currency detection and formatting', () => {
     expect(formatted).toContain('₹');
     expect(formatted).toContain('1,50,000');
   });
+
+  it('parses comma-grouped and decimal currency strings accurately', () => {
+    expect(parseMajorToMinor('1,000', 'INR')).toBe(100000);
+    expect(parseMajorToMinor('1,250.50', 'INR')).toBe(125050);
+    expect(parseMajorToMinor('1,00,000', 'INR')).toBe(10000000);
+    expect(parseMajorToMinor('₹499.99', 'INR')).toBe(49999);
+    expect(parseMajorToMinor('12,50', 'EUR')).toBe(1250);
+    expect(parseMajorToMinor('1.250,50', 'EUR')).toBe(125050);
+    expect(parseMajorToMinor('1,500', 'JPY')).toBe(1500);
+    expect(parseMajorToMinor('0', 'INR')).toBe(0);
+    expect(parseMajorToMinor('', 'INR')).toBe(0);
+  });
 });
 
 describe('YouTube daily vlog URL parsing', () => {
@@ -321,5 +335,47 @@ describe('Natural-language task parsing & subtasks', () => {
     expect(parsed.subtasks).toHaveLength(2);
     expect(parsed.subtasks[0]).toMatchObject({ text: 'Draft outline', done: true });
     expect(parsed.subtasks[1]).toMatchObject({ text: 'Record demo', done: false });
+  });
+});
+
+describe('Bill recurrence & background alarms (v1.1)', () => {
+  it('recognizes bill categories and converts weekly/yearly bills to monthly equivalents', () => {
+    expect(isBillCategoryName('Bills')).toBe(true);
+    expect(isBillCategoryName('Subscriptions')).toBe(true);
+    expect(isBillCategoryName('Groceries')).toBe(false);
+    expect(monthlyEquivalentMinor(10000, 'monthly')).toBe(10000);
+    expect(monthlyEquivalentMinor(10000, 'weekly')).toBe(43333);
+    expect(monthlyEquivalentMinor(120000, 'yearly')).toBe(10000);
+  });
+
+  it('builds native background alarm specs for daily habits, mood, diary, water, weekly review, and upcoming tasks', () => {
+    const now = new Date('2026-12-28T08:00:00.000Z');
+    const futureTask: Task = {
+      id: 't-future',
+      title: 'Pay Wi-Fi bill',
+      notes: '',
+      priority: 'high',
+      due_at: '2026-12-28T12:00:00.000Z',
+      subject_id: null,
+      status: 'todo',
+      sort_order: 0,
+      completed_at: null,
+      remind_at: null,
+      ...baseMeta,
+    };
+    const alarms = buildBackgroundAlarms({
+      now,
+      tasks: [futureTask],
+      prefs: { habits: true, mood: true, diary: true, water: true, weekly_review: true, tasks: true },
+      habitTime: '19:00',
+      moodTime: '20:00',
+      waterIntervalHours: 4,
+      quietStart: '23:00',
+      quietEnd: '06:00',
+    });
+    expect(alarms.some((a) => a.title === 'Habit check-in' && a.repeat === 'daily')).toBe(true);
+    expect(alarms.some((a) => a.title === 'Weekly review is ready' && a.repeat === 'weekly')).toBe(true);
+    expect(alarms.some((a) => a.body === 'Pay Wi-Fi bill' && a.repeat === 'once')).toBe(true);
+    expect(alarms.every((a) => a.triggerAtMs > now.getTime())).toBe(true);
   });
 });

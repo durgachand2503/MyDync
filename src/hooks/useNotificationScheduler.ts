@@ -2,18 +2,21 @@ import { useEffect, useRef } from 'react';
 import { useUserData } from '@/app/useUserData';
 import { todayLocal } from '@/lib/dates';
 import {
+  buildBackgroundAlarms,
   evaluateReminders,
   isWithinQuietHours,
   playSoftChime,
   showLocalNotification,
+  syncNativeBackgroundAlarms,
 } from '@/lib/notifications';
 import { useUIStore } from '@/store';
 import { useNotificationStore } from '@/store/notifications';
 
 /**
- * Lightweight offline-first notification evaluator.
- * Runs on mount and every 60 seconds while MyDync is open, respecting
- * quiet hours, per-topic toggles, snoozes, and daily dedupe keys.
+ * Offline-first notification evaluator & native Android AlarmManager sync.
+ * - While open: evaluates smart reminders every 60s and triggers in-app + local alerts.
+ * - On Android APK: mirrors upcoming tasks & daily/weekly reminders into AlarmManager
+ *   so notifications still arrive even when the app is closed, swiped away, or rebooted.
  */
 export function useNotificationScheduler() {
   const {
@@ -27,6 +30,8 @@ export function useNotificationScheduler() {
     transactions,
     budgets,
   } = useUserData();
+  const schedule = useNotificationStore((s) => s.schedule);
+
   const dataRef = useRef({
     profile,
     settings,
@@ -49,6 +54,22 @@ export function useNotificationScheduler() {
     transactions,
     budgets,
   };
+
+  // Keep native Android background alarms in sync whenever tasks, settings, or schedule change
+  useEffect(() => {
+    if (!settings) return;
+    const alarms = buildBackgroundAlarms({
+      now: new Date(),
+      tasks,
+      prefs: settings.notification_prefs ?? {},
+      habitTime: schedule.habitTime,
+      moodTime: schedule.moodTime,
+      waterIntervalHours: schedule.waterIntervalHours,
+      quietStart: settings.quiet_hours_start,
+      quietEnd: settings.quiet_hours_end,
+    });
+    syncNativeBackgroundAlarms(alarms);
+  }, [settings, tasks, schedule.habitTime, schedule.moodTime, schedule.waterIntervalHours]);
 
   useEffect(() => {
     const runCheck = () => {

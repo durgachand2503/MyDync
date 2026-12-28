@@ -529,10 +529,19 @@ export function LivingSceneBanner({
       {/* Living layered parallax scene */}
       {renderScene(themeWorld)}
 
-      {/* Subtle readability veil on left side */}
+      {/* Subtle readability veil — top-to-bottom on phones, left-to-right on desktop */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
+        className="pointer-events-none absolute inset-0 sm:hidden"
+        style={{
+          background: isLightWorld
+            ? 'linear-gradient(180deg, rgba(255,255,255,0.58) 0%, rgba(255,255,255,0.34) 55%, rgba(255,255,255,0.16) 100%)'
+            : 'linear-gradient(180deg, rgba(10,10,14,0.54) 0%, rgba(10,10,14,0.3) 60%, rgba(10,10,14,0.2) 100%)',
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none hidden sm:block absolute inset-0"
         style={{
           background: isLightWorld
             ? 'linear-gradient(90deg, rgba(255,255,255,0.62) 0%, rgba(255,255,255,0.2) 58%, transparent 100%)'
@@ -540,66 +549,64 @@ export function LivingSceneBanner({
         }}
       />
 
-      <div className="relative z-10 flex flex-col gap-5">
+      <div className="relative z-10 flex flex-col gap-3.5 sm:gap-5">
         {/* Top bar: Time-of-day badge + Theme Switcher */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center justify-between gap-2">
           <div
             className={cn(
-              'inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-semibold backdrop-blur-md',
+              'inline-flex items-center gap-1.5 rounded-full border px-2.5 sm:px-3 py-1 text-[11px] font-semibold backdrop-blur-md whitespace-nowrap',
               isLightWorld
                 ? 'border-[var(--border)] bg-white/75 text-[var(--text)]'
                 : 'border-white/14 bg-black/28 text-white/90',
             )}
           >
-            <TodIcon className="h-3.5 w-3.5 text-[var(--primary)]" />
+            <TodIcon className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />
             <span>{TIME_OF_DAY_LABEL[tod]}</span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <motion.button
               type="button"
               whileTap={{ scale: 0.94 }}
               onClick={() => setThemeShowcaseOpen(true)}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[11px] font-semibold backdrop-blur-md transition-colors cursor-pointer min-h-[34px]',
+                'inline-flex items-center gap-1.5 rounded-full border px-3 sm:px-3.5 py-1.5 text-[11px] font-semibold backdrop-blur-md transition-colors cursor-pointer min-h-[34px] whitespace-nowrap',
                 isLightWorld
                   ? 'border-[var(--border)] bg-white/80 text-[var(--text)] hover:bg-white'
                   : 'border-white/16 bg-black/30 text-white hover:bg-black/50',
               )}
             >
-              <Palette className="h-3.5 w-3.5 text-[var(--primary)]" />
+              <Palette className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />
               <span aria-hidden="true">{worldMeta.emoji}</span>
               <span>{worldMeta.name}</span>
             </motion.button>
           </div>
         </div>
 
-        {/* Main Hero Content: Clean left column + lively animated ThemeCharacter in the open heart */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="max-w-xl space-y-2.5 flex-1 min-w-0">
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h1
-                className={cn(
-                  'font-display text-[1.95rem] sm:text-[2.45rem] font-bold tracking-tight leading-[1.08]',
-                  isLightWorld ? 'text-[var(--text)]' : 'text-white',
-                )}
-              >
-                {greeting}, {displayName || 'friend'}
-              </h1>
-            </div>
+        {/* Main Hero Content: Clean left column + lively animated ThemeCharacter on ALL devices */}
+        <div className="flex items-center justify-between gap-3 sm:gap-4">
+          <div className="max-w-xl space-y-2 sm:space-y-2.5 flex-1 min-w-0">
+            <h1
+              className={cn(
+                'font-display text-[1.6rem] sm:text-[2.45rem] font-bold tracking-tight leading-[1.08]',
+                isLightWorld ? 'text-[var(--text)]' : 'text-white',
+              )}
+            >
+              {greeting}, {displayName || 'friend'}
+            </h1>
 
-            {/* Crisp, boxless Live Time & Date — super readable without covering any scene artwork */}
-            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+            {/* Crisp, boxless Live Time & Date — legible on every screen width */}
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <span
                 className={cn(
-                  'font-display text-xl sm:text-2xl font-bold font-num tracking-tight leading-none',
+                  'font-display text-lg sm:text-2xl font-bold font-num tracking-tight leading-none',
                   isLightWorld ? 'text-[var(--primary)]' : 'text-white',
                 )}
               >
                 {timeMain}
                 <span
                   className={cn(
-                    'text-xs font-bold uppercase tracking-wider ml-1',
+                    'text-[11px] sm:text-xs font-bold uppercase tracking-wider ml-1',
                     isLightWorld ? 'text-[var(--primary)]/80' : 'text-white/75',
                   )}
                 >
@@ -617,7 +624,7 @@ export function LivingSceneBanner({
               </span>
               <span
                 className={cn(
-                  'text-sm sm:text-[15px] font-semibold tracking-tight',
+                  'text-xs sm:text-[15px] font-semibold tracking-tight',
                   isLightWorld ? 'text-[var(--text)]/88' : 'text-white/90',
                 )}
               >
@@ -627,7 +634,7 @@ export function LivingSceneBanner({
 
             <p
               className={cn(
-                'text-sm leading-relaxed max-w-md',
+                'text-xs sm:text-sm leading-relaxed max-w-md line-clamp-2 sm:line-clamp-none',
                 isLightWorld ? 'text-[var(--text-muted)]' : 'text-white/72',
               )}
             >
@@ -635,45 +642,46 @@ export function LivingSceneBanner({
             </p>
           </div>
 
-          {/* Animated themed character gleaming cleanly in the open banner stage */}
-          <div className="hidden sm:flex items-center justify-center pr-2 lg:pr-8 shrink-0">
-            <ThemeCharacter world={themeWorld} size={146} />
+          {/* Animated themed mascot visible on phone (compact) AND desktop (large) */}
+          <div className="flex items-center justify-center sm:pr-2 lg:pr-8 shrink-0">
+            <ThemeCharacter world={themeWorld} size={84} className="sm:hidden" />
+            <ThemeCharacter world={themeWorld} size={146} className="hidden sm:inline-flex" />
           </div>
         </div>
 
-        {/* Compact Status Pills */}
-        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+        {/* Compact Status Pills — clean single row on phones with horizontal scroll safety */}
+        <div className="flex items-center gap-1.5 sm:gap-2 pt-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <span
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold font-num backdrop-blur-md',
+              'shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full border px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs font-semibold font-num backdrop-blur-md',
               isLightWorld
                 ? 'border-[var(--border)] bg-white/80 text-[var(--text)]'
                 : 'border-white/12 bg-black/30 text-white',
             )}
           >
             <span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--accent-habits)' }} />
-            {habitPct}% habits done
+            {habitPct}% habits
           </span>
           <span
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold font-num backdrop-blur-md',
+              'shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full border px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs font-semibold font-num backdrop-blur-md',
               isLightWorld
                 ? 'border-[var(--border)] bg-white/80 text-[var(--text)]'
                 : 'border-white/12 bg-black/30 text-white',
             )}
           >
-            <Flame className="h-3.5 w-3.5 text-[var(--accent-finance)]" />
-            {streakDays}d consistency
+            <Flame className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-[var(--accent-finance)]" />
+            {streakDays}d streak
           </span>
           <span
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold font-num backdrop-blur-md',
+              'shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full border px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs font-semibold font-num backdrop-blur-md',
               isLightWorld
                 ? 'border-[var(--border)] bg-white/80 text-[var(--text)]'
                 : 'border-white/12 bg-black/30 text-white',
             )}
           >
-            <Zap className="h-3.5 w-3.5 text-[var(--primary)]" />
+            <Zap className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-[var(--primary)]" />
             Lvl {level} · {xp} XP
           </span>
         </div>

@@ -6,6 +6,7 @@
 
 **A calm, offline-first personal life tracker that brings your habits, daily schedule, tasks, focus, finance, wellness, and journaling into one living workspace.**
 
+[![Version](https://img.shields.io/badge/Version-1.1-4F46E5?style=flat-square)](https://github.com/durgachand2503/MyDync)
 [![React 19](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=white)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Vite 8](https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vite.dev)

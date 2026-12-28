@@ -16,7 +16,13 @@ export function ThemeBackdrop() {
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 -z-10 overflow-hidden select-none"
     >
-      {/* Living corner companion across all pages */}
+      {/* Living corner companion across all pages (responsive on phone & desktop) */}
+      <div
+        className="md:hidden absolute bottom-[88px] right-2 transition-opacity duration-500"
+        style={{ opacity: meta.mode === 'light' ? 0.14 : 0.14 }}
+      >
+        <ThemeCharacter world={themeWorld} size={86} />
+      </div>
       <div
         className="hidden md:block absolute bottom-4 right-5 transition-opacity duration-500"
         style={{ opacity: meta.mode === 'light' ? 0.22 : 0.2 }}

@@ -213,9 +213,10 @@ export function NotificationsSettingsTab({
         </div>
 
         <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-          Reminders run privately on your device inside the header Notification Center and browser
-          notifications whenever MyDync is open or installed. Full closed-app background push
-          requires server VAPID keys.
+          On the <strong>MyDync Android APK</strong>, scheduled tasks, Focus timers, and daily
+          reminders are synced to native <strong>AlarmManager</strong> so alerts arrive even when
+          the app is closed or after a phone restart. On web browsers, reminders run while MyDync
+          is open or installed as a PWA.
         </p>
       </Card>
 

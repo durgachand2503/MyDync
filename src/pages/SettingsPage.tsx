@@ -62,6 +62,7 @@ import { ThemesSettingsTab } from '@/components/settings/ThemesSettingsTab';
 import { NotificationsSettingsTab } from '@/components/settings/NotificationsSettingsTab';
 import { DevicePermissionsCard } from '@/components/settings/DevicePermissionsCard';
 import { THEMES } from '@/themes/themes';
+import { APP_VERSION } from '@/lib/version';
 
 type SettingsTab =
   | 'general'
@@ -700,6 +701,9 @@ export function SettingsPage() {
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-[var(--primary-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--primary)]">
                 <Sparkles className="h-3 w-3" /> {currentWorldMeta.name}
+              </span>
+              <span className="inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--surface-alt)]/70 px-2 py-0.5 text-[10px] font-bold font-num text-[var(--text-muted)]">
+                v{APP_VERSION}
               </span>
             </div>
 

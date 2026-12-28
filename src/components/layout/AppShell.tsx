@@ -24,7 +24,12 @@ import { useAuth } from '@/app/AuthContext';
 import { useUIStore, useTimerStore } from '@/store';
 import { runSyncNow } from '@/sync/engine';
 import { formatTimerSec } from '@/lib/dates';
-import { playSoftChime, showLocalNotification } from '@/lib/notifications';
+import {
+  cancelNativeFocusAlarm,
+  playSoftChime,
+  scheduleNativeFocusAlarm,
+  showLocalNotification,
+} from '@/lib/notifications';
 import { useNotificationScheduler } from '@/hooks/useNotificationScheduler';
 import { useNotificationStore } from '@/store/notifications';
 import {
@@ -259,8 +264,9 @@ export function AppShell() {
 
       if (!t.running) {
         if (document.title !== 'MyDync') document.title = 'MyDync';
-        if (lastLiveRunning && updateLive) {
-          updateLive('', '', 0, false);
+        if (lastLiveRunning) {
+          if (updateLive) updateLive('', '', 0, false);
+          cancelNativeFocusAlarm();
           lastLiveRunning = false;
           lastLiveEndKey = 0;
         }
@@ -283,27 +289,33 @@ export function AppShell() {
           t.phase === 'focus' ? 'Focus Session' : t.phase === 'short_break' ? 'Short Break' : 'Long Break';
         document.title = `${formatTimerSec(remaining)} · ${t.phase === 'focus' ? 'Focus' : 'Break'} — MyDync`;
 
-        if (updateLive) {
-          const endEpochMs = Date.now() + Math.round(remaining * 1000);
-          if (!lastLiveRunning || Math.abs(endEpochMs - lastLiveEndKey) > 4000) {
+        const endEpochMs = Date.now() + Math.round(remaining * 1000);
+        if (!lastLiveRunning || Math.abs(endEpochMs - lastLiveEndKey) > 4000) {
+          if (updateLive) {
             updateLive(
               phaseLabel,
               `Cycle ${t.cycle} · MyDync Live Alert`,
               endEpochMs,
               true,
             );
-            lastLiveRunning = true;
-            lastLiveEndKey = endEpochMs;
           }
+          const doneMsg =
+            t.phase === 'focus'
+              ? 'Focus session complete! Take a short break.'
+              : 'Break is over. Ready for the next round?';
+          scheduleNativeFocusAlarm(endEpochMs, 'Timer complete', doneMsg);
+          lastLiveRunning = true;
+          lastLiveEndKey = endEpochMs;
         }
 
         if (remaining <= 0) {
           t.pause();
+          cancelNativeFocusAlarm();
           if (updateLive) {
             updateLive('', '', 0, false);
-            lastLiveRunning = false;
-            lastLiveEndKey = 0;
           }
+          lastLiveRunning = false;
+          lastLiveEndKey = 0;
           const notifStore = useNotificationStore.getState();
           if (t.soundEnabled) playSoftChime(notifStore.schedule.chimeStyle);
           const msg =

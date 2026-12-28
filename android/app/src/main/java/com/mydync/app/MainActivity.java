@@ -296,6 +296,39 @@ public class MainActivity extends BridgeActivity {
                 mgr.notify(LIVE_NOTIF_ID, builder.build());
             } catch (Throwable ignored) {}
         }
+
+        @JavascriptInterface
+        public void scheduleAlarms(String alarmsJson) {
+            try {
+                MyDyncReminderReceiver.scheduleAll(MainActivity.this, alarmsJson);
+            } catch (Throwable ignored) {}
+        }
+
+        @JavascriptInterface
+        public void cancelAllAlarms() {
+            try {
+                MyDyncReminderReceiver.cancelAll(MainActivity.this);
+            } catch (Throwable ignored) {}
+        }
+
+        @JavascriptInterface
+        public void scheduleFocusAlarm(double triggerAtMs, String title, String body) {
+            try {
+                MyDyncReminderReceiver.scheduleFocusAlarm(
+                    MainActivity.this,
+                    (long) triggerAtMs,
+                    title != null ? title : "Timer complete",
+                    body != null ? body : "Your focus session has ended."
+                );
+            } catch (Throwable ignored) {}
+        }
+
+        @JavascriptInterface
+        public void cancelFocusAlarm() {
+            try {
+                MyDyncReminderReceiver.cancelFocusAlarm(MainActivity.this);
+            } catch (Throwable ignored) {}
+        }
     }
 
     private void handleAuthDeepLink(Intent intent) {
