@@ -87,8 +87,8 @@ export async function showLocalNotification(
 
   const notifOptions: NotificationOptions = {
     body,
-    icon: '/pwa-192.png',
-    badge: '/pwa-192.png',
+    icon: '/icons/pwa-192.png',
+    badge: '/icons/pwa-192.png',
     tag: options?.tag,
     data: { route: options?.route ?? '/' },
   };

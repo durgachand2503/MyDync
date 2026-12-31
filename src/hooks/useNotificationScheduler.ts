@@ -9,10 +9,10 @@ import {
   showLocalNotification,
   syncNativeBackgroundAlarms,
 } from '@/lib/notifications';
-import { useUIStore } from '@/store';
-import { useNotificationStore } from '@/store/notifications';
-import { useCalendarExtrasStore } from '@/store/calendarExtras';
-import { evaluateBirthdayReminders, todayInTimezone } from '@/lib/birthdays';
+import { useUIStore } from '@/app/store';
+import { useNotificationStore } from '@/app/store/notifications';
+import { useCalendarExtrasStore } from '@/features/calendar';
+import { evaluateBirthdayReminders, todayInTimezone } from '@/features/calendar';
 
 /**
  * Offline-first notification evaluator & native Android AlarmManager sync.

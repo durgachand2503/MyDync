@@ -25,6 +25,8 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
+import com.mydync.app.reminders.MyDyncReminderReceiver;
+import com.mydync.app.sms.SmsTransactionReceiver;
 import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {

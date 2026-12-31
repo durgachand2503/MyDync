@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { useUserData } from '@/app/useUserData';
 import { isWithinQuietHours, type NotificationTopic } from '@/lib/notifications';
-import { useNotificationStore } from '@/store/notifications';
+import { useNotificationStore } from '@/app/store/notifications';
 import { confirmAction } from '@/components/ui/ConfirmDialog';
 import { cn } from '@/lib/utils';
 

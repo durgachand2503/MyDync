@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Undo2, X } from 'lucide-react';
-import { useUIStore, type ToastItem } from '@/store';
+import { useUIStore, type ToastItem } from '@/app/store';
 import { cn } from '@/lib/utils';
 
 function ToastCard({

@@ -10,14 +10,14 @@ import {
   Loader2,
   AlertCircle,
 } from 'lucide-react';
-import { useUIStore, useTimerStore } from '@/store';
+import { useUIStore, useTimerStore } from '@/app/store';
 import {
   BILL_FREQUENCY_LABEL,
   isBillCategoryName,
   useFinanceExtrasStore,
   type BillFrequency,
-} from '@/store/financeExtras';
-import { useAuth } from '@/app/AuthContext';
+} from '@/features/finance';
+import { useAuth } from '@/app/providers/AuthContext';
 import { useUserData } from '@/app/useUserData';
 import { db } from '@/db';
 import {
@@ -29,10 +29,10 @@ import {
   upsertDiaryEntry,
 } from '@/db/actions';
 import { shiftDateStr, todayLocal } from '@/lib/dates';
-import { parseNaturalTask } from '@/lib/tasks';
+import { parseNaturalTask } from '@/features/tasks';
 import { formatMoney, formatWater, parseMajorToMinor } from '@/lib/utils';
 import { Button, Input, Label, Modal, Select, Textarea } from '@/components/ui/primitives';
-import { RatingPicker } from '@/components/cards/CommonCards';
+import { RatingPicker } from '@/features/home';
 import { MOOD_META } from '@/components/ui/MoodFace';
 
 type QuickAddStep = 'menu' | 'task' | 'finance' | 'mood' | 'diary';

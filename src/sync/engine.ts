@@ -2,7 +2,7 @@ import type { Table } from 'dexie';
 import { db } from '@/db';
 import { onLocalMutation, subscribeCrossTab } from '@/db/actions';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
-import { useUIStore } from '@/store';
+import { useUIStore } from '@/app/store';
 import type { OutboxEntry, SyncMetadata, SyncTableName } from '@/types';
 
 /** Ordered list of user-synced tables (parent tables before children for FK integrity) */

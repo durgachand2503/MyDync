@@ -3,6 +3,7 @@
 // (zero hardcoded festival dates!) and caches them in public.holidays_cache.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { buildCorsHeaders } from '../_shared/cors.ts';
 
 const GOOGLE_HOLIDAY_CALENDARS: Record<string, { calendarId: string; stateName?: string }> = {
   'IN-AP': { calendarId: 'en.indian#holiday@group.v.calendar.google.com', stateName: 'Andhra Pradesh' },
@@ -15,12 +16,6 @@ const GOOGLE_HOLIDAY_CALENDARS: Record<string, { calendarId: string; stateName?:
   GB: { calendarId: 'en.uk#holiday@group.v.calendar.google.com' },
   CA: { calendarId: 'en.canadian#holiday@group.v.calendar.google.com' },
   AU: { calendarId: 'en.australian#holiday@group.v.calendar.google.com' },
-};
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': Deno.env.get('ALLOWED_ORIGIN') ?? '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'GET, OPTIONS',
 };
 
 interface ParsedHoliday {
@@ -110,6 +105,7 @@ function parseGoogleHolidayIcs(icsText: string, year: number, stateName?: string
 }
 
 Deno.serve(async (req) => {
+  const corsHeaders = buildCorsHeaders(req, 'GET, OPTIONS', true);
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'GET') return new Response('Method not allowed', { status: 405, headers: corsHeaders });
 

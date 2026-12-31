@@ -1,6 +1,6 @@
-import { THEMES, resolveThemeWorld, type ThemeWorld } from '@/themes/themes';
-import type { BirthdayRecord } from './birthdays';
-import { getUpcomingBirthdays } from './birthdays';
+import { THEMES, resolveThemeWorld, type ThemeWorld } from '@/features/themes';
+import type { BirthdayRecord } from '@/features/calendar';
+import { getUpcomingBirthdays } from '@/features/calendar';
 import { formatMoney } from './utils';
 
 export type WidgetType =

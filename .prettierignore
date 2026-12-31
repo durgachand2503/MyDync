@@ -1,0 +1,11 @@
+dist
+dist-ssr
+node_modules
+android
+ios-widgets
+coverage
+playwright-report
+test-results
+package-lock.json
+supabase/migrations
+*.md

@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/db';
-import { useAuth } from './AuthContext';
+import { useAuth } from '@/app/providers/AuthContext';
 
 export function useUserData() {
   const { userId } = useAuth();

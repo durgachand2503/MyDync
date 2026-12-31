@@ -20,8 +20,8 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { useAuth } from '@/app/AuthContext';
-import { useUIStore, useTimerStore } from '@/store';
+import { useAuth } from '@/app/providers/AuthContext';
+import { useUIStore, useTimerStore } from '@/app/store';
 import { runSyncNow } from '@/sync/engine';
 import { formatTimerSec } from '@/lib/dates';
 import {
@@ -31,19 +31,19 @@ import {
   showLocalNotification,
 } from '@/lib/notifications';
 import { useNotificationScheduler } from '@/hooks/useNotificationScheduler';
-import { useNotificationStore } from '@/store/notifications';
+import { useNotificationStore } from '@/app/store/notifications';
 import {
   AMBIENT_LABELS,
   AMBIENT_OPTIONS,
   ambientAudio,
   isValidAmbientKind,
   type AmbientKind,
-} from '@/lib/ambientAudio';
-import { THEMES } from '@/themes/themes';
+} from '@/features/themes';
+import { THEMES } from '@/features/themes';
 import { cn } from '@/lib/utils';
 import { MyDyncLogo } from '@/components/ui/MyDyncLogo';
-import { ThemeShowcaseModal } from '@/components/ui/ThemeShowcaseModal';
-import { ThemeBackdrop } from '@/components/scene/ThemeBackdrop';
+import { ThemeShowcaseModal } from '@/features/themes';
+import { ThemeBackdrop } from '@/features/themes';
 import { QuickAddModal } from './QuickAddModal';
 import { CommandPalette } from './CommandPalette';
 import { NotificationCenter } from './NotificationCenter';

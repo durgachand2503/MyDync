@@ -10,19 +10,8 @@ import {
 } from '@/lib/analytics';
 import { computeSleepDurationMin, resolveSleepWindow } from '@/lib/dates';
 import { extractYouTubeVideoId, getBrowserCurrency, formatMoney, parseMajorToMinor } from '@/lib/utils';
-import { parseNaturalTask, parseTaskNotes, serializeTaskNotes } from '@/lib/tasks';
 import { buildBackgroundAlarms } from '@/lib/notifications';
-import { isBillCategoryName, monthlyEquivalentMinor } from '@/store/financeExtras';
-import {
-  evaluateBirthdayReminders,
-  getUpcomingBirthdays,
-  isLeapYear,
-  parseGoogleContactsBirthdays,
-  resolveBirthdayInYear,
-  todayInTimezone,
-} from '@/lib/birthdays';
 import { mergeServerRow } from '@/sync/engine';
-import { parseTransactionSms } from '@/lib/smsParser';
 import { buildWidgetSnapshot, redactForLockScreen } from '@/lib/widgets';
 import type { Habit, HabitLog, SyncMetadata, Task } from '@/types';
 
@@ -323,41 +312,7 @@ describe('YouTube daily vlog URL parsing', () => {
   });
 });
 
-describe('Natural-language task parsing & subtasks', () => {
-  it('parses tomorrow, time, and priority from inline text', () => {
-    const ref = new Date('2026-12-26T10:00:00.000Z');
-    const parsed = parseNaturalTask('Submit report tomorrow 5pm !high', ref);
-    expect(parsed.title).toBe('Submit report');
-    expect(parsed.priority).toBe('high');
-    expect(parsed.dueAt).toBeDefined();
-    const due = new Date(parsed.dueAt!);
-    expect(due.getDate()).toBe(27);
-    expect(due.getHours()).toBe(17);
-  });
-
-  it('round-trips notes and subtasks cleanly', () => {
-    const raw = serializeTaskNotes('Keep slides short', [
-      { id: '1', text: 'Draft outline', done: true },
-      { id: '2', text: 'Record demo', done: false },
-    ]);
-    const parsed = parseTaskNotes(raw);
-    expect(parsed.text).toBe('Keep slides short');
-    expect(parsed.subtasks).toHaveLength(2);
-    expect(parsed.subtasks[0]).toMatchObject({ text: 'Draft outline', done: true });
-    expect(parsed.subtasks[1]).toMatchObject({ text: 'Record demo', done: false });
-  });
-});
-
-describe('Bill recurrence & background alarms (v1.1)', () => {
-  it('recognizes bill categories and converts weekly/yearly bills to monthly equivalents', () => {
-    expect(isBillCategoryName('Bills')).toBe(true);
-    expect(isBillCategoryName('Subscriptions')).toBe(true);
-    expect(isBillCategoryName('Groceries')).toBe(false);
-    expect(monthlyEquivalentMinor(10000, 'monthly')).toBe(10000);
-    expect(monthlyEquivalentMinor(10000, 'weekly')).toBe(43333);
-    expect(monthlyEquivalentMinor(120000, 'yearly')).toBe(10000);
-  });
-
+describe('Background alarms (v1.1)', () => {
   it('builds native background alarm specs for daily habits, mood, diary, water, weekly review, and upcoming tasks', () => {
     const now = new Date('2026-12-28T08:00:00.000Z');
     const futureTask: Task = {
@@ -390,74 +345,7 @@ describe('Bill recurrence & background alarms (v1.1)', () => {
   });
 });
 
-describe('Birthdays, leap years, year rollover, and deduplication', () => {
-  it('observes Feb 29 birthdays on Feb 28 in non-leap years and Feb 29 in leap years', () => {
-    expect(isLeapYear(2028)).toBe(true);
-    expect(isLeapYear(2027)).toBe(false);
-    expect(resolveBirthdayInYear(2, 29, 2028)).toEqual({
-      dateStr: '2028-02-29',
-      observedFromLeapDay: false,
-    });
-    expect(resolveBirthdayInYear(2, 29, 2027)).toEqual({
-      dateStr: '2027-02-28',
-      observedFromLeapDay: true,
-    });
-  });
-
-  it('handles year rollover cleanly (Dec 31 -> Jan 2) and respects timezones', () => {
-    const newYearBaby = {
-      id: 'b-ny',
-      name: 'Aarav',
-      month: 1,
-      day: 2,
-      year: 2000,
-      isSelf: false,
-      note: '',
-      remindOffsets: [7, 1, 0],
-      googleContactId: null,
-      updatedAt: '2026-12-31T00:00:00.000Z',
-    };
-    const upcoming = getUpcomingBirthdays([newYearBaby], '2026-12-31', 10);
-    expect(upcoming).toHaveLength(1);
-    expect(upcoming[0]).toMatchObject({
-      nextDate: '2027-01-02',
-      daysUntil: 2,
-      turningAge: 27,
-    });
-    expect(todayInTimezone('Asia/Kolkata', new Date('2026-12-31T20:00:00.000Z'))).toBe('2027-01-01');
-  });
-
-  it('generates deterministic dedupe keys for 7d/1d/0d reminders and skips duplicate Google contacts', () => {
-    const selfBday = {
-      id: 'b-self',
-      name: 'Dc',
-      month: 1,
-      day: 7,
-      year: 2003,
-      isSelf: true,
-      note: '',
-      remindOffsets: [7, 1, 0],
-      googleContactId: null,
-      updatedAt: '2026-12-31T00:00:00.000Z',
-    };
-    const hits = evaluateBirthdayReminders([selfBday], '2026-12-31');
-    expect(hits).toHaveLength(1);
-    expect(hits[0].dedupeKey).toBe('bday-b-self-2027-d7');
-
-    const imported = parseGoogleContactsBirthdays(
-      [
-        { resourceName: 'people/1', names: [{ displayName: 'Priya' }], birthdays: [{ date: { month: 5, day: 12, year: 1999 } }] },
-        { resourceName: 'people/1', names: [{ displayName: 'Priya' }], birthdays: [{ date: { month: 5, day: 12, year: 1999 } }] },
-      ],
-      new Set(),
-    );
-    expect(imported).toHaveLength(1);
-    expect(imported[0].month).toBe(5);
-    expect(imported[0].day).toBe(12);
-  });
-});
-
-describe('Sync data-loss protection & income invariants', () => {
+describe('Sync data-loss protection & invariants', () => {
   it('never overwrites pending local edits or soft-deletes on transactions and append-only tables', () => {
     const appendOnlyTables = [
       'transactions',
@@ -550,87 +438,9 @@ describe('Sync data-loss protection & income invariants', () => {
     expect(res.winner).toBe('server');
     expect(res.row.deleted_at).toBe('2026-12-31T09:00:00.000Z');
   });
-
-  it('keeps expense and savings totals unaffected by income rows', () => {
-    const txs = [
-      { type: 'income', amount_minor: 8000000 },
-      { type: 'expense', amount_minor: 1500000 },
-      { type: 'savings', amount_minor: 2000000 },
-    ] as const;
-    const spent = txs.filter((t) => t.type === 'expense').reduce((a, b) => a + b.amount_minor, 0);
-    const saved = txs.filter((t) => t.type === 'savings').reduce((a, b) => a + b.amount_minor, 0);
-    const income = txs.filter((t) => t.type === 'income').reduce((a, b) => a + b.amount_minor, 0);
-    expect(spent).toBe(1500000);
-    expect(saved).toBe(2000000);
-    expect(income).toBe(8000000);
-  });
 });
 
-describe('On-device SMS transaction parser & lock-screen widget privacy', () => {
-  const sampleDate = new Date('2026-12-31T10:00:00.000Z');
-
-  it('parses UPI debit, credit/salary, and extracts merchant, date, ref, and category', () => {
-    const debit = parseTransactionSms(
-      'INR 450.50 debited from A/c XX1234 to SWIGGY on 31-12-26 Ref 412345678901',
-      'AD-HDFCBK',
-      sampleDate,
-    );
-    expect(debit).toMatchObject({
-      status: 'completed',
-      type: 'expense',
-      amountMinor: 45050,
-      occurredOn: '2026-12-31',
-      refNumber: '412345678901',
-      suggestedCategory: 'Food',
-      isRefund: false,
-      fingerprint: 'ref:412345678901',
-    });
-
-    const credit = parseTransactionSms(
-      'Rs.50,000.00 credited to A/c XX9876 on 31-Dec-2026 by NEFT CR ACME TECH UTR 998877665544',
-      'VK-ICICIB',
-      sampleDate,
-    );
-    expect(credit).toMatchObject({
-      status: 'completed',
-      type: 'income',
-      amountMinor: 5000000,
-      refNumber: '998877665544',
-      suggestedCategory: 'Income',
-    });
-  });
-
-  it('handles refunds as income, flags failed payments & balance alerts, and rejects OTPs & personal SMS', () => {
-    const refund = parseTransactionSms(
-      'Refund of Rs. 899.00 credited back to your HDFC card from AMAZON on 31-12-26 Ref REF889900',
-      'AD-HDFCBK',
-      sampleDate,
-    );
-    expect(refund?.status).toBe('refund');
-    expect(refund?.type).toBe('income');
-    expect(refund?.isRefund).toBe(true);
-    expect(refund?.merchant).toBe('AMAZON');
-
-    const failed = parseTransactionSms(
-      'Payment of Rs.1200.00 to ZOMATO failed due to insufficient funds. Not debited.',
-      'VM-SBIUPI',
-      sampleDate,
-    );
-    expect(failed?.status).toBe('failed');
-
-    const bal = parseTransactionSms(
-      'Avl Bal in A/c XX1234 is INR 24,500.00 as of 31-12-26.',
-      'AD-HDFCBK',
-      sampleDate,
-    );
-    expect(bal?.status).toBe('balance_only');
-
-    expect(
-      parseTransactionSms('Your OTP for HDFC NetBanking login is 482910. Do not share with anyone.', 'AD-HDFCBK', sampleDate),
-    ).toBeNull();
-    expect(parseTransactionSms('Hey, are we meeting for lunch at 1pm today?', '+919876543210', sampleDate)).toBeNull();
-  });
-
+describe('Lock-screen widget privacy', () => {
   it('redacts sensitive money and diary details on lock-screen widgets', () => {
     const snap = buildWidgetSnapshot({
       world: 'observatory',

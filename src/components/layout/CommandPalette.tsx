@@ -20,8 +20,8 @@ import {
   Timer,
   Bell,
 } from 'lucide-react';
-import { useAuth } from '@/app/AuthContext';
-import { useUIStore, useTimerStore } from '@/store';
+import { useAuth } from '@/app/providers/AuthContext';
+import { useUIStore, useTimerStore } from '@/app/store';
 import { useUserData } from '@/app/useUserData';
 import { logWater } from '@/db/actions';
 import { formatMoney } from '@/lib/utils';

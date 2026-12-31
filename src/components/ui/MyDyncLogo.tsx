@@ -1,6 +1,6 @@
-import { useUIStore } from '@/store';
-import { buildThemeIconSvg } from '@/lib/themeIcon';
-import { THEMES, resolveThemeWorld, type ThemeWorld } from '@/themes/themes';
+import { useUIStore } from '@/app/store';
+import { buildThemeIconSvg } from '@/features/themes';
+import { THEMES, resolveThemeWorld, type ThemeWorld } from '@/features/themes';
 import { cn } from '@/lib/utils';
 
 export function MyDyncLogo({

@@ -10,7 +10,12 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'prompt',
-      includeAssets: ['favicon.svg', 'pwa-192.png', 'pwa-512.png', 'pwa-maskable-512.png'],
+      includeAssets: [
+        'icons/favicon.svg',
+        'icons/pwa-192.png',
+        'icons/pwa-512.png',
+        'icons/pwa-maskable-512.png',
+      ],
       manifest: {
         name: 'MyDync',
         short_name: 'MyDync',
@@ -21,20 +26,20 @@ export default defineConfig({
         theme_color: '#4F46E5',
         background_color: '#09090B',
         icons: [
-          { src: '/pwa-192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/pwa-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/icons/pwa-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icons/pwa-512.png', sizes: '512x512', type: 'image/png' },
           {
-            src: '/pwa-maskable-512.png',
+            src: '/icons/pwa-maskable-512.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',
           },
         ],
         shortcuts: [
-          { name: 'Log Water', short_name: 'Water', url: '/wellness', icons: [{ src: '/pwa-192.png', sizes: '192x192' }] },
-          { name: 'Add Task', short_name: 'Tasks', url: '/tasks', icons: [{ src: '/pwa-192.png', sizes: '192x192' }] },
-          { name: 'Focus Timer', short_name: 'Focus', url: '/tasks?tab=focus', icons: [{ src: '/pwa-192.png', sizes: '192x192' }] },
-          { name: "Today's Diary", short_name: 'Diary', url: '/diary', icons: [{ src: '/pwa-192.png', sizes: '192x192' }] },
+          { name: 'Log Water', short_name: 'Water', url: '/wellness', icons: [{ src: '/icons/pwa-192.png', sizes: '192x192' }] },
+          { name: 'Add Task', short_name: 'Tasks', url: '/tasks', icons: [{ src: '/icons/pwa-192.png', sizes: '192x192' }] },
+          { name: 'Focus Timer', short_name: 'Focus', url: '/tasks?tab=focus', icons: [{ src: '/icons/pwa-192.png', sizes: '192x192' }] },
+          { name: "Today's Diary", short_name: 'Diary', url: '/diary', icons: [{ src: '/icons/pwa-192.png', sizes: '192x192' }] },
         ],
       },
       workbox: {
@@ -62,7 +67,7 @@ export default defineConfig({
             { name: 'vendor-db', test: /node_modules[\\/]dexie/ },
             { name: 'vendor-icons', test: /node_modules[\\/]lucide-react/ },
             { name: 'vendor-dates', test: /node_modules[\\/]date-fns/ },
-            { name: 'theme-characters', test: /src[\\/]components[\\/]scene[\\/]ThemeCharacter/ },
+            { name: 'theme-characters', test: /src[\\/]features[\\/]themes[\\/]ThemeCharacter/ },
           ],
         },
       },
