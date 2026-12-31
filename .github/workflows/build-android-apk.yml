@@ -70,6 +70,6 @@ jobs:
       - name: Upload MyDync APK artifact
         uses: actions/upload-artifact@v7
         with:
-          name: MyDync-debug-apk
+          name: MyDync-v2.0-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30

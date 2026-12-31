@@ -119,28 +119,46 @@ export async function fetchPublicHolidays(
 
   // 1. Primary: Supabase Edge Function (parses Google's official public holiday .ics calendar)
   if (supabaseUrl && supabaseAnonKey) {
+    const backoffKey = 'mydync-holiday-fn-backoff';
+    let skipPrimary = false;
     try {
-      const fnUrl = `${supabaseUrl.replace(/\/+$/, '')}/functions/v1/public-holidays?region=${encodeURIComponent(region.code)}&year=${year}`;
-      const res = await fetch(fnUrl, {
-        headers: {
-          apikey: supabaseAnonKey,
-          Authorization: `Bearer ${supabaseAnonKey}`,
-        },
-      });
-      if (res.ok) {
-        const data = (await res.json()) as { items?: PublicHoliday[]; source?: PublicHoliday['source'] };
-        if (Array.isArray(data.items) && data.items.length > 0) {
-          return {
-            region: region.code,
-            year,
-            items: data.items,
-            source: data.source ?? 'google-ics',
-            fetchedAt,
+      const until = Number(sessionStorage.getItem(backoffKey) || '0');
+      if (until > Date.now()) skipPrimary = true;
+    } catch {
+      // ignore storage errors
+    }
+    if (!skipPrimary) {
+      try {
+        const fnUrl = `${supabaseUrl.replace(/\/+$/, '')}/functions/v1/public-holidays?region=${encodeURIComponent(region.code)}&year=${year}`;
+        const res = await fetch(fnUrl, {
+          headers: {
+            apikey: supabaseAnonKey,
+            Authorization: `Bearer ${supabaseAnonKey}`,
+          },
+        });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            items?: PublicHoliday[];
+            source?: PublicHoliday['source'];
           };
+          if (Array.isArray(data.items) && data.items.length > 0) {
+            return {
+              region: region.code,
+              year,
+              items: data.items,
+              source: data.source ?? 'google-ics',
+              fetchedAt,
+            };
+          }
+        }
+      } catch {
+        // Back off for 10 min when undeployed/offline to avoid spamming CORS errors
+        try {
+          sessionStorage.setItem(backoffKey, String(Date.now() + 10 * 60 * 1000));
+        } catch {
+          // ignore
         }
       }
-    } catch {
-      // Try public fallback next
     }
   }
 

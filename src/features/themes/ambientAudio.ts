@@ -174,6 +174,9 @@ class AmbientAudioEngine {
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
+    // Avoid Chromium autoplay warnings before the first user gesture on page load
+    const ua = (navigator as unknown as { userActivation?: { hasBeenActive: boolean } }).userActivation;
+    if (!this.ctx && ua && !ua.hasBeenActive) return null;
     const Ctx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
