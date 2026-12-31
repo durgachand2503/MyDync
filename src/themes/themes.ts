@@ -1,4 +1,5 @@
 import type { AmbientKind } from '@/lib/ambientAudio';
+import { syncAndroidAppIconForTheme, updateWebFaviconForTheme } from '@/lib/themeIcon';
 
 export type ThemeWorld =
   | 'sanctuary'
@@ -18,16 +19,36 @@ export type ThemeWorld =
   | 'animals'
   | 'farm'
   | 'space'
-  | 'marvel'
-  | 'dc';
+  | 'vanguard'
+  | 'nocturne';
 
 export type ThemeCategory = 'all' | 'aesthetic' | 'machines' | 'nature' | 'animals' | 'cosmos';
 export type TimeOfDay = 'morning' | 'afternoon' | 'sunset' | 'night';
 
+export interface ThemeTokens {
+  bg: string;
+  surface: string;
+  surfaceAlt: string;
+  text: string;
+  textMuted: string;
+  border: string;
+  primary: string;
+  primaryEnd: string;
+  primaryForeground: string;
+  danger: string;
+  accentHabits: string;
+  accentTasks: string;
+  accentFinance: string;
+  accentWellness: string;
+  accentDiary: string;
+  charts: [string, string, string, string, string];
+  statusBar: string;
+  navBg: string;
+}
+
 export interface ThemeDefinition {
   id: ThemeWorld;
   name: string;
-  emoji: string;
   category: Exclude<ThemeCategory, 'all'>;
   tagline: string;
   description: string;
@@ -41,17 +62,14 @@ export interface ThemeDefinition {
   previewAccent: string;
   ambientDefault: AmbientKind;
   spring: { stiffness: number; damping: number };
-  logo: {
-    bgStart: string;
-    bgEnd: string;
-    strokeStart: string;
-    strokeMid: string;
-    strokeEnd: string;
-    dot: string;
-    glow: string;
-    border: string;
-  };
+  tokens: ThemeTokens;
 }
+
+/** Legacy ID migration so previously saved preferences resolve to original themes cleanly */
+const LEGACY_THEME_ALIASES: Record<string, ThemeWorld> = {
+  marvel: 'vanguard',
+  dc: 'nocturne',
+};
 
 export const THEME_CATEGORIES: Array<{ key: ThemeCategory; label: string }> = [
   { key: 'all', label: 'All (19)' },
@@ -59,7 +77,7 @@ export const THEME_CATEGORIES: Array<{ key: ThemeCategory; label: string }> = [
   { key: 'machines', label: 'Machines' },
   { key: 'nature', label: 'Nature' },
   { key: 'animals', label: 'Animals' },
-  { key: 'cosmos', label: 'Space & Heroes' },
+  { key: 'cosmos', label: 'Space & Horizon' },
 ];
 
 export const THEME_STORAGE_KEY = 'mydync-theme-world';
@@ -72,133 +90,223 @@ export const THEMES: Record<ThemeWorld, ThemeDefinition> = {
   sanctuary: {
     id: 'sanctuary',
     name: 'Sanctuary',
-    emoji: '🌿',
     category: 'aesthetic',
-    tagline: 'Living Editorial & Time-Reactive',
-    description: 'Warm daylight paper, sage & terracotta accents, serif headings, and drifting hills.',
+    tagline: 'Living Editorial & Paper',
+    description: 'Warm daylight paper, botanical sage & terracotta accents, serif headings, and drifting hills.',
     mode: 'light',
     themeColor: '#F6F2EA',
     fontSummary: 'Fraunces + Inter',
     motionSummary: 'Slow parallax drift',
-    swatches: ['#F6F2EA', '#5B7B65', '#C96F4A', '#3D4B43'],
+    swatches: ['#F6F2EA', '#3F634C', '#B85D3B', '#222923'],
     previewBg: 'linear-gradient(150deg, #E8F0E5 0%, #F7EFE2 55%, #F2DFCE 100%)',
-    previewSurface: 'rgba(255, 252, 246, 0.92)',
-    previewAccent: '#4E725B',
-    ambientDefault: 'meadow',
+    previewSurface: '#FFFCF6',
+    previewAccent: '#3F634C',
+    ambientDefault: 'forest_stream_birds',
     spring: { stiffness: 260, damping: 28 },
-    logo: {
-      bgStart: '#2D4A3A', bgEnd: '#5B7F67', strokeStart: '#FFFDF8', strokeMid: '#F5EDE0',
-      strokeEnd: '#E7BC98', dot: '#E09264', glow: 'rgba(78,114,91,0.28)', border: 'rgba(255,255,255,0.2)',
+    tokens: {
+      bg: '#F6F2EA',
+      surface: '#FFFCF6',
+      surfaceAlt: '#ECE5D8',
+      text: '#222923',
+      textMuted: '#545E56',
+      border: 'rgba(58, 69, 59, 0.12)',
+      primary: '#3F634C',
+      primaryEnd: '#4F7A5E',
+      primaryForeground: '#FFFFFF',
+      danger: '#A63A2A',
+      accentHabits: '#3F634C',
+      accentTasks: '#485A77',
+      accentFinance: '#A25B24',
+      accentWellness: '#2D6C7A',
+      accentDiary: '#9B4854',
+      charts: ['#3F634C', '#485A77', '#A25B24', '#2D6C7A', '#9B4854'],
+      statusBar: '#F6F2EA',
+      navBg: '#F8F3EA',
     },
   },
   solstice: {
     id: 'solstice',
     name: 'Solstice',
-    emoji: '🌊',
     category: 'aesthetic',
-    tagline: 'Coastal Ceramic & Sunlit Glass',
+    tagline: 'Coastal Ceramic & Glass',
     description: 'Porcelain white, Aegean cerulean & coral warmth with sunlit sea-horizon shimmer.',
     mode: 'light',
-    themeColor: '#F2F6FA',
+    themeColor: '#F1F6FA',
     fontSummary: 'Fraunces + Mono',
     motionSummary: 'Buoyant ocean glide',
-    swatches: ['#F2F6FA', '#0D6E96', '#DF7555', '#214054'],
+    swatches: ['#F1F6FA', '#0C6287', '#B85A34', '#132836'],
     previewBg: 'linear-gradient(155deg, #CDE8F2 0%, #F4F8FB 52%, #FCE4D8 100%)',
-    previewSurface: 'rgba(255, 255, 255, 0.92)',
-    previewAccent: '#0D6E96',
-    ambientDefault: 'waves',
+    previewSurface: '#FFFFFF',
+    previewAccent: '#0C6287',
+    ambientDefault: 'gentle_waves',
     spring: { stiffness: 320, damping: 28 },
-    logo: {
-      bgStart: '#0B4D6B', bgEnd: '#1E8EB5', strokeStart: '#FFFFFF', strokeMid: '#E4F5FC',
-      strokeEnd: '#F8D4BA', dot: '#F2A06E', glow: 'rgba(13,110,150,0.26)', border: 'rgba(255,255,255,0.24)',
+    tokens: {
+      bg: '#F1F6FA',
+      surface: '#FFFFFF',
+      surfaceAlt: '#E2EDF6',
+      text: '#132836',
+      textMuted: '#465F70',
+      border: 'rgba(17, 68, 97, 0.12)',
+      primary: '#0C6287',
+      primaryEnd: '#0E7490',
+      primaryForeground: '#FFFFFF',
+      danger: '#B33728',
+      accentHabits: '#0F6F60',
+      accentTasks: '#0C6287',
+      accentFinance: '#A85426',
+      accentWellness: '#0E7490',
+      accentDiary: '#A83F58',
+      charts: ['#0C6287', '#0F6F60', '#A85426', '#0E7490', '#A83F58'],
+      statusBar: '#F1F6FA',
+      navBg: '#F4F9FD',
     },
   },
   nordic: {
     id: 'nordic',
     name: 'Nordic',
-    emoji: '🏔️',
     category: 'aesthetic',
-    tagline: 'Alpine Frost & Pine Slate',
+    tagline: 'Alpine Frost & Pine',
     description: 'Crisp Scandinavian birch white, pine slate, muted amber, and alpine peaks.',
     mode: 'light',
     themeColor: '#F3F5F5',
     fontSummary: 'Plus Jakarta + Mono',
     motionSummary: 'Crisp glacier settle',
-    swatches: ['#F4F6F6', '#1F4B4F', '#C97B42', '#526B70'],
+    swatches: ['#F3F5F5', '#1F4B4F', '#A85C2A', '#162426'],
     previewBg: 'linear-gradient(155deg, #DCE7E8 0%, #F4F6F6 54%, #EAE4DC 100%)',
-    previewSurface: 'rgba(255, 255, 255, 0.94)',
+    previewSurface: '#FFFFFF',
     previewAccent: '#1F4B4F',
-    ambientDefault: 'alpine',
+    ambientDefault: 'fireplace_wind',
     spring: { stiffness: 400, damping: 34 },
-    logo: {
-      bgStart: '#152F33', bgEnd: '#2F6267', strokeStart: '#FFFFFF', strokeMid: '#E5EFEF',
-      strokeEnd: '#E7C19E', dot: '#DE9157', glow: 'rgba(31,75,79,0.22)', border: 'rgba(255,255,255,0.18)',
+    tokens: {
+      bg: '#F3F5F5',
+      surface: '#FFFFFF',
+      surfaceAlt: '#E2E8E8',
+      text: '#162426',
+      textMuted: '#4B5D60',
+      border: 'rgba(22, 52, 56, 0.11)',
+      primary: '#1F4B4F',
+      primaryEnd: '#2F6267',
+      primaryForeground: '#FFFFFF',
+      danger: '#A63429',
+      accentHabits: '#245F4D',
+      accentTasks: '#244A5E',
+      accentFinance: '#A35A24',
+      accentWellness: '#286170',
+      accentDiary: '#8F4655',
+      charts: ['#1F4B4F', '#245F4D', '#A35A24', '#286170', '#8F4655'],
+      statusBar: '#F3F5F5',
+      navBg: '#F6F8F8',
     },
   },
   observatory: {
     id: 'observatory',
     name: 'Observatory',
-    emoji: '🌌',
     category: 'aesthetic',
     tagline: 'OLED Night Telemetry',
-    description: 'Quiet midnight cockpit with aurora glow, hairline slate borders, and cyan rings.',
+    description: 'Quiet midnight cockpit with subtle aurora depth, hairline slate borders, and cyan rings.',
     mode: 'dark',
     themeColor: '#07070A',
     fontSummary: 'Plus Jakarta + Mono',
     motionSummary: 'Optical focus sweep',
-    swatches: ['#07070B', '#818CF8', '#22D3EE', '#A78BFA'],
+    swatches: ['#07070A', '#818CF8', '#22D3EE', '#A78BFA'],
     previewBg: 'radial-gradient(ellipse at 30% 10%, #1E1B4B 0%, #090A12 65%, #050508 100%)',
-    previewSurface: 'rgba(18, 20, 30, 0.85)',
+    previewSurface: '#12141E',
     previewAccent: '#818CF8',
-    ambientDefault: 'brown',
+    ambientDefault: 'focus_drone',
     spring: { stiffness: 380, damping: 32 },
-    logo: {
-      bgStart: '#1E1B4B', bgEnd: '#4F46E5', strokeStart: '#FFFFFF', strokeMid: '#E0F2FE',
-      strokeEnd: '#22D3EE', dot: '#22D3EE', glow: 'rgba(79,70,229,0.45)', border: 'rgba(255,255,255,0.18)',
+    tokens: {
+      bg: '#07070A',
+      surface: '#12141E',
+      surfaceAlt: '#1F212E',
+      text: '#F8FAFC',
+      textMuted: '#9AA8BC',
+      border: 'rgba(148, 163, 184, 0.14)',
+      primary: '#818CF8',
+      primaryEnd: '#38BDF8',
+      primaryForeground: '#07070A',
+      danger: '#FB7185',
+      accentHabits: '#34D399',
+      accentTasks: '#818CF8',
+      accentFinance: '#FBBF24',
+      accentWellness: '#38BDF8',
+      accentDiary: '#FB7185',
+      charts: ['#818CF8', '#34D399', '#FBBF24', '#38BDF8', '#FB7185'],
+      statusBar: '#07070A',
+      navBg: '#0B0D14',
     },
   },
   atelier: {
     id: 'atelier',
     name: 'Atelier',
-    emoji: '📐',
     category: 'aesthetic',
-    tagline: 'Tactile Swiss Bento & Brass Glass',
+    tagline: 'Swiss Bento & Brass',
     description: 'Espresso smoked glass, ochre brass, architectural grid rules, and detent springs.',
     mode: 'dark',
-    themeColor: '#14110E',
+    themeColor: '#120F0C',
     fontSummary: 'Plus Jakarta + Mono',
     motionSummary: 'Mechanical detents',
-    swatches: ['#14110E', '#D9A05B', '#B85D3B', '#EAE2D6'],
+    swatches: ['#120F0C', '#D9A05B', '#E5A957', '#F3ECE1'],
     previewBg: 'linear-gradient(145deg, #1E1914 0%, #120F0C 55%, #241B14 100%)',
-    previewSurface: 'rgba(32, 27, 22, 0.84)',
+    previewSurface: '#201B16',
     previewAccent: '#D9A05B',
-    ambientDefault: 'studio',
+    ambientDefault: 'studio_rain',
     spring: { stiffness: 520, damping: 30 },
-    logo: {
-      bgStart: '#231A12', bgEnd: '#784E27', strokeStart: '#FAF3E8', strokeMid: '#F2D6B0',
-      strokeEnd: '#E2A95F', dot: '#E8B36A', glow: 'rgba(217,160,91,0.34)', border: 'rgba(240,194,131,0.26)',
+    tokens: {
+      bg: '#120F0C',
+      surface: '#1F1A14',
+      surfaceAlt: '#2E261E',
+      text: '#F3ECE1',
+      textMuted: '#B7AA98',
+      border: 'rgba(217, 160, 91, 0.16)',
+      primary: '#D9A05B',
+      primaryEnd: '#F0C283',
+      primaryForeground: '#14110E',
+      danger: '#F08065',
+      accentHabits: '#84B88F',
+      accentTasks: '#D9A05B',
+      accentFinance: '#EBB163',
+      accentWellness: '#74B2C2',
+      accentDiary: '#DF8E87',
+      charts: ['#D9A05B', '#84B88F', '#74B2C2', '#EBB163', '#DF8E87'],
+      statusBar: '#120F0C',
+      navBg: '#16120E',
     },
   },
   sakura: {
     id: 'sakura',
     name: 'Sakura',
-    emoji: '🌸',
     category: 'aesthetic',
-    tagline: 'Twilight Plum & Rose Quartz',
+    tagline: 'Twilight Plum & Quartz',
     description: 'Evening plum glasshouse with rose-quartz highlights, lavender mist, and drifting petals.',
     mode: 'dark',
-    themeColor: '#120D18',
+    themeColor: '#110C17',
     fontSummary: 'Fraunces + Mono',
     motionSummary: 'Silky petal drift',
-    swatches: ['#120D18', '#EE7FB0', '#B592FF', '#F8EEF4'],
+    swatches: ['#110C17', '#EE7FB0', '#B592FF', '#FAF1F6'],
     previewBg: 'radial-gradient(ellipse at 25% 12%, #3D1F40 0%, #160F1E 58%, #0E0A13 100%)',
-    previewSurface: 'rgba(31, 22, 40, 0.85)',
+    previewSurface: '#1F1628',
     previewAccent: '#EE7FB0',
-    ambientDefault: 'sakura',
+    ambientDefault: 'garden_chimes',
     spring: { stiffness: 290, damping: 26 },
-    logo: {
-      bgStart: '#2A1633', bgEnd: '#854276', strokeStart: '#FFF5FA', strokeMid: '#FCD6E8',
-      strokeEnd: '#C6A8FF', dot: '#F7A7CB', glow: 'rgba(238,127,176,0.38)', border: 'rgba(255,214,234,0.22)',
+    tokens: {
+      bg: '#110C17',
+      surface: '#1F1628',
+      surfaceAlt: '#332340',
+      text: '#FAF1F6',
+      textMuted: '#C2ACC6',
+      border: 'rgba(238, 127, 176, 0.16)',
+      primary: '#EE7FB0',
+      primaryEnd: '#C4A3FF',
+      primaryForeground: '#140D1B',
+      danger: '#FB7185',
+      accentHabits: '#6CD1AE',
+      accentTasks: '#BFA0FF',
+      accentFinance: '#F3B57E',
+      accentWellness: '#82CAEE',
+      accentDiary: '#EE7FB0',
+      charts: ['#EE7FB0', '#BFA0FF', '#6CD1AE', '#82CAEE', '#F3B57E'],
+      statusBar: '#110C17',
+      navBg: '#16101E',
     },
   },
 
@@ -206,67 +314,112 @@ export const THEMES: Record<ThemeWorld, ThemeDefinition> = {
   f1: {
     id: 'f1',
     name: 'Formula 1',
-    emoji: '🏎️',
     category: 'machines',
-    tagline: 'Carbon Asphalt & Racing Crimson',
-    description: 'Pit-lane telemetry carbon surfaces, razor-sharp corners, racing red speed lines & checkered grid.',
+    tagline: 'Carbon Asphalt & Crimson',
+    description: 'Pit-lane telemetry carbon surfaces, crisp corners, racing red speed lines & grid accents.',
     mode: 'dark',
-    themeColor: '#0A0B0D',
+    themeColor: '#090A0C',
     fontSummary: 'Plus Jakarta + Mono',
     motionSummary: 'Snappy apex launch',
-    swatches: ['#0A0B0D', '#E10600', '#F5F7FA', '#272A30'],
+    swatches: ['#090A0C', '#E10600', '#00D2BE', '#F5F7FA'],
     previewBg: 'linear-gradient(135deg, #16181D 0%, #090A0C 58%, #3B0908 100%)',
-    previewSurface: 'rgba(20, 22, 27, 0.9)',
-    previewAccent: '#E10600',
-    ambientDefault: 'lofi',
+    previewSurface: '#14161B',
+    previewAccent: '#FF453A',
+    ambientDefault: 'fast_synthwave',
     spring: { stiffness: 580, damping: 32 },
-    logo: {
-      bgStart: '#14161A', bgEnd: '#B80500', strokeStart: '#FFFFFF', strokeMid: '#FFE4E3',
-      strokeEnd: '#FF453A', dot: '#FF2D20', glow: 'rgba(225,6,0,0.42)', border: 'rgba(255,255,255,0.22)',
+    tokens: {
+      bg: '#090A0C',
+      surface: '#14161B',
+      surfaceAlt: '#22252D',
+      text: '#F5F7FA',
+      textMuted: '#A1A9B6',
+      border: 'rgba(255, 69, 58, 0.18)',
+      primary: '#FF453A',
+      primaryEnd: '#FF6961',
+      primaryForeground: '#090A0C',
+      danger: '#FF6961',
+      accentHabits: '#00D2BE',
+      accentTasks: '#FF453A',
+      accentFinance: '#FFD60A',
+      accentWellness: '#38BDF8',
+      accentDiary: '#FF6482',
+      charts: ['#FF453A', '#00D2BE', '#FFD60A', '#38BDF8', '#FF6482'],
+      statusBar: '#090A0C',
+      navBg: '#0E1014',
     },
   },
   cars: {
     id: 'cars',
     name: 'Supercars',
-    emoji: '🚗',
     category: 'machines',
-    tagline: 'Graphite Metallic & Sunset Turbo',
-    description: 'Sleek automotive cockpit in brushed gunmetal, xenon white, and burnt-amber boost accents.',
+    tagline: 'Graphite & Sunset Turbo',
+    description: 'Sleek automotive cockpit in brushed gunmetal, xenon white, and warm amber boost accents.',
     mode: 'dark',
-    themeColor: '#0D1016',
+    themeColor: '#0C0F15',
     fontSummary: 'Plus Jakarta + Mono',
     motionSummary: 'Smooth aerodynamic sweep',
-    swatches: ['#0D1016', '#FF6B2B', '#94A3B8', '#E2E8F0'],
+    swatches: ['#0C0F15', '#FF7A3D', '#94A3B8', '#F1F5F9'],
     previewBg: 'linear-gradient(140deg, #1A202C 0%, #0B0E14 55%, #331B12 100%)',
-    previewSurface: 'rgba(21, 26, 36, 0.88)',
-    previewAccent: '#FF6B2B',
-    ambientDefault: 'lofi',
+    previewSurface: '#151A24',
+    previewAccent: '#FF7A3D',
+    ambientDefault: 'night_synthwave',
     spring: { stiffness: 460, damping: 30 },
-    logo: {
-      bgStart: '#18202C', bgEnd: '#C84E1B', strokeStart: '#FFFFFF', strokeMid: '#E2E8F0',
-      strokeEnd: '#FF8A55', dot: '#FF6B2B', glow: 'rgba(255,107,43,0.38)', border: 'rgba(255,255,255,0.2)',
+    tokens: {
+      bg: '#0C0F15',
+      surface: '#151A24',
+      surfaceAlt: '#252D3C',
+      text: '#F1F5F9',
+      textMuted: '#99A8BD',
+      border: 'rgba(255, 122, 61, 0.16)',
+      primary: '#FF7A3D',
+      primaryEnd: '#FFA552',
+      primaryForeground: '#0C0F15',
+      danger: '#FB7185',
+      accentHabits: '#2DD4BF',
+      accentTasks: '#FF7A3D',
+      accentFinance: '#FACC15',
+      accentWellness: '#60A5FA',
+      accentDiary: '#F472B6',
+      charts: ['#FF7A3D', '#2DD4BF', '#FACC15', '#60A5FA', '#F472B6'],
+      statusBar: '#0C0F15',
+      navBg: '#10141C',
     },
   },
   bikes: {
     id: 'bikes',
     name: 'Moto & Bikes',
-    emoji: '🏍️',
     category: 'machines',
-    tagline: 'Titanium Slate & Volt Lime',
-    description: 'Open-road canyon energy with dark anodized slate, high-vis electric volt, and lean-angle precision.',
+    tagline: 'Titanium Slate & Volt',
+    description: 'Open-road canyon energy with dark anodized slate, high-vis electric volt, and lean precision.',
     mode: 'dark',
-    themeColor: '#0C1011',
+    themeColor: '#0A0E0F',
     fontSummary: 'Plus Jakarta + Mono',
     motionSummary: 'Crisp throttle snap',
-    swatches: ['#0C1011', '#9AE600', '#38BDF8', '#E4ECEC'],
+    swatches: ['#0A0E0F', '#9AE600', '#38BDF8', '#ECF4F0'],
     previewBg: 'linear-gradient(145deg, #151F1E 0%, #0B0F10 58%, #1E2E0B 100%)',
-    previewSurface: 'rgba(19, 25, 26, 0.88)',
+    previewSurface: '#131A1B',
     previewAccent: '#9AE600',
-    ambientDefault: 'brown',
+    ambientDefault: 'open_road_beat',
     spring: { stiffness: 520, damping: 29 },
-    logo: {
-      bgStart: '#131C1B', bgEnd: '#4A7300', strokeStart: '#FFFFFF', strokeMid: '#ECFCCB',
-      strokeEnd: '#A3E635', dot: '#B4FF00', glow: 'rgba(154,230,0,0.36)', border: 'rgba(163,230,53,0.28)',
+    tokens: {
+      bg: '#0A0E0F',
+      surface: '#131A1B',
+      surfaceAlt: '#222E2E',
+      text: '#ECF4F0',
+      textMuted: '#98B0AD',
+      border: 'rgba(154, 230, 0, 0.17)',
+      primary: '#9AE600',
+      primaryEnd: '#67E8F9',
+      primaryForeground: '#0A0E0F',
+      danger: '#FF6B6B',
+      accentHabits: '#9AE600',
+      accentTasks: '#38BDF8',
+      accentFinance: '#FACC15',
+      accentWellness: '#22D3EE',
+      accentDiary: '#C084FC',
+      charts: ['#9AE600', '#38BDF8', '#FACC15', '#22D3EE', '#C084FC'],
+      statusBar: '#0A0E0F',
+      navBg: '#0E1314',
     },
   },
 
@@ -274,45 +427,75 @@ export const THEMES: Record<ThemeWorld, ThemeDefinition> = {
   flowers: {
     id: 'flowers',
     name: 'Wildflowers',
-    emoji: '🌷',
     category: 'nature',
-    tagline: 'Blush Cream & Meadow Blooms',
-    description: 'Joyful floral stationery with peony rose, soft lavender, buttercup gold, and warm blush paper.',
+    tagline: 'Blush Cream & Peony',
+    description: 'Joyful floral stationery with peony rose, soft lavender, warm gold, and blush paper.',
     mode: 'light',
     themeColor: '#FCF6F8',
     fontSummary: 'Fraunces + Inter',
     motionSummary: 'Soft petal float',
-    swatches: ['#FCF6F8', '#D44D7D', '#8C6CC7', '#3E7B60'],
+    swatches: ['#FCF6F8', '#AD3360', '#6E48AB', '#2B6E52'],
     previewBg: 'linear-gradient(145deg, #FDEAF1 0%, #FCF7F2 55%, #EFE9FA 100%)',
-    previewSurface: 'rgba(255, 252, 253, 0.92)',
-    previewAccent: '#D44D7D',
-    ambientDefault: 'piano',
+    previewSurface: '#FFFCFD',
+    previewAccent: '#AD3360',
+    ambientDefault: 'meadow_birds_bees',
     spring: { stiffness: 270, damping: 24 },
-    logo: {
-      bgStart: '#7C294A', bgEnd: '#D44D7D', strokeStart: '#FFF9FB', strokeMid: '#FCE4EE',
-      strokeEnd: '#E7D4FF', dot: '#FFD166', glow: 'rgba(212,77,125,0.28)', border: 'rgba(255,255,255,0.25)',
+    tokens: {
+      bg: '#FCF6F8',
+      surface: '#FFFCFD',
+      surfaceAlt: '#F3E4EB',
+      text: '#35212C',
+      textMuted: '#694C5C',
+      border: 'rgba(173, 51, 96, 0.14)',
+      primary: '#AD3360',
+      primaryEnd: '#7B4EB8',
+      primaryForeground: '#FFFFFF',
+      danger: '#A62D3B',
+      accentHabits: '#2B6E52',
+      accentTasks: '#6E48AB',
+      accentFinance: '#A2571C',
+      accentWellness: '#2D6F7F',
+      accentDiary: '#AD3360',
+      charts: ['#AD3360', '#6E48AB', '#2B6E52', '#A2571C', '#2D6F7F'],
+      statusBar: '#FCF6F8',
+      navBg: '#FDF5F8',
     },
   },
   garden: {
     id: 'garden',
     name: 'Botanical Garden',
-    emoji: '🌻',
     category: 'nature',
-    tagline: 'Lush Emerald & Golden Sun',
-    description: 'Sun-drenched greenhouse bathed in rich leaf green, fresh sage mist, and sunlit honey accents.',
+    tagline: 'Lush Emerald & Sun',
+    description: 'Sun-drenched greenhouse bathed in deep leaf green, fresh sage mist, and sunlit honey tones.',
     mode: 'light',
     themeColor: '#F1F7F1',
     fontSummary: 'Fraunces + Inter',
     motionSummary: 'Gentle breeze sway',
-    swatches: ['#F1F7F1', '#2B6E4C', '#D9A03B', '#1C382A'],
+    swatches: ['#F1F7F1', '#236342', '#9A6314', '#193124'],
     previewBg: 'linear-gradient(150deg, #D5EBDA 0%, #F2F7EE 55%, #FBF0D1 100%)',
-    previewSurface: 'rgba(255, 255, 252, 0.92)',
-    previewAccent: '#2B6E4C',
-    ambientDefault: 'nature',
+    previewSurface: '#FFFFFC',
+    previewAccent: '#236342',
+    ambientDefault: 'rain_on_leaves',
     spring: { stiffness: 280, damping: 26 },
-    logo: {
-      bgStart: '#1C4B33', bgEnd: '#3B8E63', strokeStart: '#FFFFFF', strokeMid: '#E3F7EB',
-      strokeEnd: '#F8DF95', dot: '#F4B942', glow: 'rgba(43,110,76,0.28)', border: 'rgba(255,255,255,0.22)',
+    tokens: {
+      bg: '#F1F7F1',
+      surface: '#FFFFFC',
+      surfaceAlt: '#DCECE0',
+      text: '#193124',
+      textMuted: '#426050',
+      border: 'rgba(35, 99, 66, 0.13)',
+      primary: '#236342',
+      primaryEnd: '#2E7D54',
+      primaryForeground: '#FFFFFF',
+      danger: '#A33429',
+      accentHabits: '#236342',
+      accentTasks: '#2A635E',
+      accentFinance: '#946113',
+      accentWellness: '#246B7A',
+      accentDiary: '#9E4250',
+      charts: ['#236342', '#2A635E', '#946113', '#246B7A', '#9E4250'],
+      statusBar: '#F1F7F1',
+      navBg: '#F2F9F2',
     },
   },
 
@@ -320,121 +503,195 @@ export const THEMES: Record<ThemeWorld, ThemeDefinition> = {
   panda: {
     id: 'panda',
     name: 'Bamboo Panda',
-    emoji: '🐼',
     category: 'animals',
-    tagline: 'Ink Charcoal & Fresh Bamboo',
-    description: 'Playful zen minimalism pairing crisp rice-paper ivory, soft ink charcoal, and bright bamboo green.',
+    tagline: 'Rice Paper & Bamboo',
+    description: 'Minimalist zen balance pairing crisp rice-paper ivory, soft ink charcoal, and bamboo green.',
     mode: 'light',
     themeColor: '#F5F7F4',
     fontSummary: 'Plus Jakarta + Mono',
-    motionSummary: 'Bouncy bamboo settle',
-    swatches: ['#F5F7F4', '#1F2421', '#3E8F60', '#8EA594'],
+    motionSummary: 'Clean bamboo settle',
+    swatches: ['#F5F7F4', '#212623', '#2C6E49', '#505B54'],
     previewBg: 'linear-gradient(150deg, #E2EDE3 0%, #F7F8F6 55%, #E7EBE7 100%)',
-    previewSurface: 'rgba(255, 255, 255, 0.95)',
-    previewAccent: '#2B302D',
-    ambientDefault: 'nature',
+    previewSurface: '#FFFFFF',
+    previewAccent: '#212623',
+    ambientDefault: 'bamboo_water',
     spring: { stiffness: 360, damping: 26 },
-    logo: {
-      bgStart: '#1D221F', bgEnd: '#3E5F4A', strokeStart: '#FFFFFF', strokeMid: '#F0F5F0',
-      strokeEnd: '#8FD6AC', dot: '#59B87E', glow: 'rgba(31,36,33,0.22)', border: 'rgba(255,255,255,0.2)',
+    tokens: {
+      bg: '#F5F7F4',
+      surface: '#FFFFFF',
+      surfaceAlt: '#E2E8E2',
+      text: '#1B201D',
+      textMuted: '#4E5952',
+      border: 'rgba(27, 32, 29, 0.12)',
+      primary: '#212623',
+      primaryEnd: '#2C6E49',
+      primaryForeground: '#FFFFFF',
+      danger: '#A63429',
+      accentHabits: '#2C6E49',
+      accentTasks: '#2C3530',
+      accentFinance: '#996018',
+      accentWellness: '#2B6C77',
+      accentDiary: '#7F4D5F',
+      charts: ['#212623', '#2C6E49', '#996018', '#2B6C77', '#7F4D5F'],
+      statusBar: '#F5F7F4',
+      navBg: '#F6F8F5',
     },
   },
   dogs: {
     id: 'dogs',
     name: 'Golden Paws',
-    emoji: '🐶',
     category: 'animals',
-    tagline: 'Warm Biscuit & Sunny Amber',
-    description: 'Cheerful park-walk warmth with soft biscuit cream, golden amber, and cozy espresso typography.',
+    tagline: 'Warm Biscuit & Amber',
+    description: 'Cheerful park-walk warmth with soft biscuit cream, rich caramel amber, and espresso text.',
     mode: 'light',
     themeColor: '#FAF4EB',
     fontSummary: 'Fraunces + Inter',
-    motionSummary: 'Tail-wag spring bounce',
-    swatches: ['#FAF4EB', '#C47429', '#4A3422', '#528A73'],
+    motionSummary: 'Warm spring bounce',
+    swatches: ['#FAF4EB', '#9E5412', '#3D6B4E', '#362417'],
     previewBg: 'linear-gradient(150deg, #F9E9CE 0%, #FBF5EC 55%, #E8F0E5 100%)',
-    previewSurface: 'rgba(255, 252, 246, 0.94)',
-    previewAccent: '#C47429',
-    ambientDefault: 'alpine',
+    previewSurface: '#FFFCF6',
+    previewAccent: '#9E5412',
+    ambientDefault: 'acoustic_guitar',
     spring: { stiffness: 340, damping: 22 },
-    logo: {
-      bgStart: '#4E331B', bgEnd: '#C47429', strokeStart: '#FFFDF7', strokeMid: '#FDECD1',
-      strokeEnd: '#FFD08A', dot: '#FFD166', glow: 'rgba(196,116,41,0.28)', border: 'rgba(255,255,255,0.24)',
+    tokens: {
+      bg: '#FAF4EB',
+      surface: '#FFFCF6',
+      surfaceAlt: '#F0E3CE',
+      text: '#362417',
+      textMuted: '#694F3B',
+      border: 'rgba(158, 84, 18, 0.14)',
+      primary: '#9E5412',
+      primaryEnd: '#A85914',
+      primaryForeground: '#FFFFFF',
+      danger: '#A63226',
+      accentHabits: '#336947',
+      accentTasks: '#9E5412',
+      accentFinance: '#915211',
+      accentWellness: '#2B6B76',
+      accentDiary: '#9E404E',
+      charts: ['#9E5412', '#336947', '#2B6B76', '#915211', '#9E404E'],
+      statusBar: '#FAF4EB',
+      navBg: '#FBF5EC',
     },
   },
   cats: {
     id: 'cats',
     name: 'Velvet Cats',
-    emoji: '🐱',
     category: 'animals',
-    tagline: 'Cozy Dusk & Ginger Peach',
-    description: 'Warm twilight rooftop retreat in deep velvet slate, ginger-peach warmth, and soft moonlit cream.',
+    tagline: 'Cozy Dusk & Peach',
+    description: 'Warm twilight rooftop retreat in deep velvet slate, ginger-peach warmth, and moonlit cream.',
     mode: 'dark',
-    themeColor: '#15121F',
+    themeColor: '#14111D',
     fontSummary: 'Fraunces + Inter',
     motionSummary: 'Quiet velvet glide',
-    swatches: ['#15121F', '#F09B6A', '#9E8FD6', '#F8EFE8'],
+    swatches: ['#14111D', '#F09B6A', '#B2A4ED', '#F8EFE8'],
     previewBg: 'linear-gradient(145deg, #272038 0%, #14111D 58%, #342126 100%)',
-    previewSurface: 'rgba(30, 26, 42, 0.88)',
+    previewSurface: '#1E1A2A',
     previewAccent: '#F09B6A',
-    ambientDefault: 'piano',
+    ambientDefault: 'purr_piano',
     spring: { stiffness: 280, damping: 26 },
-    logo: {
-      bgStart: '#231D33', bgEnd: '#9E5A3C', strokeStart: '#FFF8F2', strokeMid: '#FCE0CC',
-      strokeEnd: '#F2A374', dot: '#FFD1A9', glow: 'rgba(240,155,106,0.34)', border: 'rgba(255,214,186,0.22)',
+    tokens: {
+      bg: '#14111D',
+      surface: '#1D192A',
+      surfaceAlt: '#312A45',
+      text: '#F8EFE8',
+      textMuted: '#B8AAC4',
+      border: 'rgba(240, 155, 106, 0.16)',
+      primary: '#F09B6A',
+      primaryEnd: '#F6C28B',
+      primaryForeground: '#1A1426',
+      danger: '#FB7185',
+      accentHabits: '#72C4A8',
+      accentTasks: '#B2A4ED',
+      accentFinance: '#F09B6A',
+      accentWellness: '#7CC0E6',
+      accentDiary: '#EA8CA8',
+      charts: ['#F09B6A', '#B2A4ED', '#72C4A8', '#7CC0E6', '#EA8CA8'],
+      statusBar: '#14111D',
+      navBg: '#191524',
     },
   },
   animals: {
     id: 'animals',
     name: 'Savanna Wild',
-    emoji: '🦁',
     category: 'animals',
-    tagline: 'Warm Sand & Terracotta Dusk',
+    tagline: 'Sandstone & Terracotta',
     description: 'Golden-hour safari warmth pairing sunlit sandstone, sunset terracotta, and acacia olive.',
     mode: 'light',
     themeColor: '#F9F1E4',
     fontSummary: 'Fraunces + Inter',
     motionSummary: 'Grounded horizon glide',
-    swatches: ['#F9F1E4', '#C45830', '#4A6E48', '#3B2C20'],
+    swatches: ['#F9F1E4', '#A8421F', '#3A5E38', '#332519'],
     previewBg: 'linear-gradient(150deg, #F6DCC2 0%, #FAF2E5 55%, #E0E8D5 100%)',
-    previewSurface: 'rgba(255, 251, 244, 0.93)',
-    previewAccent: '#C45830',
-    ambientDefault: 'meadow',
+    previewSurface: '#FFFBF4',
+    previewAccent: '#A8421F',
+    ambientDefault: 'dusk_crickets',
     spring: { stiffness: 300, damping: 28 },
-    logo: {
-      bgStart: '#4F2D19', bgEnd: '#C45830', strokeStart: '#FFFBF2', strokeMid: '#FBE3C9',
-      strokeEnd: '#EFC07B', dot: '#F4B942', glow: 'rgba(196,88,48,0.28)', border: 'rgba(255,255,255,0.24)',
+    tokens: {
+      bg: '#F9F1E4',
+      surface: '#FFFBF4',
+      surfaceAlt: '#EDE0CA',
+      text: '#332519',
+      textMuted: '#634D3A',
+      border: 'rgba(168, 66, 31, 0.14)',
+      primary: '#A8421F',
+      primaryEnd: '#BA5826',
+      primaryForeground: '#FFFFFF',
+      danger: '#9E2A22',
+      accentHabits: '#3A5E38',
+      accentTasks: '#A8421F',
+      accentFinance: '#946212',
+      accentWellness: '#2A676C',
+      accentDiary: '#9B3F39',
+      charts: ['#A8421F', '#3A5E38', '#946212', '#2A676C', '#9B3F39'],
+      statusBar: '#F9F1E4',
+      navBg: '#FAF2E5',
     },
   },
   farm: {
     id: 'farm',
     name: 'Sunny Farm',
-    emoji: '🌾',
     category: 'animals',
     tagline: 'Wheat Gold & Barn Red',
-    description: 'Fresh countryside morning with golden hay cream, warm barn crimson, and rolling pasture green.',
+    description: 'Fresh countryside morning with golden hay cream, warm barn crimson, and pasture green.',
     mode: 'light',
     themeColor: '#FBF7ED',
     fontSummary: 'Fraunces + Inter',
     motionSummary: 'Relaxed meadow drift',
-    swatches: ['#FBF7ED', '#B84232', '#D49A32', '#477C46'],
+    swatches: ['#FBF7ED', '#A33325', '#3A6B39', '#2E2618'],
     previewBg: 'linear-gradient(150deg, #F9EBC4 0%, #FBF7EC 54%, #DCEBD4 100%)',
-    previewSurface: 'rgba(255, 253, 246, 0.94)',
-    previewAccent: '#B84232',
-    ambientDefault: 'meadow',
+    previewSurface: '#FFFDF6',
+    previewAccent: '#A33325',
+    ambientDefault: 'country_morning',
     spring: { stiffness: 290, damping: 26 },
-    logo: {
-      bgStart: '#63241B', bgEnd: '#B84232', strokeStart: '#FFFDF5', strokeMid: '#FAE6C3',
-      strokeEnd: '#EFC366', dot: '#F6C85F', glow: 'rgba(184,66,50,0.26)', border: 'rgba(255,255,255,0.22)',
+    tokens: {
+      bg: '#FBF7ED',
+      surface: '#FFFDF6',
+      surfaceAlt: '#F0E6CB',
+      text: '#2E2618',
+      textMuted: '#5F5239',
+      border: 'rgba(163, 51, 37, 0.13)',
+      primary: '#A33325',
+      primaryEnd: '#B84A27',
+      primaryForeground: '#FFFFFF',
+      danger: '#9E251E',
+      accentHabits: '#3A6B39',
+      accentTasks: '#A33325',
+      accentFinance: '#926111',
+      accentWellness: '#2A677A',
+      accentDiary: '#9B4250',
+      charts: ['#A33325', '#3A6B39', '#926111', '#2A677A', '#9B4250'],
+      statusBar: '#FBF7ED',
+      navBg: '#FBF7EC',
     },
   },
 
-  // ---------------- SPACE & HEROES ----------------
+  // ---------------- SPACE & HORIZON ----------------
   space: {
     id: 'space',
     name: 'Deep Space',
-    emoji: '🚀',
     category: 'cosmos',
-    tagline: 'Cosmic Void & Nebula Cyan',
+    tagline: 'Cosmic Void & Nebula',
     description: 'Infinite starfield canvas with ringed planetary horizon, nebula violet, and starlight cyan.',
     mode: 'dark',
     themeColor: '#04050B',
@@ -442,57 +699,103 @@ export const THEMES: Record<ThemeWorld, ThemeDefinition> = {
     motionSummary: 'Weightless orbital drift',
     swatches: ['#04050B', '#38BDF8', '#A78BFA', '#FCD34D'],
     previewBg: 'radial-gradient(ellipse at 70% 25%, #2D1B5E 0%, #090C1C 52%, #03040A 100%)',
-    previewSurface: 'rgba(13, 17, 34, 0.85)',
+    previewSurface: '#0D1122',
     previewAccent: '#38BDF8',
-    ambientDefault: 'brown',
+    ambientDefault: 'ambient_pad',
     spring: { stiffness: 250, damping: 28 },
-    logo: {
-      bgStart: '#0B102E', bgEnd: '#3A2D8F', strokeStart: '#FFFFFF', strokeMid: '#D8F3FF',
-      strokeEnd: '#38BDF8', dot: '#FCD34D', glow: 'rgba(56,189,248,0.42)', border: 'rgba(167,139,250,0.28)',
+    tokens: {
+      bg: '#04050B',
+      surface: '#0D1122',
+      surfaceAlt: '#192142',
+      text: '#F4F8FF',
+      textMuted: '#9CB0D4',
+      border: 'rgba(56, 189, 248, 0.17)',
+      primary: '#38BDF8',
+      primaryEnd: '#A78BFA',
+      primaryForeground: '#04050B',
+      danger: '#FB7185',
+      accentHabits: '#34D399',
+      accentTasks: '#A78BFA',
+      accentFinance: '#FCD34D',
+      accentWellness: '#38BDF8',
+      accentDiary: '#E879F9',
+      charts: ['#38BDF8', '#A78BFA', '#34D399', '#FCD34D', '#E879F9'],
+      statusBar: '#04050B',
+      navBg: '#080B18',
     },
   },
-  marvel: {
-    id: 'marvel',
-    name: 'Marvel Hero',
-    emoji: '⚡',
+  vanguard: {
+    id: 'vanguard',
+    name: 'Vanguard',
     category: 'cosmos',
-    tagline: 'Stark Crimson & Arc Cyan',
-    description: 'Inspired metallic tech-armor aesthetic pairing heroic crimson, arc-reactor cyan, and sharp bevels.',
+    tagline: 'Crimson Armor & Cobalt',
+    description: 'Original kinetic sentinel palette pairing bold crimson, cobalt pulse, and crisp machined edges.',
     mode: 'dark',
     themeColor: '#0C1018',
     fontSummary: 'Plus Jakarta + Mono',
-    motionSummary: 'Arc-reactor snap',
-    swatches: ['#0C1018', '#E62429', '#2BC4FF', '#F8FAFC'],
+    motionSummary: 'Kinetic pulse snap',
+    swatches: ['#0C1018', '#F2555A', '#38BDF8', '#F8FAFC'],
     previewBg: 'linear-gradient(135deg, #2D0E13 0%, #0D111A 52%, #0B253A 100%)',
-    previewSurface: 'rgba(18, 24, 36, 0.88)',
-    previewAccent: '#E62429',
-    ambientDefault: 'lofi',
+    previewSurface: '#121824',
+    previewAccent: '#F2555A',
+    ambientDefault: 'cinematic_pulse',
     spring: { stiffness: 500, damping: 30 },
-    logo: {
-      bgStart: '#7A1115', bgEnd: '#E62429', strokeStart: '#FFFFFF', strokeMid: '#E0F7FF',
-      strokeEnd: '#2BC4FF', dot: '#2BC4FF', glow: 'rgba(230,36,41,0.42)', border: 'rgba(43,196,255,0.3)',
+    tokens: {
+      bg: '#0C1018',
+      surface: '#121824',
+      surfaceAlt: '#222C42',
+      text: '#F8FAFC',
+      textMuted: '#9EB1CA',
+      border: 'rgba(56, 189, 248, 0.17)',
+      primary: '#F2555A',
+      primaryEnd: '#38BDF8',
+      primaryForeground: '#0C1018',
+      danger: '#FF6B6B',
+      accentHabits: '#38BDF8',
+      accentTasks: '#F2555A',
+      accentFinance: '#F5C542',
+      accentWellness: '#22D3EE',
+      accentDiary: '#FB7185',
+      charts: ['#F2555A', '#38BDF8', '#F5C542', '#22D3EE', '#FB7185'],
+      statusBar: '#0C1018',
+      navBg: '#0F141F',
     },
   },
-  dc: {
-    id: 'dc',
-    name: 'DC Gotham',
-    emoji: '🦇',
+  nocturne: {
+    id: 'nocturne',
+    name: 'Nocturne',
     category: 'cosmos',
-    tagline: 'Rainy Noir & Signal Gold',
-    description: 'Moody midnight skyline with rain-slicked charcoal glass, steel blue, and luminous signal gold.',
+    tagline: 'Midnight Noir & Gold',
+    description: 'Rain-slicked midnight skyline with charcoal glass, slate blue, and luminous beacon gold.',
     mode: 'dark',
     themeColor: '#090C11',
     fontSummary: 'Plus Jakarta + Mono',
     motionSummary: 'Stealth precision glide',
-    swatches: ['#090C11', '#F5C518', '#6482A0', '#E5E9F0'],
+    swatches: ['#090C11', '#F5C518', '#7AA4C4', '#EEF1F6'],
     previewBg: 'linear-gradient(145deg, #161C26 0%, #090C10 58%, #2E2710 100%)',
-    previewSurface: 'rgba(17, 21, 29, 0.9)',
+    previewSurface: '#11151D',
     previewAccent: '#F5C518',
-    ambientDefault: 'thunder',
+    ambientDefault: 'rainy_city_thunder',
     spring: { stiffness: 440, damping: 34 },
-    logo: {
-      bgStart: '#141923', bgEnd: '#333C4D', strokeStart: '#FFFFFF', strokeMid: '#FEF3C7',
-      strokeEnd: '#F5C518', dot: '#F5C518', glow: 'rgba(245,197,24,0.36)', border: 'rgba(245,197,24,0.3)',
+    tokens: {
+      bg: '#090C11',
+      surface: '#11151D',
+      surfaceAlt: '#1F2634',
+      text: '#EEF1F6',
+      textMuted: '#9BA8BD',
+      border: 'rgba(245, 197, 24, 0.17)',
+      primary: '#F5C518',
+      primaryEnd: '#FFD954',
+      primaryForeground: '#090C11',
+      danger: '#F87171',
+      accentHabits: '#70B5D6',
+      accentTasks: '#F5C518',
+      accentFinance: '#F5B018',
+      accentWellness: '#84A8C7',
+      accentDiary: '#E0B284',
+      charts: ['#F5C518', '#70B5D6', '#84A8C7', '#E0B284', '#F87171'],
+      statusBar: '#090C11',
+      navBg: '#0D1118',
     },
   },
 };
@@ -515,18 +818,24 @@ export const THEME_LIST: ThemeDefinition[] = [
   THEMES.animals,
   THEMES.farm,
   THEMES.space,
-  THEMES.marvel,
-  THEMES.dc,
+  THEMES.vanguard,
+  THEMES.nocturne,
 ];
 
+export function resolveThemeWorld(val: unknown): ThemeWorld | null {
+  if (typeof val !== 'string') return null;
+  const normalized = LEGACY_THEME_ALIASES[val] ?? val;
+  return normalized in THEMES ? (normalized as ThemeWorld) : null;
+}
+
 export function isValidThemeWorld(val: unknown): val is ThemeWorld {
-  return typeof val === 'string' && val in THEMES;
+  return resolveThemeWorld(val) !== null;
 }
 
 export function readThemeWorldFromPrefs(prefs: unknown): ThemeWorld | null {
   if (!prefs || typeof prefs !== 'object') return null;
   const raw = (prefs as Record<string, unknown>)[THEME_PREF_KEY];
-  return isValidThemeWorld(raw) ? raw : null;
+  return resolveThemeWorld(raw);
 }
 
 export function readAmbientFromPrefs(prefs: unknown): string | null {
@@ -558,7 +867,11 @@ export function withAmbientPref(
 export function getSavedThemeWorld(): ThemeWorld {
   try {
     const raw = localStorage.getItem(THEME_STORAGE_KEY);
-    if (isValidThemeWorld(raw)) return raw;
+    const resolved = resolveThemeWorld(raw);
+    if (resolved) {
+      if (raw !== resolved) localStorage.setItem(THEME_STORAGE_KEY, resolved);
+      return resolved;
+    }
   } catch {
     // ignore storage errors
   }
@@ -606,17 +919,32 @@ export const TIME_OF_DAY_LABEL: Record<TimeOfDay, string> = {
   night: 'Quiet night',
 };
 
-/** Applies `data-world`, `data-tod`, and Tailwind `.dark` class cohesively */
+/** Applies `data-world`, `data-tod`, Tailwind `.dark` class, and native Android status/nav bar color */
 export function applyThemeWorldToDom(world: ThemeWorld, tod: TimeOfDay = getTimeOfDay()) {
   if (typeof document === 'undefined') return;
+  const resolved = resolveThemeWorld(world) ?? 'observatory';
+  const theme = THEMES[resolved];
   const root = document.documentElement;
-  root.dataset.world = world;
+  root.dataset.world = resolved;
   root.dataset.tod = tod;
-  const isDark = THEMES[world].mode === 'dark';
+  root.dataset.mode = theme.mode;
+  // Clear pre-mount inline background so CSS transitions work smoothly across switches
+  root.style.backgroundColor = '';
+  const isDark = theme.mode === 'dark';
   root.classList.toggle('dark', isDark);
 
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {
-    metaTheme.setAttribute('content', THEMES[world].themeColor);
+    metaTheme.setAttribute('content', theme.tokens.statusBar);
   }
+
+  updateWebFaviconForTheme(resolved);
+  syncAndroidAppIconForTheme(resolved);
+
+  const native = (
+    window as unknown as {
+      MyDyncNative?: { setSystemBarColor?: (hex: string, isLight: boolean) => void };
+    }
+  ).MyDyncNative;
+  native?.setSystemBarColor?.(theme.tokens.statusBar, !isDark);
 }

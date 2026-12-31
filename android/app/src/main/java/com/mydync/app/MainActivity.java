@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -22,6 +23,7 @@ import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import org.json.JSONObject;
 
@@ -29,9 +31,11 @@ public class MainActivity extends BridgeActivity {
     private static final String CHANNEL_ID = "mydync_reminders";
     private static final String LIVE_CHANNEL_ID = "mydync_live_sessions";
     private static final int LIVE_NOTIF_ID = 9001;
+    private static final int TASKS_ONGOING_ID = 9002;
     private static final int REQ_POST_NOTIFICATIONS = 1001;
     private static final int REQ_CALENDAR = 1002;
     private static final int REQ_LOCATION = 1003;
+    private static final int REQ_SMS = 1004;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -49,18 +53,18 @@ public class MainActivity extends BridgeActivity {
         }
 
         // Apply status-bar / camera-cutout / navigation-bar insets strictly to the WebView wrapper
-        // so the splash screen transition and decor view are never blocked.
+        // and return CONSUMED so Chromium WebView does not apply env(safe-area-inset-*) a second time.
         try {
             if (this.bridge != null && this.bridge.getWebView() != null) {
                 WebView webView = this.bridge.getWebView();
                 View target = (webView.getParent() instanceof View) ? (View) webView.getParent() : webView;
-                target.setBackgroundColor(Color.parseColor("#09090B"));
+                target.setBackgroundColor(Color.parseColor("#07070A"));
                 ViewCompat.setOnApplyWindowInsetsListener(target, (view, windowInsets) -> {
                     Insets insets = windowInsets.getInsets(
                         WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
                     );
                     view.setPadding(insets.left, insets.top, insets.right, insets.bottom);
-                    return windowInsets;
+                    return WindowInsetsCompat.CONSUMED;
                 });
                 ViewCompat.requestApplyInsets(target);
             }
@@ -142,6 +146,19 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    private void requestSmsPermission() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECEIVE_SMS)
+            != PackageManager.PERMISSION_GRANTED
+            || ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS)
+            != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(
+                this,
+                new String[]{Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS},
+                REQ_SMS
+            );
+        }
+    }
+
     private void attachNativeBridge() {
         if (this.bridge == null || this.bridge.getWebView() == null) return;
         WebView webView = this.bridge.getWebView();
@@ -176,6 +193,121 @@ public class MainActivity extends BridgeActivity {
                 runOnUiThread(() -> {
                     try { MyDyncWidgetProvider.updateAll(MainActivity.this); } catch (Throwable ignored) {}
                 });
+            } catch (Throwable ignored) {}
+        }
+
+        @JavascriptInterface
+        public void updateWidgetSnapshot(String json) {
+            if (json == null || json.isEmpty()) return;
+            try {
+                getSharedPreferences(MyDyncWidgetProvider.PREFS_NAME, MODE_PRIVATE)
+                    .edit()
+                    .putString("snapshot_json", json)
+                    .apply();
+                runOnUiThread(() -> {
+                    try { MyDyncWidgetProvider.updateAll(MainActivity.this); } catch (Throwable ignored) {}
+                });
+            } catch (Throwable ignored) {}
+        }
+
+        @JavascriptInterface
+        public boolean getSmsPermissionStatus() {
+            try {
+                return ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECEIVE_SMS)
+                    == PackageManager.PERMISSION_GRANTED
+                    && ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.READ_SMS)
+                    == PackageManager.PERMISSION_GRANTED;
+            } catch (Throwable ignored) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void requestSmsPermission() {
+            runOnUiThread(MainActivity.this::requestSmsPermission);
+        }
+
+        @JavascriptInterface
+        public void setSmsDetectionEnabled(boolean enabled) {
+            try {
+                getSharedPreferences(SmsTransactionReceiver.PREFS_NAME, MODE_PRIVATE)
+                    .edit()
+                    .putBoolean(SmsTransactionReceiver.KEY_ENABLED, enabled)
+                    .apply();
+            } catch (Throwable ignored) {}
+        }
+
+        @JavascriptInterface
+        public String drainSmsSuggestions() {
+            try {
+                android.content.SharedPreferences prefs = getSharedPreferences(
+                    SmsTransactionReceiver.PREFS_NAME, MODE_PRIVATE
+                );
+                String raw = prefs.getString(SmsTransactionReceiver.KEY_QUEUE, "[]");
+                prefs.edit().putString(SmsTransactionReceiver.KEY_QUEUE, "[]").apply();
+                return raw != null ? raw : "[]";
+            } catch (Throwable ignored) {
+                return "[]";
+            }
+        }
+
+        @JavascriptInterface
+        public String scanRecentBankSms() {
+            try {
+                if (!getSmsPermissionStatus()) return "[]";
+                long cutoffMs = System.currentTimeMillis() - (30L * 24L * 60L * 60L * 1000L);
+                android.database.Cursor cursor = getContentResolver().query(
+                    Uri.parse("content://sms/inbox"),
+                    new String[]{"address", "body", "date"},
+                    "date >= ?",
+                    new String[]{String.valueOf(cutoffMs)},
+                    "date DESC"
+                );
+                if (cursor == null) return "[]";
+                org.json.JSONArray results = new org.json.JSONArray();
+                int scanned = 0;
+                try {
+                    while (cursor.moveToNext() && scanned < 200) {
+                        scanned++;
+                        String address = cursor.getString(0);
+                        String body = cursor.getString(1);
+                        long dateMs = cursor.getLong(2);
+                        // Parse strictly in RAM; never log or persist raw SMS text.
+                        JSONObject parsed = SmsTransactionReceiver.parseInMemory(body, address, dateMs);
+                        if (parsed != null) {
+                            results.put(parsed);
+                        }
+                    }
+                } finally {
+                    cursor.close();
+                }
+                return results.toString();
+            } catch (Throwable ignored) {
+                return "[]";
+            }
+        }
+
+        @JavascriptInterface
+        public void updateOngoingTasksNotification(String title, String body, boolean enabled) {
+            try {
+                NotificationManagerCompat mgr = NotificationManagerCompat.from(MainActivity.this);
+                if (!enabled || !canNotify()) {
+                    mgr.cancel(TASKS_ONGOING_ID);
+                    return;
+                }
+                // OnePlus 15R / OxygenOS lock-screen widget fallback: VISIBILITY_PRIVATE hides
+                // sensitive details and never includes money or diary text.
+                NotificationCompat.Builder builder = new NotificationCompat.Builder(MainActivity.this, CHANNEL_ID)
+                    .setSmallIcon(R.mipmap.ic_launcher)
+                    .setContentTitle(title != null ? title : "Today's Tasks")
+                    .setContentText(body != null ? body : "Tap to review your day")
+                    .setOngoing(true)
+                    .setOnlyAlertOnce(true)
+                    .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                    .setContentIntent(buildOpenIntent("/tasks", 30))
+                    .addAction(0, "Tasks", buildOpenIntent("/tasks", 31))
+                    .addAction(0, "+250ml Water", buildOpenIntent("/wellness?quick=water250", 32));
+                mgr.notify(TASKS_ONGOING_ID, builder.build());
             } catch (Throwable ignored) {}
         }
 
@@ -328,6 +460,63 @@ public class MainActivity extends BridgeActivity {
             try {
                 MyDyncReminderReceiver.cancelFocusAlarm(MainActivity.this);
             } catch (Throwable ignored) {}
+        }
+
+        @JavascriptInterface
+        public void setAppIcon(String iconKey) {
+            if (iconKey == null) return;
+            runOnUiThread(() -> {
+                try {
+                    PackageManager pm = getPackageManager();
+                    String pkg = getPackageName();
+                    String[][] aliases = new String[][]{
+                        {"default", pkg + ".MainActivity"},
+                        {"cars", pkg + ".IconCars"},
+                        {"sakura", pkg + ".IconSakura"},
+                        {"space", pkg + ".IconSpace"},
+                    };
+                    String target = "default";
+                    if ("cars".equals(iconKey) || "sakura".equals(iconKey) || "space".equals(iconKey)) {
+                        target = iconKey;
+                    }
+                    for (String[] entry : aliases) {
+                        int desired = entry[0].equals(target)
+                            ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                            : PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
+                        ComponentName cn = new ComponentName(pkg, entry[1]);
+                        if (pm.getComponentEnabledSetting(cn) != desired) {
+                            pm.setComponentEnabledSetting(cn, desired, PackageManager.DONT_KILL_APP);
+                        }
+                    }
+                } catch (Throwable ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public void setSystemBarColor(String hexColor, boolean isLight) {
+            if (hexColor == null || !hexColor.matches("^#[0-9a-fA-F]{6}$")) return;
+            runOnUiThread(() -> {
+                try {
+                    int color = Color.parseColor(hexColor);
+                    SystemBarStyle style = isLight
+                        ? SystemBarStyle.light(color, color)
+                        : SystemBarStyle.dark(color);
+                    EdgeToEdge.enable(MainActivity.this, style, style);
+                    WindowInsetsControllerCompat ctrl = new WindowInsetsControllerCompat(
+                        getWindow(),
+                        getWindow().getDecorView()
+                    );
+                    ctrl.setAppearanceLightStatusBars(isLight);
+                    ctrl.setAppearanceLightNavigationBars(isLight);
+                    getWindow().setStatusBarColor(color);
+                    getWindow().setNavigationBarColor(color);
+                    if (MainActivity.this.bridge != null && MainActivity.this.bridge.getWebView() != null) {
+                        WebView wv = MainActivity.this.bridge.getWebView();
+                        View target = (wv.getParent() instanceof View) ? (View) wv.getParent() : wv;
+                        target.setBackgroundColor(color);
+                    }
+                } catch (Throwable ignored) {}
+            });
         }
     }
 

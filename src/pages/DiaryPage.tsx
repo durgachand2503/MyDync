@@ -39,6 +39,7 @@ import {
 import type { DiaryEntry } from '@/types';
 import { Button, Card, Chip, Input, Label, Modal, Select } from '@/components/ui/primitives';
 import { RatingPicker } from '@/components/cards/CommonCards';
+import { confirmAction } from '@/components/ui/ConfirmDialog';
 
 const MOOD_EMOJIS = ['😞', '😕', '😐', '🙂', '😄'];
 const PROMPTS = [
@@ -353,6 +354,13 @@ export function DiaryPage() {
   };
 
   const handleRemoveVideo = async () => {
+    const ok = await confirmAction({
+      title: 'Remove attached vlog?',
+      description: 'This removes the YouTube link from today’s diary entry.',
+      confirmLabel: 'Remove',
+      variant: 'danger',
+    });
+    if (!ok) return;
     setVideoUrl('');
     setVideoModalOpen(false);
     if (editor) {
@@ -549,6 +557,11 @@ export function DiaryPage() {
 
           {/* Title */}
           <input
+            type="text"
+            autoComplete="on"
+            autoCorrect="on"
+            autoCapitalize="sentences"
+            spellCheck
             value={title}
             onChange={(e) => {
               const next = e.target.value;
@@ -556,7 +569,7 @@ export function DiaryPage() {
               if (editor) scheduleSave(next, editor.getJSON(), editor.getText(), mood, tags, videoUrl);
             }}
             placeholder="Entry title (optional)..."
-            className="w-full bg-transparent text-xl font-bold outline-none placeholder:text-[var(--text-muted)]"
+            className="w-full bg-transparent text-xl font-bold outline-none caret-[var(--accent-diary)] placeholder:text-[var(--text-muted)]"
           />
 
           {/* Daily prompt & reflection templates when empty */}
@@ -730,14 +743,14 @@ export function DiaryPage() {
                           {hasEntry && (
                             <span
                               className={`h-1.5 w-1.5 rounded-full ${
-                                selected ? 'bg-white' : 'bg-rose-400 shadow-[0_0_6px_rgba(244,63,94,0.85)]'
+                                selected ? 'bg-[var(--primary-foreground)]' : 'bg-[var(--accent-diary)] shadow-[0_0_6px_color-mix(in_srgb,var(--accent-diary)_70%,transparent)]'
                               }`}
                             />
                           )}
                           {hasVlog && (
                             <span
                               className={`h-1 w-1 rounded-full ${
-                                selected ? 'bg-white' : 'bg-[var(--primary)]'
+                                selected ? 'bg-[var(--primary-foreground)]' : 'bg-[var(--primary)]'
                               }`}
                             />
                           )}

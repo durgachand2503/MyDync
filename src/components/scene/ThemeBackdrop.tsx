@@ -30,16 +30,16 @@ export function ThemeBackdrop() {
         <ThemeCharacter world={themeWorld} size={136} />
       </div>
 
-      {/* Top-edge accent ribbon for racing / hero themes */}
-      {(themeWorld === 'f1' || themeWorld === 'marvel' || themeWorld === 'bikes') && (
+      {/* Top-edge accent ribbon for kinetic themes */}
+      {(themeWorld === 'f1' || themeWorld === 'vanguard' || themeWorld === 'bikes') && (
         <div
           className="absolute top-0 inset-x-0 h-[3px] opacity-85"
           style={{ backgroundImage: 'var(--grad-primary)' }}
         />
       )}
 
-      {/* Subtle golden spotlight beam for DC Gotham */}
-      {themeWorld === 'dc' && (
+      {/* Subtle golden horizon glow for Nocturne */}
+      {themeWorld === 'nocturne' && (
         <div
           className="absolute top-[-12%] left-1/2 -translate-x-1/2 w-[520px] h-[520px] rounded-full opacity-[0.08] blur-3xl"
           style={{ backgroundColor: '#F5C518' }}

@@ -21,6 +21,7 @@ import {
 import { useUserData } from '@/app/useUserData';
 import { isWithinQuietHours, type NotificationTopic } from '@/lib/notifications';
 import { useNotificationStore } from '@/store/notifications';
+import { confirmAction } from '@/components/ui/ConfirmDialog';
 import { cn } from '@/lib/utils';
 
 const TOPIC_META: Record<
@@ -55,7 +56,15 @@ export function NotificationCenter() {
     useNotificationStore();
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [panelTop, setPanelTop] = useState<number>(64);
   const containerRef = useRef<HTMLDivElement | null>(null);
+
+  const measureHeaderBottom = () => {
+    const hdr = document.getElementById('mydync-header');
+    if (hdr) {
+      setPanelTop(Math.round(hdr.getBoundingClientRect().bottom + 8));
+    }
+  };
 
   const quietActive = isWithinQuietHours(
     settings?.quiet_hours_start,
@@ -70,6 +79,8 @@ export function NotificationCenter() {
 
   useEffect(() => {
     if (!open) return;
+    measureHeaderBottom();
+    const onResize = () => measureHeaderBottom();
     const onOutside = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setOpen(false);
@@ -78,9 +89,13 @@ export function NotificationCenter() {
     const onEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
     };
+    window.addEventListener('resize', onResize);
+    window.addEventListener('scroll', onResize, { passive: true });
     document.addEventListener('mousedown', onOutside);
     document.addEventListener('keydown', onEsc);
     return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('scroll', onResize);
       document.removeEventListener('mousedown', onOutside);
       document.removeEventListener('keydown', onEsc);
     };
@@ -118,11 +133,12 @@ export function NotificationCenter() {
       <AnimatePresence>
         {open && (
           <motion.div
-            initial={{ opacity: 0, y: 8, scale: 0.98 }}
+            initial={{ opacity: 0, y: 6, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 6, scale: 0.98 }}
-            transition={{ duration: 0.16 }}
-            className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto top-[calc(68px+env(safe-area-inset-top))] sm:top-[calc(100%+10px)] sm:w-[360px] rounded-[24px] border border-[var(--border-strong)] bg-[var(--glass-strong)] backdrop-blur-2xl shadow-[var(--shadow-popover)] z-50 overflow-hidden"
+            exit={{ opacity: 0, y: 4, scale: 0.98 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            style={{ top: typeof window !== 'undefined' && window.innerWidth < 640 ? `${panelTop}px` : undefined }}
+            className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto sm:top-[calc(100%+26px)] sm:w-[360px] rounded-[22px] border border-[var(--border-strong)] bg-[var(--glass-strong)] backdrop-blur-2xl shadow-[var(--shadow-popover)] z-50 overflow-hidden"
           >
             {/* Header */}
             <div className="px-4 pt-4 pb-3 border-b border-[var(--border)] flex items-center justify-between gap-2">
@@ -149,7 +165,15 @@ export function NotificationCenter() {
                 {items.length > 0 && (
                   <button
                     type="button"
-                    onClick={clearAll}
+                    onClick={async () => {
+                      const ok = await confirmAction({
+                        title: 'Clear all notifications?',
+                        description: 'This removes every alert currently listed in your inbox.',
+                        confirmLabel: 'Clear all',
+                        variant: 'danger',
+                      });
+                      if (ok) clearAll();
+                    }}
                     title="Clear all"
                     aria-label="Clear all notifications"
                     className="p-1.5 rounded-full text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] cursor-pointer"

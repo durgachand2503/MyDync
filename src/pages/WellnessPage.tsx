@@ -27,6 +27,7 @@ import { formatWater } from '@/lib/utils';
 import { Button, Card, Chip, Input, Label, Modal } from '@/components/ui/primitives';
 import { ProgressRing } from '@/components/charts/ProgressRing';
 import { RatingPicker } from '@/components/cards/CommonCards';
+import { confirmAction } from '@/components/ui/ConfirmDialog';
 
 const MOOD_TAGS = ['calm', 'stressed', 'motivated', 'tired', 'anxious', 'happy', 'focused', 'grateful'];
 const MOOD_EMOJIS = ['😞', '😕', '😐', '🙂', '😄'];
@@ -316,7 +317,14 @@ export function WellnessPage() {
                   <button
                     type="button"
                     aria-label={`Delete sleep log for ${s.sleep_date}`}
-                    onClick={() => {
+                    onClick={async () => {
+                      const ok = await confirmAction({
+                        title: 'Delete sleep log?',
+                        description: `Remove your sleep entry for ${s.sleep_date}?`,
+                        confirmLabel: 'Delete',
+                        variant: 'danger',
+                      });
+                      if (!ok) return;
                       void softDeleteAndQueue('sleep_logs', s.id);
                       pushToast({ title: 'Sleep log removed' });
                     }}
@@ -395,7 +403,14 @@ export function WellnessPage() {
                         <button
                           type="button"
                           aria-label="Delete mood check-in"
-                          onClick={() => {
+                          onClick={async () => {
+                            const ok = await confirmAction({
+                              title: 'Delete mood check-in?',
+                              description: 'This removes the selected check-in from your Wellness history.',
+                              confirmLabel: 'Delete',
+                              variant: 'danger',
+                            });
+                            if (!ok) return;
                             void softDeleteAndQueue('mood_logs', m.id);
                             pushToast({ title: 'Check-in removed' });
                           }}

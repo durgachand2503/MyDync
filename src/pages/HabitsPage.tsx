@@ -62,6 +62,7 @@ import { dayOfWeekFromDateStr, shiftDateStr, todayLocal } from '@/lib/dates';
 import { uuid } from '@/lib/utils';
 import type { Habit, HabitLog, HabitRoutine, HabitScheduleType, HabitType } from '@/types';
 import { Button, Card, Chip, Input, Label, Modal, Select, Textarea } from '@/components/ui/primitives';
+import { confirmAction } from '@/components/ui/ConfirmDialog';
 import { EmptyState, StreakBadge } from '@/components/cards/CommonCards';
 import { ProgressRing } from '@/components/charts/ProgressRing';
 
@@ -753,6 +754,13 @@ export function HabitsPage() {
   };
 
   const handleDelete = async (habit: Habit) => {
+    const ok = await confirmAction({
+      title: 'Delete habit?',
+      description: `"${habit.name}" and its streak view will be removed. You can undo right after.`,
+      confirmLabel: 'Delete habit',
+      variant: 'danger',
+    });
+    if (!ok) return;
     await softDeleteAndQueue('habits', habit.id);
     pushToast({
       title: `Deleted "${habit.name}"`,

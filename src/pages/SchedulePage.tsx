@@ -37,6 +37,7 @@ import {
 } from '@/lib/dates';
 import type { Task } from '@/types';
 import { Button, Card, Input, Label, Modal, Select, Textarea } from '@/components/ui/primitives';
+import { confirmAction } from '@/components/ui/ConfirmDialog';
 import { cn } from '@/lib/utils';
 
 const START_HOUR = 5; // 5 AM
@@ -772,7 +773,17 @@ export function SchedulePage({ embedded = false }: { embedded?: boolean }) {
                       </button>
                       <button
                         type="button"
-                        onClick={() => deleteBlock(block.id)}
+                        onClick={async () => {
+                          const ok = await confirmAction({
+                            title: 'Delete time block?',
+                            description: `Remove "${block.title}" from your daily schedule?`,
+                            confirmLabel: 'Delete',
+                            variant: 'danger',
+                          });
+                          if (!ok) return;
+                          deleteBlock(block.id);
+                          pushToast({ title: 'Block deleted' });
+                        }}
                         aria-label={`Delete ${block.title}`}
                         className="hidden sm:inline-flex p-1.5 rounded-full text-[var(--text-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] cursor-pointer"
                       >
@@ -1069,7 +1080,14 @@ export function SchedulePage({ embedded = false }: { embedded?: boolean }) {
                   type="button"
                   variant="danger"
                   size="sm"
-                  onClick={() => {
+                  onClick={async () => {
+                    const ok = await confirmAction({
+                      title: 'Delete time block?',
+                      description: `Remove "${editing.title}" from your daily schedule?`,
+                      confirmLabel: 'Delete',
+                      variant: 'danger',
+                    });
+                    if (!ok) return;
                     deleteBlock(editing.id);
                     setModalOpen(false);
                     pushToast({ title: 'Block deleted' });

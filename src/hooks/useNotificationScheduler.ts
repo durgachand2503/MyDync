@@ -11,6 +11,8 @@ import {
 } from '@/lib/notifications';
 import { useUIStore } from '@/store';
 import { useNotificationStore } from '@/store/notifications';
+import { useCalendarExtrasStore } from '@/store/calendarExtras';
+import { evaluateBirthdayReminders, todayInTimezone } from '@/lib/birthdays';
 
 /**
  * Offline-first notification evaluator & native Android AlarmManager sync.
@@ -113,6 +115,33 @@ export function useNotificationScheduler() {
         void showLocalNotification(rem.title, rem.body, {
           tag: rem.dedupeKey,
           route: rem.route,
+        });
+      }
+
+      // Evaluate timezone-safe Birthday reminders (7d, 1d, 0d + Feb 29 + year rollover + dedupe)
+      const tz = d.profile?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+      const todayInTz = todayInTimezone(tz, now);
+      const bdayHits = evaluateBirthdayReminders(
+        useCalendarExtrasStore.getState().birthdays,
+        todayInTz,
+      );
+      for (const hit of bdayHits) {
+        const added = store.addNotification({
+          dedupeKey: hit.dedupeKey,
+          topic: 'system',
+          title: hit.title,
+          body: hit.body,
+          route: '/calendar?open=birthdays',
+        });
+        if (!added) continue;
+        triggeredAny = true;
+        useUIStore.getState().pushToast({
+          title: hit.title,
+          description: hit.body,
+        });
+        void showLocalNotification(hit.title, hit.body, {
+          tag: hit.dedupeKey,
+          route: '/calendar?open=birthdays',
         });
       }
 

@@ -10,6 +10,7 @@ function escapeIcs(text: string): string {
     .replaceAll(';', '\\;')
     .replaceAll(',', '\\,')
     .replaceAll('\r\n', '\\n')
+    .replaceAll('\r', '')
     .replaceAll('\n', '\\n');
 }
 
@@ -33,7 +34,7 @@ Deno.serve(async (req) => {
 
   const url = new URL(req.url);
   const token = url.searchParams.get('token')?.trim();
-  if (!token || token.length < 16) {
+  if (!token || !/^[a-f0-9]{48}$/i.test(token)) {
     return new Response('Invalid feed token', { status: 400 });
   }
 

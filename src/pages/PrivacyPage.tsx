@@ -4,7 +4,7 @@ import { Card } from '@/components/ui/primitives';
 
 export function PrivacyPage() {
   return (
-    <div className="min-h-dvh bg-[var(--bg)] text-[var(--text)] px-4 py-10">
+    <div className="min-h-svh bg-[var(--bg)] text-[var(--text)] px-4 py-10">
       <div className="max-w-[720px] mx-auto space-y-6">
         <Link
           to="/"
@@ -69,10 +69,54 @@ export function PrivacyPage() {
           </section>
 
           <section className="space-y-1.5">
-            <h2 className="text-base font-semibold text-[var(--text)]">6. Export & deletion</h2>
+            <h2 className="text-base font-semibold text-[var(--text)]">6. Export &amp; deletion</h2>
             <p>
               You can export all of your data as JSON (or CSV for finance) and permanently delete
               your account and all associated server and local data anytime from Settings.
+            </p>
+          </section>
+
+          <section className="space-y-1.5">
+            <h2 className="text-base font-semibold text-[var(--text)]">7. Cookies &amp; functional storage</h2>
+            <p>
+              MyDync uses no advertising cookies or third-party analytics trackers. We only use
+              essential browser storage (<code>localStorage</code>, <code>sessionStorage</code>,
+              and <code>IndexedDB</code>) to remember your theme, session, offline queue, birthday
+              reminders, and dismissed greetings.
+            </p>
+          </section>
+
+          <section className="space-y-1.5">
+            <h2 className="text-base font-semibold text-[var(--text)]">8. On-device SMS detection &amp; widgets</h2>
+            <p>
+              SMS transaction detection (optional, Android) and SMS paste/Shortcuts import
+              (iPhone &amp; Web) run strictly on your device in memory. Raw SMS message bodies are{' '}
+              <strong>never logged, stored, or uploaded</strong> to any server. OTPs, verification
+              codes, PIN alerts, failed payments, balance-only alerts, and personal messages are
+              ignored immediately. Only extracted transaction fields (amount, type, merchant, date,
+              and reference number) are queued locally for your explicit review (Add, Edit, or
+              Ignore) — nothing is ever added automatically. Lock-screen widgets and ongoing task
+              notifications strictly hide money amounts and private diary content.
+            </p>
+          </section>
+
+          <section className="space-y-1.5">
+            <h2 className="text-base font-semibold text-[var(--text)]">9. Contact &amp; data requests</h2>
+            <p>
+              For privacy inquiries, data access, or deletion assistance, reach out via{' '}
+              <a
+                href="https://github.com/durgachand2503/MyDync"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[var(--primary)] hover:underline"
+              >
+                github.com/durgachand2503/MyDync
+              </a>{' '}
+              (add a dedicated support email before public launch). Read our{' '}
+              <Link to="/terms" className="text-[var(--primary)] hover:underline">
+                Terms of Service
+              </Link>
+              .
             </p>
           </section>
         </Card>

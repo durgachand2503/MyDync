@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDown,
@@ -29,6 +29,7 @@ import {
 import { GlassTooltip } from '@/components/charts/GlassTooltip';
 import { useAuth } from '@/app/AuthContext';
 import { useUserData } from '@/app/useUserData';
+import { db } from '@/db';
 import {
   addSavingsGoal,
   addTransaction,
@@ -53,6 +54,9 @@ import { currentMonthStr, diffDays, todayLocal } from '@/lib/dates';
 import { downloadTextFile, formatMoney, parseMajorToMinor } from '@/lib/utils';
 import type { SavingsGoal, Transaction, TransactionType } from '@/types';
 import { Button, Card, Input, Label, Modal, Select } from '@/components/ui/primitives';
+import { confirmAction } from '@/components/ui/ConfirmDialog';
+import { SmsTransactionsCard } from '@/components/finance/SmsTransactionsCard';
+import { useSmsTransactionsStore } from '@/store/smsTransactions';
 
 function shiftMonthStr(monthStr: string, delta: number): string {
   const [y, m] = monthStr.split('-').map(Number);
@@ -80,13 +84,56 @@ export function FinancePage() {
   const { profile, categories, transactions, budgets, budgetItems, savingsGoals } = useUserData();
   const { pushToast } = useUIStore();
   const {
-    incomes,
+    incomes: legacyIncomes,
     billFrequencies,
     txBillFrequencies,
-    addIncome,
-    deleteIncome,
+    clearIncomes,
     setBillFrequency,
   } = useFinanceExtrasStore();
+
+  // One-time non-destructive migration: move any localStorage-only income entries
+  // into Dexie `transactions` (type: 'income') using their stable client UUID so
+  // they persist across reloads, devices, backups, and guest->account sign-in.
+  useEffect(() => {
+    if (!userId || legacyIncomes.length === 0) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        // Keep an untouched safety backup in localStorage
+        const existingBackup = localStorage.getItem('mydync-income-ledger-backup');
+        if (!existingBackup) {
+          localStorage.setItem('mydync-income-ledger-backup', JSON.stringify(legacyIncomes));
+        }
+        for (const inc of legacyIncomes) {
+          const exists = await db.transactions.get(inc.id);
+          if (exists) continue;
+          const label = inc.note?.trim()
+            ? `${inc.source} — ${inc.note.trim()}`
+            : inc.source;
+          await putAndQueue('transactions', {
+            id: inc.id,
+            user_id: userId,
+            type: 'income',
+            amount_minor: inc.amount_minor,
+            category_id: null,
+            goal_id: null,
+            occurred_on: inc.occurred_on,
+            note: label,
+            recurring_rule_id: null,
+            created_at: inc.created_at || new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+            deleted_at: null,
+          });
+        }
+        if (!cancelled) clearIncomes();
+      } catch {
+        // Leave legacy entries intact so nothing is ever lost
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, legacyIncomes, clearIncomes]);
 
   const [incomeOpen, setIncomeOpen] = useState(false);
   const [incSource, setIncSource] = useState('');
@@ -121,6 +168,8 @@ export function FinancePage() {
   const [occurredOn, setOccurredOn] = useState(today);
   const [note, setNote] = useState('');
   const [billFreq, setBillFreq] = useState<BillFrequency>('monthly');
+  const [editingSuggestionId, setEditingSuggestionId] = useState<string | null>(null);
+  const markSmsAdded = useSmsTransactionsStore((s) => s.markAdded);
 
   // Goal / budget form state
   const [goalName, setGoalName] = useState('');
@@ -293,8 +342,8 @@ export function FinancePage() {
   }, [transactions, categories, billFrequencies]);
 
   const cashFlow = useMemo(() => {
-    const monthIncomes = incomes
-      .filter((i) => i.occurred_on.startsWith(selectedMonth))
+    const monthIncomes = transactions
+      .filter((t) => t.type === 'income' && t.occurred_on.startsWith(selectedMonth))
       .sort((a, b) => b.occurred_on.localeCompare(a.occurred_on));
     const totalIncomeMinor = monthIncomes.reduce((a, b) => a + b.amount_minor, 0);
     const netMinor = totalIncomeMinor - summary.spent;
@@ -307,23 +356,30 @@ export function FinancePage() {
       { label: 'Saved', value: summary.saved / unitDiv, fill: '#6366F1' },
     ];
     return { monthIncomes, totalIncomeMinor, netMinor, trueSavingsRatePct, bars };
-  }, [incomes, selectedMonth, summary.spent, summary.saved, currency]);
+  }, [transactions, selectedMonth, summary.spent, summary.saved, currency]);
 
-  const handleAddIncome = (e: React.FormEvent) => {
+  const handleAddIncome = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!userId) return;
     const minor = parseMajorToMinor(incAmount, currency);
     if (!incSource.trim() || minor <= 0) return;
-    addIncome({
-      source: incSource.trim(),
+    const combinedNote = incNote.trim()
+      ? `${incSource.trim()} — ${incNote.trim()}`
+      : incSource.trim();
+    await addTransaction(userId, {
+      type: 'income',
       amount_minor: minor,
+      category_id: null,
+      goal_id: null,
       occurred_on: incDate || today,
-      note: incNote.trim(),
+      note: combinedNote,
+      recurring_rule_id: null,
     });
     setIncSource('');
     setIncAmount('');
     setIncNote('');
     setIncomeOpen(false);
-    pushToast({ title: 'Income logged', variant: 'success' });
+    pushToast({ title: 'Income logged & queued for sync', variant: 'success' });
   };
 
   const visibleTxs = useMemo(() => {
@@ -435,7 +491,7 @@ export function FinancePage() {
         ...editingTx,
         type: txType,
         amount_minor: minor,
-        category_id: catId || null,
+        category_id: txType === 'income' ? null : catId || null,
         goal_id: txType === 'savings' && goalId ? goalId : null,
         occurred_on: occurredOn,
         note: note.trim(),
@@ -443,12 +499,15 @@ export function FinancePage() {
       if (isBill && note.trim()) {
         setBillFrequency(note.trim(), billFreq, editingTx.id);
       }
-      pushToast({ title: 'Transaction updated', variant: 'success' });
+      pushToast({
+        title: txType === 'income' ? 'Income updated' : 'Transaction updated',
+        variant: 'success',
+      });
     } else {
       const created = await addTransaction(userId, {
         type: txType,
         amount_minor: minor,
-        category_id: catId || null,
+        category_id: txType === 'income' ? null : catId || null,
         goal_id: txType === 'savings' && goalId ? goalId : null,
         occurred_on: occurredOn,
         note: note.trim(),
@@ -457,7 +516,19 @@ export function FinancePage() {
       if (isBill && note.trim()) {
         setBillFrequency(note.trim(), billFreq, created.id);
       }
-      pushToast({ title: txType === 'savings' ? 'Deposit saved' : 'Expense logged', variant: 'success' });
+      if (editingSuggestionId) {
+        markSmsAdded(editingSuggestionId);
+        setEditingSuggestionId(null);
+      }
+      pushToast({
+        title:
+          txType === 'income'
+            ? 'Income logged & queued for sync'
+            : txType === 'savings'
+              ? 'Deposit saved'
+              : 'Expense logged',
+        variant: 'success',
+      });
     }
 
     setEditingTx(null);
@@ -812,13 +883,32 @@ export function FinancePage() {
         </Card>
       )}
 
-      {/* Income & Monthly Cash Flow (zero Supabase schema conflict) */}
+      {/* On-Device SMS Transaction Detection (Android + iPhone Paste/Shortcuts) */}
+      <SmsTransactionsCard
+        userId={userId}
+        currency={currency}
+        categories={categories}
+        onEditSuggestion={(preset) => {
+          setEditingTx(null);
+          setEditingSuggestionId(preset.suggestionId);
+          setTxType(preset.type);
+          setAmount(currency === 'JPY' ? String(preset.amountMinor) : String(preset.amountMinor / 100));
+          setCatId(preset.categoryId);
+          setGoalId('');
+          setOccurredOn(preset.occurredOn);
+          setNote(preset.note);
+          setBillFreq('monthly');
+          setTxOpen(true);
+        }}
+      />
+
+      {/* Income & Monthly Cash Flow (synced via Dexie + Supabase transactions) */}
       <Card className="p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold">Income & Cash Flow</h2>
             <p className="text-xs text-[var(--text-muted)]">
-              Track salary, freelance, or allowance locally to see your true net cash flow.
+              Saved safely to your offline database and synced across your devices.
             </p>
           </div>
           <Button
@@ -835,17 +925,17 @@ export function FinancePage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-4 items-center">
           <div className="space-y-3">
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               <div className="rounded-[14px] border border-[var(--border)] bg-[var(--surface-alt)]/45 p-3">
                 <p className="text-[10px] font-semibold uppercase text-[var(--text-muted)]">Income</p>
-                <p className="font-display text-base sm:text-lg font-bold font-num text-[var(--accent-habits)] mt-0.5 truncate">
+                <p className="font-display text-sm sm:text-lg font-bold font-num text-[var(--accent-habits)] mt-0.5 tabular-nums whitespace-nowrap">
                   {formatMoney(cashFlow.totalIncomeMinor, currency)}
                 </p>
               </div>
               <div className="rounded-[14px] border border-[var(--border)] bg-[var(--surface-alt)]/45 p-3">
                 <p className="text-[10px] font-semibold uppercase text-[var(--text-muted)]">Net flow</p>
                 <p
-                  className="font-display text-base sm:text-lg font-bold font-num mt-0.5 truncate"
+                  className="font-display text-sm sm:text-lg font-bold font-num mt-0.5 tabular-nums whitespace-nowrap"
                   style={{
                     color: cashFlow.netMinor < 0 ? 'var(--danger)' : 'var(--text)',
                   }}
@@ -853,9 +943,9 @@ export function FinancePage() {
                   {formatMoney(cashFlow.netMinor, currency)}
                 </p>
               </div>
-              <div className="rounded-[14px] border border-[var(--border)] bg-[var(--surface-alt)]/45 p-3">
+              <div className="col-span-2 sm:col-span-1 rounded-[14px] border border-[var(--border)] bg-[var(--surface-alt)]/45 px-3 py-2.5 sm:p-3 flex items-center justify-between sm:block">
                 <p className="text-[10px] font-semibold uppercase text-[var(--text-muted)]">Net rate</p>
-                <p className="font-display text-base sm:text-lg font-bold font-num mt-0.5">
+                <p className="font-display text-sm sm:text-lg font-bold font-num sm:mt-0.5 tabular-nums">
                   {cashFlow.trueSavingsRatePct !== null ? `${cashFlow.trueSavingsRatePct}%` : '—'}
                 </p>
               </div>
@@ -869,17 +959,40 @@ export function FinancePage() {
                     className="flex items-center justify-between gap-2 rounded-[12px] border border-[var(--border)] px-3 py-2 text-xs"
                   >
                     <div className="min-w-0">
-                      <span className="font-semibold">{inc.source}</span>
+                      <span className="font-semibold">{inc.note || 'Income'}</span>
                       <span className="text-[var(--text-muted)] ml-2 font-num">{inc.occurred_on}</span>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="font-bold font-num text-[var(--accent-habits)]">
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="font-bold font-num text-[var(--accent-habits)] mr-1">
                         +{formatMoney(inc.amount_minor, currency)}
                       </span>
                       <button
                         type="button"
-                        aria-label={`Delete income ${inc.source}`}
-                        onClick={() => deleteIncome(inc.id)}
+                        aria-label={`Edit income ${inc.note || 'entry'}`}
+                        onClick={() => openEditTxModal(inc)}
+                        className="p-1 text-[var(--text-muted)] hover:text-[var(--primary)] cursor-pointer"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete income ${inc.note || 'entry'}`}
+                        onClick={async () => {
+                          const ok = await confirmAction({
+                            title: 'Delete income entry?',
+                            description: `Remove "${inc.note || 'Income'}" (${formatMoney(inc.amount_minor, currency)})?`,
+                            confirmLabel: 'Delete',
+                            variant: 'danger',
+                          });
+                          if (ok) {
+                            await softDeleteAndQueue('transactions', inc.id);
+                            pushToast({
+                              title: 'Income entry deleted',
+                              undoLabel: 'Undo',
+                              onUndo: () => void restoreSoftDeleted('transactions', inc.id),
+                            });
+                          }
+                        }}
                         className="p-1 text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -1034,7 +1147,14 @@ export function FinancePage() {
                       <button
                         type="button"
                         aria-label={`Delete goal ${goal.name}`}
-                        onClick={() => {
+                        onClick={async () => {
+                          const ok = await confirmAction({
+                            title: 'Delete savings goal?',
+                            description: `"${goal.name}" will be removed. Linked transactions remain safe.`,
+                            confirmLabel: 'Delete goal',
+                            variant: 'danger',
+                          });
+                          if (!ok) return;
                           void softDeleteAndQueue('savings_goals', goal.id);
                           pushToast({
                             title: `Deleted goal "${goal.name}"`,
@@ -1090,6 +1210,7 @@ export function FinancePage() {
               <option value="all">All types</option>
               <option value="expense">Expenses</option>
               <option value="savings">Savings</option>
+              <option value="income">Income</option>
             </Select>
             <Select
               aria-label="Filter by category"
@@ -1154,7 +1275,14 @@ export function FinancePage() {
                 <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface-alt)]/30 divide-y divide-[var(--border)] overflow-hidden">
                   {items.map((tx) => {
                     const cat = categories.find((c) => c.id === tx.category_id);
-                    const iconColor = cat?.color ?? (tx.type === 'savings' ? '#10B981' : '#F59E0B');
+                    const isPositive = tx.type === 'savings' || tx.type === 'income';
+                    const iconColor =
+                      cat?.color ??
+                      (tx.type === 'income'
+                        ? '#10B981'
+                        : tx.type === 'savings'
+                          ? '#6366F1'
+                          : '#F59E0B');
                     return (
                       <div key={tx.id} className="flex items-center gap-3 px-3.5 py-2.5 hover:bg-[var(--surface-alt)]/60 transition-colors">
                         <span
@@ -1172,17 +1300,27 @@ export function FinancePage() {
                         </span>
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-semibold truncate">
-                            {cat?.name ?? (tx.type === 'savings' ? 'Savings' : 'Expense')}
+                            {cat?.name ??
+                              (tx.type === 'income'
+                                ? 'Income'
+                                : tx.type === 'savings'
+                                  ? 'Savings'
+                                  : 'Expense')}
                           </p>
                           <p className="text-xs text-[var(--text-muted)] truncate">
-                            {tx.note || (tx.type === 'savings' ? 'Savings deposit' : 'Expense')}
+                            {tx.note ||
+                              (tx.type === 'income'
+                                ? 'Income entry'
+                                : tx.type === 'savings'
+                                  ? 'Savings deposit'
+                                  : 'Expense')}
                           </p>
                         </div>
                         <span
                           className="font-display text-sm font-bold tabular-nums whitespace-nowrap"
-                          style={{ color: tx.type === 'savings' ? 'var(--accent-habits)' : 'var(--text)' }}
+                          style={{ color: isPositive ? 'var(--accent-habits)' : 'var(--text)' }}
                         >
-                          {tx.type === 'savings' ? '+' : '−'}
+                          {isPositive ? '+' : '−'}
                           {formatMoney(tx.amount_minor, currency)}
                         </span>
                         <div className="flex items-center gap-0.5 shrink-0">
@@ -1197,7 +1335,14 @@ export function FinancePage() {
                           <button
                             type="button"
                             aria-label="Delete transaction"
-                            onClick={() => {
+                            onClick={async () => {
+                              const ok = await confirmAction({
+                                title: 'Delete transaction?',
+                                description: `Remove this ${formatMoney(tx.amount_minor, currency)} ${tx.type} entry${tx.note ? ` ("${tx.note}")` : ''}?`,
+                                confirmLabel: 'Delete',
+                                variant: 'danger',
+                              });
+                              if (!ok) return;
                               void softDeleteAndQueue('transactions', tx.id);
                               pushToast({
                                 title: 'Transaction deleted',
@@ -1244,12 +1389,18 @@ export function FinancePage() {
                 onChange={(e) => {
                   const next = e.target.value as TransactionType;
                   setTxType(next);
-                  const first = categories.find((c) => c.kind === next);
-                  setCatId(first?.id ?? '');
+                  if (next === 'income') {
+                    setCatId('');
+                    setGoalId('');
+                  } else {
+                    const first = categories.find((c) => c.kind === next);
+                    setCatId(first?.id ?? '');
+                  }
                 }}
               >
                 <option value="expense">Expense</option>
                 <option value="savings">Savings deposit</option>
+                <option value="income">Income</option>
               </Select>
             </div>
             <div>
@@ -1262,16 +1413,18 @@ export function FinancePage() {
               />
             </div>
           </div>
-          <div>
-            <Label htmlFor="fin-cat">Category</Label>
-            <Select id="fin-cat" value={catId} onChange={(e) => setCatId(e.target.value)}>
-              {categories
-                .filter((c) => c.kind === txType)
-                .map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-            </Select>
-          </div>
+          {txType !== 'income' && (
+            <div>
+              <Label htmlFor="fin-cat">Category</Label>
+              <Select id="fin-cat" value={catId} onChange={(e) => setCatId(e.target.value)}>
+                {categories
+                  .filter((c) => c.kind === txType)
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+              </Select>
+            </div>
+          )}
           {txType === 'expense' &&
             isBillCategoryName(categories.find((c) => c.id === catId)?.name) && (
               <div>

@@ -52,6 +52,7 @@ const APPEND_ONLY_TABLES = new Set<SyncTableName>([
 /**
  * Pure LWW merge rule exported for Vitest unit tests (Spec Section 8 & 15).
  * Returns the winning row between local and server versions.
+ * CRITICAL INVARIANT: never overwrite or delete an un-pushed local mutation during pull.
  */
 export function mergeServerRow<T extends SyncMetadata>(params: {
   table: SyncTableName;
@@ -62,14 +63,14 @@ export function mergeServerRow<T extends SyncMetadata>(params: {
   const { table, local, server, hasPendingOutbox } = params;
   if (!local) return { winner: 'server', row: server };
 
-  // Append-only logs cannot conflict; keep canonical server row.
-  if (APPEND_ONLY_TABLES.has(table)) {
-    return { winner: 'server', row: server };
-  }
-
-  // Never overwrite an un-pushed local mutation during pull.
+  // ALWAYS protect un-pushed local mutations across EVERY table (including transactions!).
   if (hasPendingOutbox) {
     return { winner: 'local', row: local };
+  }
+
+  // Append-only logs with NO pending local changes keep the canonical server row.
+  if (APPEND_ONLY_TABLES.has(table)) {
+    return { winner: 'server', row: server };
   }
 
   const localTs = new Date(local.updated_at).getTime();
@@ -78,6 +79,34 @@ export function mergeServerRow<T extends SyncMetadata>(params: {
     return { winner: 'server', row: server };
   }
   return { winner: 'local', row: local };
+}
+
+function withTimeout<T>(promise: PromiseLike<T>, ms = 20000, label = 'Sync request'): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      reject(new Error(`${label} timed out after ${Math.round(ms / 1000)}s`));
+    }, ms);
+    Promise.resolve(promise).then(
+      (val) => {
+        window.clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        window.clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
+function formatPushError(table: SyncTableName, rawMessage: string): string {
+  if (table === 'transactions' && /transactions_type_check|violates check constraint/i.test(rawMessage)) {
+    return 'Apply migration 20261231000003 on Supabase to sync income entries (saved safely on this device).';
+  }
+  if (table === 'transactions' && /transactions_category_id_fkey|foreign key constraint/i.test(rawMessage)) {
+    return 'Waiting for expense category to sync before uploading this transaction (saved safely on this device).';
+  }
+  return `${table}: ${rawMessage}`;
 }
 
 function getTable(name: SyncTableName): Table<SyncMetadata, string> {
@@ -118,6 +147,7 @@ function prepareUpsertPayload(
 async function dedupeLocalNaturalKey(
   table: SyncTableName,
   canonical: SyncMetadata,
+  pendingIds?: Set<string>,
 ): Promise<void> {
   const tbl = getTable(table);
   const r = canonical as unknown as Record<string, unknown>;
@@ -170,8 +200,13 @@ async function dedupeLocalNaturalKey(
       break;
   }
 
-  if (dupes.length > 0) {
-    await tbl.bulkDelete(dupes);
+  // Never delete a local row that still has an un-pushed outbox mutation
+  const safeDupes = pendingIds
+    ? dupes.filter((id) => !pendingIds.has(`${table}:${id}`))
+    : dupes;
+
+  if (safeDupes.length > 0) {
+    await tbl.bulkDelete(safeDupes);
   }
 }
 
@@ -262,8 +297,11 @@ export async function runSyncNow(
     pulled = pullRes.pulled;
     errors.push(...pullRes.errors);
 
-    // 4. Purge old soft deletes locally
+    // 4. Purge old soft deletes locally (never touches rows still queued in outbox)
     await purgeOldSoftDeletes();
+
+    const remainingOutbox = await db.outbox.count();
+    ui.setPendingOutboxCount(remainingOutbox);
 
     if (errors.length > 0) {
       ui.setSyncStatus('error');
@@ -279,7 +317,7 @@ export async function runSyncNow(
     return { ok: true, pushed, pulled, error: null };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Unknown sync error';
-    console.warn('Sync error:', msg);
+    if (import.meta.env.DEV) console.warn('Sync error:', msg);
     ui.setSyncStatus('error');
     ui.setLastSyncError(msg);
     scheduleRetry(userId);
@@ -305,25 +343,50 @@ async function clearPullCursors(): Promise<void> {
 async function reconcileAllLocalRows(userId: string): Promise<boolean> {
   if (!supabase) return false;
   let allOk = true;
+  const pendingOutbox = await db.outbox.toArray();
+  const pendingIds = new Set(pendingOutbox.map((e) => `${e.table}:${e.row_id}`));
 
   for (const table of SYNC_TABLES) {
     const rows = await getTable(table).where('user_id').equals(userId).toArray();
     if (rows.length === 0) continue;
 
-    // Fetch existing server IDs for append-only tables so we don't duplicate or stomp
+    // Never overwrite pending outbox edits during bulk reconcile
+    const safeRows = rows.filter((r) => !pendingIds.has(`${table}:${r.id}`));
+    if (safeRows.length === 0) continue;
+
     const conflictTarget = NATURAL_CONFLICT_KEYS[table] ?? 'id';
-    const payloads = rows.map((r) =>
+    const payloads = safeRows.map((r) =>
       prepareUpsertPayload(table, r as unknown as Record<string, unknown>),
     );
 
-    const { data, error } = await supabase
-      .from(table)
-      .upsert(payloads, { onConflict: conflictTarget })
-      .select('*');
+    const { data, error } = await withTimeout(
+      supabase.from(table).upsert(payloads, { onConflict: conflictTarget }).select('*'),
+      20000,
+      `Reconcile ${table}`,
+    );
 
     if (error) {
-      console.warn(`Reconcile warning on ${table}:`, error.message);
+      // Fall back to row-by-row upsert so one invalid/constrained row never blocks valid rows
+      if (import.meta.env.DEV) console.warn(`Reconcile batch warning on ${table}, retrying per row:`, error.message);
       allOk = false;
+      for (const row of safeRows) {
+        const singlePayload = prepareUpsertPayload(table, row as unknown as Record<string, unknown>);
+        const singleRes = await withTimeout(
+          supabase.from(table).upsert(singlePayload, { onConflict: conflictTarget }).select('*').single(),
+          15000,
+          `Reconcile ${table} row`,
+        ).catch(() => ({ data: null, error: { message: 'timeout' } }));
+        if (!singleRes.error && singleRes.data) {
+          const serverRow = singleRes.data as SyncMetadata;
+          const tbl = getTable(table);
+          await db.transaction('rw', tbl, async () => {
+            if (NATURAL_CONFLICT_KEYS[table]) {
+              await dedupeLocalNaturalKey(table, serverRow, pendingIds);
+            }
+            await tbl.put(serverRow);
+          });
+        }
+      }
       continue;
     }
 
@@ -332,7 +395,7 @@ async function reconcileAllLocalRows(userId: string): Promise<boolean> {
       await db.transaction('rw', tbl, async () => {
         for (const serverRow of data as SyncMetadata[]) {
           if (NATURAL_CONFLICT_KEYS[table]) {
-            await dedupeLocalNaturalKey(table, serverRow);
+            await dedupeLocalNaturalKey(table, serverRow, pendingIds);
           }
           await tbl.put(serverRow);
         }
@@ -389,19 +452,23 @@ async function pushSingleEntry(entry: OutboxEntry): Promise<string | null> {
   const conflictTarget = NATURAL_CONFLICT_KEYS[entry.table] ?? 'id';
   const payload = prepareUpsertPayload(entry.table, entry.payload);
 
-  const { data: canonical, error } = await supabase
-    .from(entry.table)
-    .upsert(payload, { onConflict: conflictTarget })
-    .select('*')
-    .single();
+  const { data: canonical, error } = await withTimeout(
+    supabase
+      .from(entry.table)
+      .upsert(payload, { onConflict: conflictTarget })
+      .select('*')
+      .single(),
+    20000,
+    `Push ${entry.table}`,
+  );
 
   if (error) {
-    const msg = `${entry.table}: ${error.message}`;
+    const msg = formatPushError(entry.table, error.message);
     await db.outbox.update(entry.id, {
       attempt_count: entry.attempt_count + 1,
-      last_error: error.message,
+      last_error: msg,
     });
-    console.warn('Push failed:', msg);
+    if (import.meta.env.DEV) console.warn('Push failed (kept queued):', msg);
     return msg;
   }
 
@@ -409,9 +476,15 @@ async function pushSingleEntry(entry: OutboxEntry): Promise<string | null> {
   if (canonical) {
     const serverRow = canonical as SyncMetadata;
     const tbl = getTable(entry.table);
+    const pendingOutbox = await db.outbox.toArray();
+    const pendingIds = new Set(
+      pendingOutbox
+        .filter((e) => e.id !== entry.id)
+        .map((e) => `${e.table}:${e.row_id}`),
+    );
     await db.transaction('rw', tbl, async () => {
       if (NATURAL_CONFLICT_KEYS[entry.table]) {
-        await dedupeLocalNaturalKey(entry.table, serverRow);
+        await dedupeLocalNaturalKey(entry.table, serverRow, pendingIds);
       }
       await tbl.put(serverRow);
     });
@@ -434,7 +507,11 @@ async function pullChanges(userId: string): Promise<{ pulled: number; errors: st
     const profileLast = (await db.sync_meta.get(profileCursorKey))?.value;
     let profileQuery = supabase.from('profiles').select('*').eq('id', userId);
     if (profileLast) profileQuery = profileQuery.gte('updated_at', subtractOverlap(profileLast));
-    const { data: profiles, error: pErr } = await profileQuery;
+    const { data: profiles, error: pErr } = await withTimeout(
+      profileQuery,
+      20000,
+      'Pull profiles',
+    );
     if (pErr) errors.push(`profiles: ${pErr.message}`);
     else if (profiles && profiles.length > 0) {
       await db.profiles.put(profiles[0]);
@@ -456,7 +533,7 @@ async function pullChanges(userId: string): Promise<{ pulled: number; errors: st
         .order('updated_at', { ascending: true });
       if (lastPull) query = query.gte('updated_at', subtractOverlap(lastPull));
 
-      const { data, error } = await query;
+      const { data, error } = await withTimeout(query, 20000, `Pull ${table}`);
       if (error) {
         errors.push(`${table}: ${error.message}`);
         continue;
@@ -469,7 +546,7 @@ async function pullChanges(userId: string): Promise<{ pulled: number; errors: st
       await db.transaction('rw', tbl, async () => {
         for (const serverRow of data as SyncMetadata[]) {
           if (NATURAL_CONFLICT_KEYS[table]) {
-            await dedupeLocalNaturalKey(table, serverRow);
+            await dedupeLocalNaturalKey(table, serverRow, pendingIds);
           }
 
           const localRow = await tbl.get(serverRow.id);
@@ -500,13 +577,15 @@ async function pullChanges(userId: string): Promise<{ pulled: number; errors: st
   return { pulled, errors };
 }
 
-/** Purge locally cached soft-deleted rows older than 30 days (Spec Section 8) */
+/** Purge locally cached soft-deleted rows older than 30 days — NEVER touches pending outbox rows */
 async function purgeOldSoftDeletes(): Promise<void> {
   const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  const pendingOutbox = await db.outbox.toArray();
+  const pendingIds = new Set(pendingOutbox.map((e) => `${e.table}:${e.row_id}`));
   for (const table of SYNC_TABLES) {
     const tbl = getTable(table);
     const stale = await tbl
-      .filter((r) => Boolean(r.deleted_at && r.deleted_at < cutoff))
+      .filter((r) => Boolean(r.deleted_at && r.deleted_at < cutoff && !pendingIds.has(`${table}:${r.id}`)))
       .primaryKeys();
     if (stale.length > 0) {
       await tbl.bulkDelete(stale);

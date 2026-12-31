@@ -11,7 +11,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary:
-          'bg-[image:var(--grad-primary)] text-white shadow-[0_6px_20px_-6px_rgba(99,102,241,0.55)] hover:brightness-110',
+          'grad-eased-primary text-[var(--primary-foreground)] shadow-tinted-primary hover:brightness-105',
         secondary:
           'bg-[var(--surface-alt)] text-[var(--text)] border border-[var(--border)] hover:bg-[color-mix(in_srgb,var(--surface-alt)_75%,var(--text)_10%)]',
         outline:
@@ -19,7 +19,7 @@ const buttonVariants = cva(
         ghost:
           'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)]',
         danger:
-          'bg-[var(--danger)] text-white shadow-[0_6px_18px_-6px_rgba(244,63,94,0.45)] hover:brightness-110',
+          'bg-[var(--danger)] text-[var(--danger-foreground,#ffffff)] shadow-[0_6px_18px_-6px_color-mix(in_srgb,var(--danger)_45%,transparent)] hover:brightness-105',
       },
       size: {
         sm: 'px-3.5 text-xs min-h-[36px] sm:min-h-[34px] rounded-[12px]',
@@ -66,7 +66,7 @@ export const Input = React.forwardRef<
       autoCapitalize={autoCapitalize ?? (isTextLike ? 'sentences' : undefined)}
       spellCheck={spellCheck ?? (isTextLike ? true : undefined)}
       className={cn(
-        'flex h-11 w-full rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface-alt)]/70 px-3.5 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:border-transparent disabled:opacity-50',
+        'flex h-11 w-full rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface-alt)]/55 px-3.5 text-base sm:text-sm leading-normal text-[var(--text)] caret-[var(--primary)] placeholder:text-[var(--text-muted)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:border-transparent focus-visible:bg-[var(--surface)] disabled:opacity-50',
         className,
       )}
       {...props}
@@ -86,7 +86,7 @@ export const Textarea = React.forwardRef<
     autoCapitalize={autoCapitalize}
     spellCheck={spellCheck}
     className={cn(
-      'flex min-h-[88px] w-full rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface-alt)]/70 px-3.5 py-2.5 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:border-transparent disabled:opacity-50',
+      'flex min-h-[108px] w-full rounded-[16px] border border-[var(--border-strong)] bg-[var(--surface-alt)]/55 px-4 py-3 text-base sm:text-[15px] leading-[1.7] text-[var(--text)] caret-[var(--primary)] placeholder:text-[var(--text-muted)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:border-transparent focus-visible:bg-[var(--surface)] disabled:opacity-50',
       className,
     )}
     {...props}
@@ -176,7 +176,7 @@ export function SegmentedControl<T extends string>({
     <div
       role="tablist"
       className={cn(
-        'relative inline-flex rounded-[16px] border border-[var(--border)] bg-[var(--surface-alt)] p-1 gap-0.5 backdrop-blur-lg',
+        'isolate relative inline-flex rounded-[16px] border border-[var(--border)] bg-[var(--surface-alt)] p-1 gap-0.5 backdrop-blur-lg',
         className,
       )}
     >
@@ -228,7 +228,7 @@ export function Modal({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[var(--backdrop,rgba(0,0,0,0.55))] backdrop-blur-sm" />
         <DialogPrimitive.Content
           className={cn(
             'fixed z-50 flex flex-col bg-[var(--glass-strong)] backdrop-blur-2xl border border-[var(--border-strong)] shadow-[var(--shadow-popover)] focus:outline-none',

@@ -61,6 +61,7 @@ import { clearPinSession, hasConfiguredPin, PIN_HASH_KEY } from '@/components/ui
 import { ThemesSettingsTab } from '@/components/settings/ThemesSettingsTab';
 import { NotificationsSettingsTab } from '@/components/settings/NotificationsSettingsTab';
 import { DevicePermissionsCard } from '@/components/settings/DevicePermissionsCard';
+import { confirmAction } from '@/components/ui/ConfirmDialog';
 import { THEMES } from '@/themes/themes';
 import { APP_VERSION } from '@/lib/version';
 
@@ -165,7 +166,7 @@ export function SettingsPage() {
 
   // Profile & general state
   const [displayName, setDisplayName] = useState(profile?.display_name ?? '');
-  const [accent, setAccent] = useState(profile?.accent ?? 'indigo');
+  const [accent, setAccent] = useState(profile?.accent ?? 'default');
   const [currency, setCurrency] = useState(profile?.currency ?? 'INR');
   const [units, setUnits] = useState<WaterUnit>(profile?.units ?? 'ml');
   const [weekStart, setWeekStart] = useState<0 | 1>(profile?.week_start ?? 1);
@@ -231,7 +232,7 @@ export function SettingsPage() {
   useEffect(() => {
     if (profile) {
       setDisplayName(profile.display_name);
-      setAccent(profile.accent || 'indigo');
+      setAccent(profile.accent || 'default');
       setCurrency(profile.currency);
       setUnits(profile.units);
       setWeekStart(profile.week_start);
@@ -278,7 +279,11 @@ export function SettingsPage() {
       updated_at: now,
     };
     await db.profiles.put(nextProfile);
-    document.documentElement.dataset.accent = accent;
+    if (accent && accent !== 'default' && accent !== 'theme') {
+      document.documentElement.dataset.accent = accent;
+    } else {
+      delete document.documentElement.dataset.accent;
+    }
     await syncProfileToCloud({
       display_name: nextProfile.display_name,
       theme: nextProfile.theme,
@@ -307,7 +312,11 @@ export function SettingsPage() {
 
   const handleAccentQuickPick = async (nextAccent: string) => {
     setAccent(nextAccent);
-    document.documentElement.dataset.accent = nextAccent;
+    if (nextAccent && nextAccent !== 'default' && nextAccent !== 'theme') {
+      document.documentElement.dataset.accent = nextAccent;
+    } else {
+      delete document.documentElement.dataset.accent;
+    }
     if (profile) {
       await db.profiles.put({ ...profile, accent: nextAccent, updated_at: new Date().toISOString() });
       await syncProfileToCloud({ accent: nextAccent });
@@ -542,6 +551,11 @@ export function SettingsPage() {
   };
 
   const handleImportJson = async (file: File) => {
+    const MAX_BACKUP_BYTES = 10 * 1024 * 1024; // 10 MB guard
+    if (file.size > MAX_BACKUP_BYTES) {
+      pushToast({ title: 'Backup file exceeds 10 MB limit.', variant: 'danger' });
+      return;
+    }
     try {
       const text = await file.text();
       const parsed = JSON.parse(text) as Record<string, unknown[]>;
@@ -575,14 +589,24 @@ export function SettingsPage() {
         if (table.name === 'outbox' || table.name === 'sync_meta') continue;
         const rows = parsed[table.name];
         if (Array.isArray(rows) && rows.length > 0) {
-          await table.bulkPut(rows as never[]);
+          // Force ownership to the current signed-in user so imported files cannot inject foreign user_id values.
+          const sanitized = rows
+            .filter((r): r is Record<string, unknown> => Boolean(r && typeof r === 'object' && !Array.isArray(r)))
+            .map((r) =>
+              userId && table.name !== 'profiles' && table.name !== 'achievements'
+                ? { ...r, user_id: userId }
+                : userId && table.name === 'profiles'
+                  ? { ...r, id: userId }
+                  : r,
+            );
+          await table.bulkPut(sanitized as never[]);
           if (syncable.has(table.name) && userId && !isLocalPreview) {
             await db.outbox.bulkAdd(
-              rows.map((r) => ({
+              sanitized.map((r) => ({
                 operation: 'upsert' as const,
                 table: table.name as (typeof SYNC_TABLES)[number],
-                row_id: String((r as { id?: string }).id ?? ''),
-                payload: r as Record<string, unknown>,
+                row_id: String(r.id ?? ''),
+                payload: r,
                 attempt_count: 0,
                 created_at: now,
               })),
@@ -683,12 +707,12 @@ export function SettingsPage() {
                 <span
                   className={`h-2 w-2 rounded-full ${
                     isLocalPreview
-                      ? 'bg-zinc-400'
+                      ? 'bg-[var(--text-muted)]/60'
                       : syncStatus === 'syncing'
-                        ? 'bg-sky-400 animate-pulse'
+                        ? 'bg-[var(--accent-wellness)] animate-pulse'
                         : syncStatus === 'offline'
-                          ? 'bg-amber-400'
-                          : 'bg-emerald-400'
+                          ? 'bg-[var(--accent-finance)]'
+                          : 'bg-[var(--accent-habits)]'
                   }`}
                 />
                 {isLocalPreview
@@ -731,7 +755,7 @@ export function SettingsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-5 items-start">
         <nav
           aria-label="Settings sections"
-          className="card-surface p-2 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible lg:sticky lg:top-24"
+          className="isolate card-surface p-2 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible lg:sticky lg:top-24"
         >
           {TABS.map(({ key, label, icon: Icon }) => {
             const active = activeTab === key;
@@ -1376,7 +1400,14 @@ export function SettingsPage() {
                                     <button
                                       type="button"
                                       aria-label={`Delete ${cat.name}`}
-                                      onClick={() => {
+                                      onClick={async () => {
+                                        const ok = await confirmAction({
+                                          title: 'Delete category?',
+                                          description: `Remove "${cat.name}" from your finance categories?`,
+                                          confirmLabel: 'Delete',
+                                          variant: 'danger',
+                                        });
+                                        if (!ok) return;
                                         void softDeleteAndQueue('transaction_categories', cat.id);
                                         pushToast({
                                           title: `Deleted "${cat.name}"`,
@@ -1447,7 +1478,14 @@ export function SettingsPage() {
                       <button
                         type="button"
                         aria-label={`Delete subject ${s.name}`}
-                        onClick={() => {
+                        onClick={async () => {
+                          const ok = await confirmAction({
+                            title: 'Delete subject tag?',
+                            description: `Remove "${s.name}" from your subject tags?`,
+                            confirmLabel: 'Delete',
+                            variant: 'danger',
+                          });
+                          if (!ok) return;
                           void softDeleteAndQueue('subjects', s.id);
                           pushToast({
                             title: `Deleted "${s.name}"`,
@@ -1478,7 +1516,7 @@ export function SettingsPage() {
                   </div>
                   <Link
                     to="/calendar"
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[image:var(--grad-primary)] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:brightness-110"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[image:var(--grad-primary)] px-4 py-2 text-xs font-semibold text-[var(--primary-foreground)] shadow-xs hover:brightness-105"
                   >
                     <Calendar className="h-3.5 w-3.5" /> Open Calendar
                   </Link>

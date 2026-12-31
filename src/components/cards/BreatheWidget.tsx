@@ -220,7 +220,7 @@ export function BreatheWidget() {
         {/* Connected Phase Track (sleeker than boxy pills) */}
         <div
           className={cn(
-            'grid gap-1.5 rounded-[14px] border border-[var(--border)] bg-[var(--surface-alt)]/55 p-1',
+            'isolate grid gap-1.5 rounded-[14px] border border-[var(--border)] bg-[var(--surface-alt)]/55 p-1',
             phases.length === 4 ? 'grid-cols-4' : 'grid-cols-3',
           )}
         >
@@ -255,7 +255,7 @@ export function BreatheWidget() {
               type="button"
               whileTap={{ scale: 0.96 }}
               onClick={() => setRunning((r) => !r)}
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-[image:var(--grad-primary)] px-5 py-2.5 text-xs font-semibold text-white min-h-[40px] shadow-[0_6px_18px_-6px_color-mix(in_srgb,var(--primary)_60%,transparent)] hover:brightness-110 transition-all cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-[image:var(--grad-primary)] px-5 py-2.5 text-xs font-semibold text-[var(--primary-foreground)] min-h-[40px] shadow-[0_6px_18px_-6px_color-mix(in_srgb,var(--primary)_60%,transparent)] hover:brightness-105 transition-all cursor-pointer"
             >
               {running ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
               {running ? 'Pause' : hasProgress ? 'Resume' : 'Start session'}

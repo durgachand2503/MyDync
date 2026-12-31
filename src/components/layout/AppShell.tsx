@@ -48,6 +48,7 @@ import { QuickAddModal } from './QuickAddModal';
 import { CommandPalette } from './CommandPalette';
 import { NotificationCenter } from './NotificationCenter';
 import { SleepTimeBanner } from './SleepTimeBanner';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ToastHost } from './ToastHost';
 import { PwaUpdateBanner } from './PwaUpdateBanner';
 import { PwaInstallBanner } from './PwaInstallBanner';
@@ -79,8 +80,9 @@ export function AppShell() {
     setAmbientVolume,
     ambiencePlaying,
     setAmbiencePlaying,
-    setThemeShowcaseOpen,
     syncStatus,
+    lastSyncError,
+    pendingOutboxCount,
     openQuickAdd,
     setCommandOpen,
     pushToast,
@@ -89,6 +91,7 @@ export function AppShell() {
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [audioOpen, setAudioOpen] = useState(false);
+  const [audioTop, setAudioTop] = useState(64);
   const audioRef = useRef<HTMLDivElement | null>(null);
   const currentWorld = THEMES[themeWorld];
   const searchShortcut = getSearchShortcutLabel();
@@ -102,6 +105,8 @@ export function AppShell() {
 
   useEffect(() => {
     if (!audioOpen) return;
+    const hdr = document.getElementById('mydync-header');
+    if (hdr) setAudioTop(Math.round(hdr.getBoundingClientRect().bottom + 8));
     const onOutside = (e: MouseEvent) => {
       if (audioRef.current && !audioRef.current.contains(e.target as Node)) {
         setAudioOpen(false);
@@ -344,11 +349,14 @@ export function AppShell() {
     to === '/' ? location.pathname === '/' : location.pathname.startsWith(to);
 
   return (
-    <div className="min-h-dvh bg-transparent text-[var(--text)] flex flex-col relative">
+    <div className="min-h-svh bg-transparent text-[var(--text)] flex flex-col relative">
       <ThemeBackdrop />
-      {/* STICKY SINGLE TOP HEADER WITH TRUE DEAD-CENTER FLOATING PILL NAV */}
-      <header className="sticky top-0 z-30 w-full bg-[var(--glass)] backdrop-blur-2xl border-b border-[var(--border)] pt-[env(safe-area-inset-top)]">
-        <div className="h-16 md:h-[74px] max-w-[1280px] mx-auto px-4 md:px-6 flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] gap-3">
+      {/* FIXED SINGLE TOP HEADER — stays pinned on scroll across every mobile & desktop browser */}
+      <header
+        id="mydync-header"
+        className="fixed top-0 inset-x-0 z-40 w-full bg-[var(--glass)] backdrop-blur-2xl border-b border-[var(--border)] pt-[env(safe-area-inset-top)]"
+      >
+        <div className="h-[60px] md:h-[72px] max-w-[1280px] mx-auto px-4 md:px-6 flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] gap-3">
           {/* LEFT: Logo + clean wordmark (flush with left edge of page content) */}
           <Link to="/" className="flex items-center gap-2.5 shrink-0 justify-self-start">
             <MyDyncLogo size={32} />
@@ -358,7 +366,7 @@ export function AppShell() {
           {/* TRUE CENTER: Floating Frosted-Glass Capsule Nav (mathematically centered at 50%) */}
           <nav
             aria-label="Main navigation"
-            className="hidden md:flex items-center gap-1 rounded-full bg-[var(--surface)]/82 border border-[var(--border-strong)] backdrop-blur-2xl p-1.5 shadow-[var(--shadow-card)] justify-self-center"
+            className="hidden md:flex isolate items-center gap-1 rounded-full bg-[var(--surface)]/82 border border-[var(--border-strong)] backdrop-blur-2xl p-1.5 shadow-[var(--shadow-card)] justify-self-center"
           >
             {PRIMARY_NAV.map(({ to, label, short, icon: Icon, accent, grad }) => {
               const active = isRouteActive(to);
@@ -429,45 +437,65 @@ export function AppShell() {
               whileTap={{ scale: 0.94 }}
               onClick={() => openQuickAdd('menu')}
               aria-label="Quick add"
-              className="hidden md:inline-flex h-9 w-9 items-center justify-center rounded-full bg-[image:var(--grad-primary)] text-white shadow-[0_6px_18px_-4px_color-mix(in_srgb,var(--primary)_60%,transparent)] hover:brightness-110 transition-all cursor-pointer"
+              className="hidden md:inline-flex h-9 w-9 items-center justify-center rounded-full bg-[image:var(--grad-primary)] text-[var(--primary-foreground)] shadow-[0_6px_18px_-4px_color-mix(in_srgb,var(--primary)_60%,transparent)] hover:brightness-105 transition-all cursor-pointer"
             >
               <Plus className="h-4.5 w-4.5" />
             </motion.button>
 
             <button
               type="button"
-              onClick={() => void runSyncNow(userId)}
+              onClick={() => {
+                if (syncStatus === 'error' && lastSyncError) {
+                  pushToast({
+                    title: 'Not synced — retrying',
+                    description: lastSyncError,
+                    variant: 'danger',
+                    durationMs: 6000,
+                  });
+                }
+                void runSyncNow(userId);
+              }}
               title={
                 isLocalPreview
                   ? 'Local offline preview'
                   : syncStatus === 'error'
-                    ? 'Sync issue — click to retry'
+                    ? `Not synced: ${lastSyncError ?? 'tap to retry'}`
                     : syncStatus === 'offline'
-                      ? 'Offline — changes will sync'
-                      : 'Synced — click to refresh'
+                      ? 'Offline — changes queued safely on this device'
+                      : syncStatus === 'syncing'
+                        ? 'Syncing…'
+                        : 'Synced — click to refresh'
               }
-              aria-label="Sync status"
-              className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-alt)]/55 hover:border-[var(--border-strong)] cursor-pointer"
+              aria-label={syncStatus === 'error' ? 'Not synced — tap to retry' : 'Sync status'}
+              className={cn(
+                'flex h-8 sm:h-9 items-center justify-center gap-1.5 rounded-full border transition-colors cursor-pointer',
+                syncStatus === 'error'
+                  ? 'border-[var(--danger)]/60 bg-[var(--danger-soft)] px-2.5 text-[11px] font-semibold text-[var(--danger)]'
+                  : 'w-8 sm:w-9 border-[var(--border)] bg-[var(--surface-alt)]/55 hover:border-[var(--border-strong)]',
+              )}
             >
-              <span className="relative flex h-2.5 w-2.5">
-                {syncStatus === 'idle' && !isLocalPreview && (
+              <span className="relative flex h-2.5 w-2.5 shrink-0">
+                {syncStatus === 'idle' && !isLocalPreview && pendingOutboxCount === 0 && (
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                 )}
                 <span
                   className={cn(
                     'relative inline-flex rounded-full h-2.5 w-2.5',
                     syncStatus === 'offline'
-                      ? 'bg-amber-400'
+                      ? 'bg-[var(--accent-finance)]'
                       : syncStatus === 'error'
-                        ? 'bg-rose-500'
+                        ? 'bg-[var(--danger)]'
                         : syncStatus === 'syncing'
-                          ? 'bg-sky-400 animate-pulse'
+                          ? 'bg-[var(--accent-wellness)] animate-pulse'
                           : isLocalPreview
-                            ? 'bg-zinc-400'
-                            : 'bg-emerald-400',
+                            ? 'bg-[var(--text-muted)]/60'
+                            : 'bg-[var(--accent-habits)]',
                   )}
                 />
               </span>
+              {syncStatus === 'error' && (
+                <span className="whitespace-nowrap">Not synced</span>
+              )}
             </button>
 
             <NotificationCenter />
@@ -494,7 +522,10 @@ export function AppShell() {
               </button>
 
               {audioOpen && (
-                <div className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto top-[calc(68px+env(safe-area-inset-top))] sm:top-[calc(100%+10px)] sm:w-72 rounded-[22px] border border-[var(--border-strong)] bg-[var(--glass-strong)] backdrop-blur-2xl shadow-[var(--shadow-popover)] p-4 z-50 space-y-3.5">
+                <div
+                  style={{ top: typeof window !== 'undefined' && window.innerWidth < 640 ? `${audioTop}px` : undefined }}
+                  className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto sm:top-[calc(100%+26px)] sm:w-72 rounded-[22px] border border-[var(--border-strong)] bg-[var(--glass-strong)] backdrop-blur-2xl shadow-[var(--shadow-popover)] p-4 z-50 space-y-3.5"
+                >
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
@@ -593,22 +624,11 @@ export function AppShell() {
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={() => setThemeShowcaseOpen(true)}
-              aria-label="Switch theme world"
-              title={`Theme: ${currentWorld.name} — click to switch`}
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-alt)]/55 px-2.5 xl:px-3 h-9 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)] cursor-pointer transition-colors"
-            >
-              <Palette className="h-4 w-4 text-[var(--primary)]" />
-              <span className="hidden xl:inline">{currentWorld.name}</span>
-            </button>
-
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setMenuOpen((o) => !o)}
-                className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-[image:var(--grad-primary)] text-white text-xs font-bold shadow-sm active:scale-95 transition-transform cursor-pointer"
+                className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-[image:var(--grad-primary)] text-[var(--primary-foreground)] text-xs font-bold shadow-sm active:scale-95 transition-transform cursor-pointer"
                 aria-label="Account menu"
               >
                 {(profile?.display_name || 'U').slice(0, 1).toUpperCase()}
@@ -659,17 +679,14 @@ export function AppShell() {
                   >
                     <Settings className="h-4 w-4 text-[var(--text-muted)]" /> Settings
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      setThemeShowcaseOpen(true);
-                    }}
-                    className="sm:hidden w-full flex items-center gap-2.5 rounded-[12px] px-3 py-2 text-sm hover:bg-[var(--surface-alt)] cursor-pointer"
+                  <Link
+                    to="/settings?tab=themes"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-2.5 rounded-[12px] px-3 py-2 text-sm hover:bg-[var(--surface-alt)]"
                   >
                     <Palette className="h-4 w-4 text-[var(--primary)]" />
-                    Theme: {currentWorld.name}
-                  </button>
+                    Themes ({currentWorld.name})
+                  </Link>
                   <button
                     type="button"
                     onClick={() => {
@@ -687,12 +704,15 @@ export function AppShell() {
         </div>
       </header>
 
+      {/* Spacer directly beneath fixed header so banners & content never tuck underneath */}
+      <div className="h-[calc(60px+env(safe-area-inset-top))] md:h-[calc(72px+env(safe-area-inset-top))] shrink-0" aria-hidden="true" />
+
       <PwaUpdateBanner />
       <PwaInstallBanner />
       <SleepTimeBanner />
 
       {/* Centered page content with smooth GPU route transition */}
-      <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 md:px-6 pt-6 md:pt-8 pb-32 md:pb-14">
+      <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 md:px-6 pt-4 md:pt-7 pb-24 md:pb-14">
         <motion.div
           key={location.pathname}
           initial={{ opacity: 0, y: 10 }}
@@ -703,23 +723,12 @@ export function AppShell() {
         </motion.div>
       </main>
 
-      {/* Luminous floating Quick-Add orb on phone */}
-      <motion.button
-        type="button"
-        whileTap={{ scale: 0.92 }}
-        onClick={() => openQuickAdd('menu')}
-        aria-label="Quick add"
-        className="md:hidden fixed right-4 bottom-[calc(80px+env(safe-area-inset-bottom))] z-30 flex h-12 w-12 items-center justify-center rounded-full bg-[image:var(--grad-primary)] text-white shadow-[0_8px_24px_-4px_color-mix(in_srgb,var(--primary)_70%,transparent)] border border-white/25 cursor-pointer"
-      >
-        <Plus className="h-5 w-5" />
-      </motion.button>
-
-      {/* Floating frosted-glass bottom dock on phone */}
+      {/* Floating frosted-glass bottom dock on phone with integrated center Quick-Add */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed inset-x-3 bottom-[max(0.65rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-6 rounded-[22px] border border-[var(--border-strong)] bg-[var(--glass-strong)] backdrop-blur-2xl shadow-[var(--shadow-popover)] p-1.5"
+        className="md:hidden isolate fixed inset-x-2.5 bottom-[max(0.6rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-7 items-center rounded-[22px] border border-[var(--border-strong)] bg-[var(--glass-strong)] backdrop-blur-2xl shadow-[var(--shadow-popover)] px-1 py-1.5"
       >
-        {PRIMARY_NAV.map(({ to, short, icon: Icon, accent }) => {
+        {PRIMARY_NAV.slice(0, 3).map(({ to, short, icon: Icon, accent }) => {
           const active = isRouteActive(to);
           return (
             <NavLink
@@ -727,7 +736,7 @@ export function AppShell() {
               to={to}
               end={to === '/'}
               className={cn(
-                'relative flex flex-col items-center justify-center gap-0.5 rounded-[16px] py-1.5 min-h-[48px] text-[10px] font-semibold transition-colors',
+                'relative flex flex-col items-center justify-center gap-0.5 rounded-[14px] py-1.5 min-h-[46px] text-[9.5px] font-semibold transition-colors',
                 active ? 'text-[var(--text)]' : 'text-[var(--text-muted)]',
               )}
             >
@@ -735,17 +744,60 @@ export function AppShell() {
                 <motion.span
                   layoutId="mobile-dock-pill"
                   transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  className="absolute inset-0 -z-10 rounded-[16px]"
+                  className="absolute inset-0 -z-10 rounded-[14px]"
                   style={{
                     backgroundColor: `color-mix(in srgb, ${accent} 16%, transparent)`,
                   }}
                 />
               )}
               <Icon
-                className="h-5 w-5"
+                className="h-[19px] w-[19px]"
                 style={active ? { color: accent } : undefined}
               />
-              <span>{short}</span>
+              <span className="truncate max-w-full">{short}</span>
+            </NavLink>
+          );
+        })}
+
+        <div className="flex items-center justify-center">
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.9 }}
+            onClick={() => openQuickAdd('menu')}
+            aria-label="Quick add"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-[image:var(--grad-primary)] text-[var(--primary-foreground)] shadow-[0_6px_18px_-4px_color-mix(in_srgb,var(--primary)_68%,transparent)] border border-white/20 cursor-pointer"
+          >
+            <Plus className="h-5 w-5" />
+          </motion.button>
+        </div>
+
+        {PRIMARY_NAV.slice(3).map(({ to, short, icon: Icon, accent }) => {
+          const active = isRouteActive(to);
+          return (
+            <NavLink
+              key={to}
+              to={to}
+              end={to === '/'}
+              className={cn(
+                'relative flex flex-col items-center justify-center gap-0.5 rounded-[14px] py-1.5 min-h-[46px] text-[9.5px] font-semibold transition-colors',
+                active ? 'text-[var(--text)]' : 'text-[var(--text-muted)]',
+              )}
+            >
+              {active && (
+                <motion.span
+                  layoutId="mobile-dock-pill"
+                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                  className="absolute inset-0 -z-10 rounded-[14px]"
+                  style={{
+                    backgroundColor: `color-mix(in srgb, ${accent} 16%, transparent)`,
+                  }}
+                />
+              )}
+              <Icon
+                className="h-[19px] w-[19px]"
+                style={active ? { color: accent } : undefined}
+              />
+              <span className="truncate max-w-full">{short}</span>
             </NavLink>
           );
         })}
@@ -754,6 +806,7 @@ export function AppShell() {
       <QuickAddModal />
       <CommandPalette />
       <ThemeShowcaseModal />
+      <ConfirmDialog />
       <ToastHost />
     </div>
   );

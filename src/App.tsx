@@ -22,6 +22,7 @@ import {
 } from '@/pages/AuthPages';
 import { OnboardingPage } from '@/pages/OnboardingPage';
 import { PrivacyPage } from '@/pages/PrivacyPage';
+import { TermsPage } from '@/pages/TermsPage';
 import { PinGate } from '@/components/ui/PinGate';
 
 // Route-based code splitting across all feature modules for faster mobile startup
@@ -98,33 +99,104 @@ function ThemeManager() {
   }, [themeWorld]);
 
   useEffect(() => {
-    const accent = profile?.accent || 'indigo';
-    document.documentElement.dataset.accent = accent;
+    const accent = profile?.accent;
+    if (accent && accent !== 'default' && accent !== 'theme') {
+      document.documentElement.dataset.accent = accent;
+    } else {
+      delete document.documentElement.dataset.accent;
+    }
   }, [profile?.accent]);
 
   return null;
 }
 
+function HomeSkeleton() {
+  return (
+    <div className="space-y-5" aria-busy="true" aria-label="Loading workspace">
+      {/* Living banner skeleton */}
+      <div className="rounded-[28px] border border-[var(--border)] bg-[var(--surface)] px-5 py-6 sm:px-8 sm:py-8">
+        <div className="flex items-center justify-between gap-4">
+          <div className="space-y-3 flex-1 min-w-0">
+            <div className="h-8 w-48 max-w-[80%] rounded-[12px] bg-[var(--surface-alt)] animate-pulse" />
+            <div className="h-5 w-40 max-w-[70%] rounded-[10px] bg-[var(--surface-alt)]/80 animate-pulse" />
+          </div>
+          <div className="h-[84px] w-[84px] sm:h-[120px] sm:w-[120px] rounded-full bg-[var(--surface-alt)]/70 animate-pulse shrink-0" />
+        </div>
+        <div className="mt-5 h-9 w-full sm:w-80 rounded-full bg-[var(--surface-alt)]/75 animate-pulse" />
+      </div>
+
+      {/* Daily briefing strip skeleton */}
+      <div className="h-20 w-full rounded-[22px] border border-[var(--border)] bg-[var(--surface)] animate-pulse" />
+
+      {/* Balance rings + agenda skeleton */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+        <div className="md:col-span-12 lg:col-span-8 rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-6 space-y-5">
+          <div className="flex items-center justify-between">
+            <div className="space-y-2">
+              <div className="h-3.5 w-32 rounded-full bg-[var(--surface-alt)] animate-pulse" />
+              <div className="h-3 w-48 rounded-full bg-[var(--surface-alt)]/70 animate-pulse" />
+            </div>
+            <div className="h-7 w-20 rounded-full bg-[var(--surface-alt)] animate-pulse" />
+          </div>
+          <div className="flex flex-col sm:flex-row items-center gap-6">
+            <div className="h-[188px] w-[188px] rounded-full border-[14px] border-[var(--surface-alt)] animate-pulse shrink-0" />
+            <div className="w-full space-y-2.5">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <div key={i} className="h-8 w-full rounded-[12px] bg-[var(--surface-alt)]/75 animate-pulse" />
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="md:col-span-12 lg:col-span-4 rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-6 space-y-3">
+          <div className="h-3.5 w-28 rounded-full bg-[var(--surface-alt)] animate-pulse" />
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-10 w-full rounded-[14px] bg-[var(--surface-alt)]/70 animate-pulse" />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AppShellSkeleton() {
+  return (
+    <div className="min-h-svh bg-[var(--bg)] text-[var(--text)] flex flex-col">
+      <header className="fixed top-0 inset-x-0 z-40 h-[calc(60px+env(safe-area-inset-top))] md:h-[calc(72px+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] bg-[var(--glass)] border-b border-[var(--border)]">
+        <div className="h-[60px] md:h-[72px] max-w-[1280px] mx-auto px-4 md:px-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="h-8 w-8 rounded-[10px] bg-[var(--surface-alt)] animate-pulse" />
+            <div className="h-5 w-16 rounded-full bg-[var(--surface-alt)] animate-pulse" />
+          </div>
+          <div className="flex items-center gap-2">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="h-8 w-8 rounded-full bg-[var(--surface-alt)]/80 animate-pulse" />
+            ))}
+          </div>
+        </div>
+      </header>
+      <div className="h-[calc(60px+env(safe-area-inset-top))] md:h-[calc(72px+env(safe-area-inset-top))] shrink-0" />
+      <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 md:px-6 pt-4 md:pt-7 pb-24 md:pb-14">
+        <HomeSkeleton />
+      </main>
+      <nav
+        aria-hidden="true"
+        className="md:hidden fixed inset-x-2.5 bottom-[max(0.6rem,env(safe-area-inset-bottom))] z-30 h-[62px] rounded-[22px] border border-[var(--border)] bg-[var(--glass-strong)] animate-pulse"
+      />
+    </div>
+  );
+}
+
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { userId, loading } = useAuth();
   if (loading) {
-    return (
-      <div className="min-h-dvh flex items-center justify-center bg-[var(--bg)] text-sm text-[var(--text-muted)]">
-        Loading MyDync...
-      </div>
-    );
+    return <AppShellSkeleton />;
   }
   if (!userId) return <Navigate to="/login" replace />;
   return <>{children}</>;
 }
 
 function PageFallback() {
-  return (
-    <div className="space-y-4">
-      <div className="h-8 w-44 rounded-[12px] bg-[var(--surface-alt)] animate-pulse" />
-      <div className="h-44 w-full rounded-[20px] bg-[var(--surface-alt)] animate-pulse" />
-    </div>
-  );
+  return <HomeSkeleton />;
 }
 
 export function App() {
@@ -142,6 +214,7 @@ export function App() {
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/auth/callback" element={<AuthCallbackPage />} />
             <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/terms" element={<TermsPage />} />
 
             {/* Onboarding */}
             <Route

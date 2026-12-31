@@ -1,10 +1,33 @@
-// Studio-grade offline Web Audio ambient engine
-// Features: stereo algorithmic convolution reverb, true stereo panning,
-// layered pink/brown/white noise beds, felt-piano harmonic synthesis, and
-// gentle low-frequency surf/wind modulation. Zero external files, 100% offline.
+// Studio-grade offline Web Audio ambient engine for all 19 MyDync themes.
+// Features:
+//  - 19 distinct seamless loops (one matched to every theme)
+//  - True 1.0-second click-free equal-power crossfade between sounds
+//  - Loop-edge crossfaded stereo noise buffers (zero seam clicks)
+//  - Drop-in support for CC0 recorded .ogg/.mp3 files in public/audio/
+//  - Zero external unverified URLs, 100% offline-ready
 
 export type AmbientKind =
   | 'off'
+  | 'forest_stream_birds'
+  | 'gentle_waves'
+  | 'fireplace_wind'
+  | 'focus_drone'
+  | 'studio_rain'
+  | 'garden_chimes'
+  | 'fast_synthwave'
+  | 'night_synthwave'
+  | 'open_road_beat'
+  | 'meadow_birds_bees'
+  | 'rain_on_leaves'
+  | 'bamboo_water'
+  | 'acoustic_guitar'
+  | 'purr_piano'
+  | 'dusk_crickets'
+  | 'country_morning'
+  | 'ambient_pad'
+  | 'cinematic_pulse'
+  | 'rainy_city_thunder'
+  // Legacy aliases so previously saved preferences stay valid
   | 'piano'
   | 'lofi'
   | 'rain'
@@ -20,7 +43,7 @@ export type AmbientKind =
   | 'birds'
   | 'engine'
   | 'farm'
-  | 'ocean'; // backward-compatible aliases
+  | 'ocean';
 
 export interface AmbientOption {
   id: AmbientKind;
@@ -31,58 +54,121 @@ export interface AmbientOption {
 
 export const AMBIENT_OPTIONS: AmbientOption[] = [
   { id: 'off', label: 'Silent', short: 'Off', description: 'No background sound' },
-  { id: 'piano', label: 'Felt Piano', short: 'Piano', description: 'Warm reverberant slow piano chords' },
-  { id: 'lofi', label: 'Lo-fi Chill', short: 'Lo-fi', description: 'Mellow Rhodes chords, soft bass & vinyl' },
-  { id: 'rain', label: 'Soft Rain', short: 'Rain', description: 'Rich layered stereo rainfall' },
-  { id: 'waves', label: 'Ocean Waves', short: 'Waves', description: 'Rolling stereo surf & gentle foam' },
-  { id: 'thunder', label: 'Rain & Thunder', short: 'Storm', description: 'Cozy rain with distant thunder rolls' },
-  { id: 'meadow', label: 'Forest Stream', short: 'Stream', description: 'Gentle bubbling brook in stereo' },
-  { id: 'nature', label: 'Pine Breeze', short: 'Breeze', description: 'Soft wind swaying through trees' },
-  { id: 'alpine', label: 'Cozy Fireplace', short: 'Fire', description: 'Warm hearth roar & soft crackles' },
-  { id: 'studio', label: 'Rain on Window', short: 'Window', description: 'Muffled indoor rain & room warmth' },
-  { id: 'sakura', label: 'Temple Chimes', short: 'Chimes', description: 'Lush wind chimes & singing bowls' },
-  { id: 'brown', label: 'Deep Focus Noise', short: 'Brown', description: 'Velvet low-frequency brown noise' },
-  { id: 'hum', label: 'Singing Bowl', short: 'Bowl', description: 'Warm harmonic meditation drone' },
+  { id: 'forest_stream_birds', label: 'Forest Stream & Birds', short: 'Stream', description: 'Flowing brook with soft birdsong' },
+  { id: 'gentle_waves', label: 'Gentle Waves', short: 'Waves', description: 'Slow rolling coastal surf' },
+  { id: 'fireplace_wind', label: 'Fireplace & Wind', short: 'Hearth', description: 'Crackling hearth and winter breeze' },
+  { id: 'focus_drone', label: 'Low Focus Drone', short: 'Drone', description: 'Deep calm harmonic hum' },
+  { id: 'studio_rain', label: 'Studio Window Rain', short: 'Window', description: 'Muffled indoor rain on glass' },
+  { id: 'garden_chimes', label: 'Garden Breeze & Chimes', short: 'Chimes', description: 'Airy breeze with light chimes' },
+  { id: 'fast_synthwave', label: 'Fast Synthwave', short: 'Fast Synth', description: 'Energetic retro arpeggio pulse' },
+  { id: 'night_synthwave', label: 'Night-Drive Synthwave', short: 'Night Synth', description: 'Warm cruising analog chords' },
+  { id: 'open_road_beat', label: 'Open-Road Wind & Beat', short: 'Road', description: 'Soft canyon wind with mellow beat' },
+  { id: 'meadow_birds_bees', label: 'Meadow Birds & Bees', short: 'Meadow', description: 'Sunlit chirps and soft meadow hum' },
+  { id: 'rain_on_leaves', label: 'Rain on Leaves', short: 'Leaves', description: 'Crisp rainfall over garden foliage' },
+  { id: 'bamboo_water', label: 'Bamboo & Water Drips', short: 'Bamboo', description: 'Rustling stalks and echoing drops' },
+  { id: 'acoustic_guitar', label: 'Warm Acoustic Guitar', short: 'Guitar', description: 'Gentle fingerpicked warm chords' },
+  { id: 'purr_piano', label: 'Purring & Felt Piano', short: 'Purr', description: 'Soft purr beneath slow piano' },
+  { id: 'dusk_crickets', label: 'Dusk Crickets', short: 'Crickets', description: 'Warm evening savanna chorus' },
+  { id: 'country_morning', label: 'Countryside Morning', short: 'Morning', description: 'Open breeze and bright dawn birds' },
+  { id: 'ambient_pad', label: 'Slow Ambient Pad', short: 'Pad', description: 'Expansive drifting cosmic chords' },
+  { id: 'cinematic_pulse', label: 'Calm Cinematic Pulse', short: 'Pulse', description: 'Steady warm sub-pulse and fifths' },
+  { id: 'rainy_city_thunder', label: 'Rainy City & Thunder', short: 'Storm', description: 'City rainfall with distant thunder' },
 ];
+
+const LEGACY_AMBIENT_MAP: Partial<Record<AmbientKind, AmbientKind>> = {
+  piano: 'purr_piano',
+  lofi: 'night_synthwave',
+  rain: 'studio_rain',
+  waves: 'gentle_waves',
+  ocean: 'gentle_waves',
+  thunder: 'rainy_city_thunder',
+  meadow: 'forest_stream_birds',
+  nature: 'garden_chimes',
+  birds: 'meadow_birds_bees',
+  alpine: 'fireplace_wind',
+  studio: 'studio_rain',
+  sakura: 'garden_chimes',
+  brown: 'focus_drone',
+  engine: 'fast_synthwave',
+  farm: 'country_morning',
+  hum: 'ambient_pad',
+};
 
 export const AMBIENT_LABELS: Record<AmbientKind, string> = {
   off: 'Silent',
-  piano: 'Felt Piano',
-  lofi: 'Lo-fi Chill',
-  rain: 'Soft Rain',
-  waves: 'Ocean Waves',
-  ocean: 'Ocean Waves',
-  thunder: 'Rain & Thunder',
-  meadow: 'Forest Stream',
-  nature: 'Pine Breeze',
-  birds: 'Pine Breeze',
-  alpine: 'Cozy Fireplace',
-  studio: 'Rain on Window',
-  sakura: 'Temple Chimes',
-  brown: 'Deep Focus Noise',
-  engine: 'Deep Focus Noise',
-  farm: 'Forest Stream',
-  hum: 'Singing Bowl',
+  forest_stream_birds: 'Forest Stream & Birds',
+  gentle_waves: 'Gentle Waves',
+  fireplace_wind: 'Fireplace & Wind',
+  focus_drone: 'Low Focus Drone',
+  studio_rain: 'Studio Window Rain',
+  garden_chimes: 'Garden Breeze & Chimes',
+  fast_synthwave: 'Fast Synthwave',
+  night_synthwave: 'Night-Drive Synthwave',
+  open_road_beat: 'Open-Road Wind & Beat',
+  meadow_birds_bees: 'Meadow Birds & Bees',
+  rain_on_leaves: 'Rain on Leaves',
+  bamboo_water: 'Bamboo & Water Drips',
+  acoustic_guitar: 'Warm Acoustic Guitar',
+  purr_piano: 'Purring & Felt Piano',
+  dusk_crickets: 'Dusk Crickets',
+  country_morning: 'Countryside Morning',
+  ambient_pad: 'Slow Ambient Pad',
+  cinematic_pulse: 'Calm Cinematic Pulse',
+  rainy_city_thunder: 'Rainy City & Thunder',
+  // Legacy label compatibility
+  piano: 'Purring & Felt Piano',
+  lofi: 'Night-Drive Synthwave',
+  rain: 'Studio Window Rain',
+  waves: 'Gentle Waves',
+  ocean: 'Gentle Waves',
+  thunder: 'Rainy City & Thunder',
+  meadow: 'Forest Stream & Birds',
+  nature: 'Garden Breeze & Chimes',
+  birds: 'Meadow Birds & Bees',
+  alpine: 'Fireplace & Wind',
+  studio: 'Studio Window Rain',
+  sakura: 'Garden Breeze & Chimes',
+  brown: 'Low Focus Drone',
+  engine: 'Fast Synthwave',
+  farm: 'Countryside Morning',
+  hum: 'Slow Ambient Pad',
 };
+
+export function resolveAmbientKind(val: unknown): AmbientKind {
+  if (typeof val !== 'string') return 'off';
+  if (val in LEGACY_AMBIENT_MAP) {
+    return LEGACY_AMBIENT_MAP[val as AmbientKind] ?? 'off';
+  }
+  return val in AMBIENT_LABELS ? (val as AmbientKind) : 'off';
+}
 
 export function isValidAmbientKind(val: unknown): val is AmbientKind {
   return typeof val === 'string' && val in AMBIENT_LABELS;
 }
 
+interface ActiveChannel {
+  kind: AmbientKind;
+  bus: GainNode;
+  nodes: AudioNode[];
+  timers: number[];
+  fileAudio?: HTMLAudioElement;
+  fadeTimer?: number;
+}
+
+const CROSSFADE_SEC = 1.0;
+
 class AmbientAudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private reverbNode: ConvolverNode | null = null;
-  private reverbWet: GainNode | null = null;
-  private nodes: AudioNode[] = [];
-  private timers: number[] = [];
-  private fileAudio: HTMLAudioElement | null = null;
-  private current: AmbientKind = 'off';
+  private active: ActiveChannel | null = null;
+  private retiring: ActiveChannel[] = [];
+  private targetVolume = 0.22;
 
   /**
-   * Optional real audio loop hook: drop `.mp3` / `.ogg` files into `public/audio/`
-   * and map a soundscape id -> `/audio/<file>.mp3` here to play recorded tracks
-   * instead of the offline Web Audio synthesizer.
+   * Optional CC0 recorded loop overrides: drop seamless `.ogg`/`.mp3` files into
+   * `public/audio/` and map `<AmbientKind>: '/audio/<file>.ogg'` here.
+   * See `public/audio/README.md` for filenames and recommended CC0 sources.
    */
   public static readonly AUDIO_FILE_URLS: Partial<Record<AmbientKind, string>> = {};
 
@@ -95,8 +181,6 @@ class AmbientAudioEngine {
 
     if (!this.ctx) {
       this.ctx = new Ctx();
-
-      // Master bus with gentle safety limiter/compressor
       const compressor = this.ctx.createDynamicsCompressor();
       compressor.threshold.value = -16;
       compressor.knee.value = 18;
@@ -104,21 +188,20 @@ class AmbientAudioEngine {
       compressor.connect(this.ctx.destination);
 
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = 0.25;
+      this.masterGain.gain.value = this.targetVolume;
       this.masterGain.connect(compressor);
 
-      // Warm stereo algorithmic convolution reverb (2.8s lush tail)
+      // Warm stereo algorithmic hall reverb (2.8s tail)
       this.reverbNode = this.ctx.createConvolver();
       this.reverbNode.buffer = this.createImpulseResponse(this.ctx, 2.8, 2.4);
-      this.reverbWet = this.ctx.createGain();
-      this.reverbWet.gain.value = 0.55;
-
       const reverbFilter = this.ctx.createBiquadFilter();
       reverbFilter.type = 'lowpass';
       reverbFilter.frequency.value = 2600;
+      const reverbWet = this.ctx.createGain();
+      reverbWet.gain.value = 0.5;
       this.reverbNode.connect(reverbFilter);
-      reverbFilter.connect(this.reverbWet);
-      this.reverbWet.connect(this.masterGain);
+      reverbFilter.connect(reverbWet);
+      reverbWet.connect(this.masterGain);
     }
 
     if (this.ctx.state === 'suspended') {
@@ -136,36 +219,37 @@ class AmbientAudioEngine {
       let last = 0;
       for (let i = 0; i < length; i++) {
         const env = Math.pow(1 - i / length, decay);
-        const white = Math.random() * 2 - 1;
-        // One-pole lowpass smooths early reflections for warm hall tone
-        last = last * 0.4 + white * 0.6;
-        data[i] = last * env * 0.55;
+        last = last * 0.4 + (Math.random() * 2 - 1) * 0.6;
+        data[i] = last * env * 0.5;
       }
     }
     return impulse;
   }
 
-  private createNoiseBuffer(
+  /** Click-free stereo noise buffer with equal-power loop seam crossfade */
+  private createSeamlessNoiseBuffer(
     ctx: AudioContext,
     type: 'white' | 'pink' | 'brown',
-    seconds = 5,
+    seconds = 6,
   ): AudioBuffer {
-    const length = ctx.sampleRate * seconds;
-    const buffer = ctx.createBuffer(2, length, ctx.sampleRate); // TRUE STEREO
+    const rate = ctx.sampleRate;
+    const length = rate * seconds;
+    const fadeSamples = Math.min(Math.floor(rate * 0.25), Math.floor(length * 0.1));
+    const buffer = ctx.createBuffer(2, length, rate);
+
     for (let ch = 0; ch < 2; ch++) {
-      const data = buffer.getChannelData(ch);
+      const raw = new Float32Array(length + fadeSamples);
       if (type === 'white') {
-        for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * 0.6;
+        for (let i = 0; i < raw.length; i++) raw[i] = (Math.random() * 2 - 1) * 0.6;
       } else if (type === 'brown') {
         let last = 0;
-        for (let i = 0; i < length; i++) {
-          const w = Math.random() * 2 - 1;
-          last = (last + 0.02 * w) / 1.02;
-          data[i] = last * 3.1;
+        for (let i = 0; i < raw.length; i++) {
+          last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02;
+          raw[i] = last * 3.1;
         }
       } else {
         let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-        for (let i = 0; i < length; i++) {
+        for (let i = 0; i < raw.length; i++) {
           const w = Math.random() * 2 - 1;
           b0 = 0.99886 * b0 + w * 0.0555179;
           b1 = 0.99332 * b1 + w * 0.0750759;
@@ -173,25 +257,34 @@ class AmbientAudioEngine {
           b3 = 0.86650 * b3 + w * 0.3104856;
           b4 = 0.55000 * b4 + w * 0.5329522;
           b5 = -0.7616 * b5 - w * 0.0168980;
-          data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11;
+          raw[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11;
           b6 = w * 0.115926;
         }
+      }
+
+      const out = buffer.getChannelData(ch);
+      for (let i = 0; i < length; i++) out[i] = raw[i];
+      // Equal-power overlap tail -> head so looping is completely click-free
+      for (let i = 0; i < fadeSamples; i++) {
+        const t = i / fadeSamples;
+        out[i] = out[i] * Math.sin(t * Math.PI * 0.5) + raw[length + i] * Math.cos(t * Math.PI * 0.5);
       }
     }
     return buffer;
   }
 
-  private playStereoNoise(
+  private playNoise(
     ctx: AudioContext,
+    channel: ActiveChannel,
     type: 'white' | 'pink' | 'brown',
     filterType: BiquadFilterType,
     freq: number,
     q = 0.7,
-    level = 0.6,
+    level = 0.5,
     reverbSend = 0,
   ) {
     const src = ctx.createBufferSource();
-    src.buffer = this.createNoiseBuffer(ctx, type, 5);
+    src.buffer = this.createSeamlessNoiseBuffer(ctx, type, 6);
     src.loop = true;
 
     const filter = ctx.createBiquadFilter();
@@ -204,22 +297,22 @@ class AmbientAudioEngine {
 
     src.connect(filter);
     filter.connect(out);
-    out.connect(this.masterGain!);
+    out.connect(channel.bus);
 
     if (reverbSend > 0 && this.reverbNode) {
       const send = ctx.createGain();
       send.gain.value = reverbSend;
       out.connect(send);
       send.connect(this.reverbNode);
-      this.nodes.push(send);
+      channel.nodes.push(send);
     }
 
     src.start();
-    this.nodes.push(src, filter, out);
+    channel.nodes.push(src, filter, out);
     return { src, filter, out };
   }
 
-  private addLfo(ctx: AudioContext, hz: number, depth: number, target: AudioParam) {
+  private addLfo(ctx: AudioContext, channel: ActiveChannel, hz: number, depth: number, target: AudioParam) {
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
     osc.type = 'sine';
@@ -228,114 +321,116 @@ class AmbientAudioEngine {
     osc.connect(g);
     g.connect(target);
     osc.start();
-    this.nodes.push(osc, g);
+    channel.nodes.push(osc, g);
   }
 
-  /** Warm felt-piano tone: slightly detuned oscillators + gentle hammer thud + stereo pan + reverb */
-  private triggerPianoNote(
+  private triggerTone(
     ctx: AudioContext,
+    channel: ActiveChannel,
     freq: number,
-    duration = 3.8,
-    velocity = 0.14,
+    duration: number,
+    peak: number,
+    wave: OscillatorType = 'triangle',
     pan = 0,
+    attack = 0.025,
+    reverbSend = 0.6,
+    lpMult = 4.2,
   ) {
-    if (!this.masterGain || !this.reverbNode) return;
     const now = ctx.currentTime;
-
-    const osc1 = ctx.createOscillator();
-    const osc2 = ctx.createOscillator();
-    osc1.type = 'triangle';
-    osc2.type = 'sine';
-    osc1.frequency.value = freq;
-    osc2.frequency.value = freq * 1.0018; // subtle warm chorus detune
+    const osc = ctx.createOscillator();
+    osc.type = wave;
+    osc.frequency.value = freq;
 
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(freq * 4.5, now);
-    lp.frequency.exponentialRampToValueAtTime(Math.max(240, freq * 1.6), now + duration * 0.7);
+    lp.frequency.setValueAtTime(Math.max(180, freq * lpMult), now);
+    lp.frequency.exponentialRampToValueAtTime(Math.max(160, freq * 1.4), now + duration * 0.8);
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(velocity, now + 0.025);
-    env.gain.exponentialRampToValueAtTime(velocity * 0.35, now + 0.45);
+    env.gain.linearRampToValueAtTime(peak, now + attack);
     env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     const panner = ctx.createStereoPanner();
-    panner.pan.value = Math.max(-0.7, Math.min(0.7, pan));
+    panner.pan.value = Math.max(-0.85, Math.min(0.85, pan));
 
-    const send = ctx.createGain();
-    send.gain.value = 0.75;
-
-    osc1.connect(lp);
-    osc2.connect(lp);
+    osc.connect(lp);
     lp.connect(env);
     env.connect(panner);
-    panner.connect(this.masterGain);
-    panner.connect(send);
-    send.connect(this.reverbNode);
+    panner.connect(channel.bus);
+    if (reverbSend > 0 && this.reverbNode) {
+      const send = ctx.createGain();
+      send.gain.value = reverbSend;
+      panner.connect(send);
+      send.connect(this.reverbNode);
+    }
 
-    osc1.start(now);
-    osc2.start(now);
-    osc1.stop(now + duration + 0.1);
-    osc2.stop(now + duration + 0.1);
+    osc.start(now);
+    osc.stop(now + duration + 0.08);
   }
 
-  /** Rich metallic/temple chime bell with inharmonic overtones routed through reverb */
-  private triggerBell(ctx: AudioContext, baseFreq: number, peak = 0.075, pan = 0) {
-    if (!this.masterGain || !this.reverbNode) return;
+  private triggerBirdChirp(ctx: AudioContext, channel: ActiveChannel, base = 2400) {
     const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = Math.random() * 1.4 - 0.7;
+    osc.type = 'sine';
+    const f1 = base + Math.random() * 900;
+    osc.frequency.setValueAtTime(f1, now);
+    osc.frequency.exponentialRampToValueAtTime(f1 * 1.32, now + 0.075);
+    osc.frequency.exponentialRampToValueAtTime(f1 * 0.96, now + 0.16);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.042, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+    osc.connect(g);
+    g.connect(pan);
+    pan.connect(channel.bus);
+    if (this.reverbNode) pan.connect(this.reverbNode);
+    osc.start(now);
+    osc.stop(now + 0.22);
+  }
+
+  private triggerSoftKick(ctx: AudioContext, channel: ActiveChannel, peak = 0.22) {
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(120, now);
+    osc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(peak, now + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+    osc.connect(g);
+    g.connect(channel.bus);
+    osc.start(now);
+    osc.stop(now + 0.26);
+  }
+
+  private triggerBell(ctx: AudioContext, channel: ActiveChannel, baseFreq: number, peak = 0.06, pan = 0) {
     const partials = [
-      { ratio: 1.0, amp: 1.0, decay: 4.5 },
-      { ratio: 2.01, amp: 0.38, decay: 3.0 },
-      { ratio: 2.98, amp: 0.16, decay: 2.1 },
+      { ratio: 1, amp: 1, decay: 4.0 },
+      { ratio: 2.01, amp: 0.32, decay: 2.6 },
+      { ratio: 2.99, amp: 0.14, decay: 1.8 },
     ];
-    const panner = ctx.createStereoPanner();
-    panner.pan.value = pan;
-    panner.connect(this.masterGain);
-    panner.connect(this.reverbNode);
-
     for (const part of partials) {
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = baseFreq * part.ratio;
-      g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(peak * part.amp, now + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + part.decay);
-      osc.connect(g);
-      g.connect(panner);
-      osc.start(now);
-      osc.stop(now + part.decay + 0.1);
+      this.triggerTone(ctx, channel, baseFreq * part.ratio, part.decay, peak * part.amp, 'sine', pan, 0.012, 0.72, 6);
     }
   }
 
-  public getCurrent(): AmbientKind {
-    return this.current;
-  }
-
-  public setVolume(vol: number) {
-    const clamped = Math.max(0, Math.min(0.65, vol));
-    if (this.fileAudio) {
-      this.fileAudio.volume = Math.max(0, Math.min(1, clamped / 0.65));
-    }
-    if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(clamped, this.ctx.currentTime, 0.08);
-    }
-  }
-
-  public stop() {
-    for (const id of this.timers) window.clearInterval(id);
-    this.timers = [];
-    if (this.fileAudio) {
+  private teardownChannel(ch: ActiveChannel) {
+    if (ch.fadeTimer) window.clearTimeout(ch.fadeTimer);
+    for (const id of ch.timers) window.clearInterval(id);
+    ch.timers = [];
+    if (ch.fileAudio) {
       try {
-        this.fileAudio.pause();
-        this.fileAudio.currentTime = 0;
+        ch.fileAudio.pause();
+        ch.fileAudio.currentTime = 0;
       } catch {
         // ignore
       }
-      this.fileAudio = null;
     }
-    for (const node of this.nodes) {
+    for (const node of ch.nodes) {
       try {
         if ('stop' in node) (node as AudioScheduledSourceNode).stop();
         node.disconnect();
@@ -343,260 +438,472 @@ class AmbientAudioEngine {
         // ignore
       }
     }
-    this.nodes = [];
-    this.current = 'off';
+    ch.nodes = [];
+    try {
+      ch.bus.disconnect();
+    } catch {
+      // ignore
+    }
+    this.retiring = this.retiring.filter((r) => r !== ch);
   }
 
-  /** Play a custom looped MP3/OGG URL if configured in AUDIO_FILE_URLS. */
-  public playFileUrl(kind: AmbientKind, url: string, volume = 0.25) {
-    this.stop();
-    if (typeof Audio === 'undefined') return;
-    const audio = new Audio(url);
-    audio.loop = true;
-    audio.volume = Math.max(0, Math.min(1, volume / 0.65));
-    void audio.play().catch(() => {
-      // Autoplay blocked until next user gesture
-    });
-    this.fileAudio = audio;
-    this.current = kind;
-  }
-
-  public play(kind: AmbientKind, volume = 0.25) {
-    const mapAlias: Partial<Record<AmbientKind, AmbientKind>> = {
-      ocean: 'waves',
-      birds: 'nature',
-      engine: 'brown',
-      farm: 'meadow',
-    };
-    const resolved = mapAlias[kind] ?? kind;
-
-    if (resolved === 'off') {
-      this.stop();
+  private retireActive(immediate = false) {
+    if (!this.active) return;
+    const ch = this.active;
+    this.active = null;
+    if (immediate || !this.ctx) {
+      this.teardownChannel(ch);
       return;
     }
-    if (this.current === resolved) {
+    this.retiring.push(ch);
+    const now = this.ctx.currentTime;
+    try {
+      ch.bus.gain.cancelScheduledValues(now);
+      ch.bus.gain.setValueAtTime(Math.max(0.0001, ch.bus.gain.value), now);
+      ch.bus.gain.linearRampToValueAtTime(0.0001, now + CROSSFADE_SEC);
+    } catch {
+      // ignore
+    }
+    if (ch.fileAudio) {
+      const startVol = ch.fileAudio.volume;
+      const startMs = Date.now();
+      const step = () => {
+        const elapsed = (Date.now() - startMs) / (CROSSFADE_SEC * 1000);
+        if (!ch.fileAudio || elapsed >= 1) return;
+        ch.fileAudio.volume = Math.max(0, startVol * (1 - elapsed));
+        window.requestAnimationFrame(step);
+      };
+      window.requestAnimationFrame(step);
+    }
+    ch.fadeTimer = window.setTimeout(() => this.teardownChannel(ch), CROSSFADE_SEC * 1000 + 80);
+  }
+
+  public getCurrent(): AmbientKind {
+    return this.active?.kind ?? 'off';
+  }
+
+  public setVolume(vol: number) {
+    this.targetVolume = Math.max(0, Math.min(0.65, vol));
+    if (this.active?.fileAudio) {
+      this.active.fileAudio.volume = Math.max(0, Math.min(1, this.targetVolume / 0.65));
+    }
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(this.targetVolume, this.ctx.currentTime, 0.08);
+    }
+  }
+
+  public stop(immediate = false) {
+    this.retireActive(immediate);
+    if (immediate) {
+      for (const ch of [...this.retiring]) this.teardownChannel(ch);
+    }
+  }
+
+  public play(kind: AmbientKind, volume = 0.22) {
+    const resolved = resolveAmbientKind(kind);
+    this.targetVolume = Math.max(0, Math.min(0.65, volume));
+
+    if (resolved === 'off') {
+      this.retireActive();
+      return;
+    }
+    if (this.active?.kind === resolved) {
       this.setVolume(volume);
       return;
     }
+
+    // Fade out current sound smoothly over 1.0s
+    this.retireActive(false);
+
+    // Optional recorded CC0 file URL hook
     const mappedUrl =
       AmbientAudioEngine.AUDIO_FILE_URLS[kind] ?? AmbientAudioEngine.AUDIO_FILE_URLS[resolved];
-    if (mappedUrl) {
-      this.playFileUrl(resolved, mappedUrl, volume);
+    if (mappedUrl && typeof Audio !== 'undefined') {
+      const ctx = this.ensureContext();
+      const bus = ctx ? ctx.createGain() : ({} as GainNode);
+      const audio = new Audio(mappedUrl);
+      audio.loop = true;
+      audio.volume = 0;
+      const ch: ActiveChannel = { kind: resolved, bus, nodes: [], timers: [], fileAudio: audio };
+      this.active = ch;
+      void audio.play().then(() => {
+        const startMs = Date.now();
+        const targetV = Math.max(0, Math.min(1, this.targetVolume / 0.65));
+        const fadeIn = () => {
+          if (this.active !== ch || !ch.fileAudio) return;
+          const p = Math.min(1, (Date.now() - startMs) / (CROSSFADE_SEC * 1000));
+          ch.fileAudio.volume = targetV * p;
+          if (p < 1) window.requestAnimationFrame(fadeIn);
+        };
+        window.requestAnimationFrame(fadeIn);
+      }).catch(() => {});
       return;
     }
-    this.stop();
+
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain) return;
     this.setVolume(volume);
 
+    const bus = ctx.createGain();
+    const now = ctx.currentTime;
+    bus.gain.setValueAtTime(0.0001, now);
+    bus.gain.linearRampToValueAtTime(1.0, now + CROSSFADE_SEC);
+    bus.connect(this.masterGain);
+
+    const ch: ActiveChannel = { kind: resolved, bus, nodes: [], timers: [] };
+    this.active = ch;
+
     switch (resolved) {
-      case 'piano': {
-        // Peaceful felt-piano ballad in Fmaj7 -> Dm9 -> Bbmaj7 -> C6
-        const progression = [
-          [174.61, 261.63, 329.63, 392.0, 440.0], // Fmaj9
-          [146.83, 220.0, 261.63, 329.63, 392.0], // Dm9
-          [116.54, 233.08, 293.66, 349.23, 440.0], // Bbmaj7
-          [130.81, 196.0, 261.63, 329.63, 392.0], // C6
+      case 'forest_stream_birds': {
+        const bed = this.playNoise(ctx, ch, 'pink', 'bandpass', 640, 0.75, 0.48, 0.25);
+        this.addLfo(ctx, ch, 0.22, 180, bed.filter.frequency);
+        const trickle = this.playNoise(ctx, ch, 'white', 'bandpass', 1850, 1.5, 0.12, 0.35);
+        this.addLfo(ctx, ch, 0.37, 520, trickle.filter.frequency);
+        ch.timers.push(window.setInterval(() => {
+          if (this.active !== ch || Math.random() > 0.55) return;
+          this.triggerBirdChirp(ctx, ch, 2300);
+          window.setTimeout(() => {
+            if (this.active === ch && Math.random() > 0.45) this.triggerBirdChirp(ctx, ch, 2650);
+          }, 190);
+        }, 2900));
+        break;
+      }
+
+      case 'gentle_waves': {
+        const deep = this.playNoise(ctx, ch, 'brown', 'lowpass', 260, 0.55, 0.62);
+        this.addLfo(ctx, ch, 0.12, 0.4, deep.out.gain);
+        this.addLfo(ctx, ch, 0.12, 140, deep.filter.frequency);
+        const foam = this.playNoise(ctx, ch, 'pink', 'bandpass', 920, 0.48, 0.22, 0.32);
+        this.addLfo(ctx, ch, 0.11, 0.2, foam.out.gain);
+        break;
+      }
+
+      case 'fireplace_wind': {
+        const roar = this.playNoise(ctx, ch, 'brown', 'lowpass', 230, 0.6, 0.62);
+        this.addLfo(ctx, ch, 0.2, 0.12, roar.out.gain);
+        const wind = this.playNoise(ctx, ch, 'pink', 'bandpass', 520, 1.8, 0.22, 0.25);
+        this.addLfo(ctx, ch, 0.11, 210, wind.filter.frequency);
+        ch.timers.push(window.setInterval(() => {
+          if (this.active !== ch || Math.random() > 0.55) return;
+          const buf = ctx.createBuffer(1, 480, ctx.sampleRate);
+          const d = buf.getChannelData(0);
+          for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / 85);
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          const bp = ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.value = 1150 + Math.random() * 1100;
+          const g = ctx.createGain();
+          g.gain.value = 0.08 + Math.random() * 0.08;
+          src.connect(bp);
+          bp.connect(g);
+          g.connect(ch.bus);
+          src.start();
+        }, 430));
+        break;
+      }
+
+      case 'focus_drone': {
+        this.playNoise(ctx, ch, 'brown', 'lowpass', 260, 0.65, 0.52);
+        const g = ctx.createGain();
+        g.gain.value = 0.055;
+        g.connect(ch.bus);
+        ch.nodes.push(g);
+        for (const f of [98, 98.4, 147, 196]) {
+          const osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.value = f;
+          osc.connect(g);
+          osc.start();
+          ch.nodes.push(osc);
+        }
+        break;
+      }
+
+      case 'studio_rain': {
+        this.playNoise(ctx, ch, 'brown', 'lowpass', 240, 0.7, 0.56);
+        this.playNoise(ctx, ch, 'pink', 'bandpass', 740, 0.52, 0.42, 0.3);
+        break;
+      }
+
+      case 'garden_chimes': {
+        const breeze = this.playNoise(ctx, ch, 'pink', 'bandpass', 410, 0.85, 0.32, 0.25);
+        this.addLfo(ctx, ch, 0.09, 140, breeze.filter.frequency);
+        const scale = [392, 440, 523.25, 587.33, 659.25, 783.99];
+        const ring = () => {
+          if (this.active !== ch) return;
+          this.triggerBell(ctx, ch, scale[Math.floor(Math.random() * scale.length)], 0.055, Math.random() * 1.1 - 0.55);
+        };
+        ring();
+        ch.timers.push(window.setInterval(ring, 2900));
+        break;
+      }
+
+      case 'fast_synthwave': {
+        // 126 BPM warm analog bass arpeggio + soft kick + shimmering fifths
+        const stepMs = Math.round(60000 / 126 / 2);
+        const arp = [110, 164.81, 220, 164.81, 130.81, 196, 261.63, 196, 98, 146.83, 196, 146.83, 110, 164.81, 220, 261.63];
+        let step = 0;
+        const tick = () => {
+          if (this.active !== ch) return;
+          this.triggerTone(ctx, ch, arp[step % arp.length], 0.26, 0.085, 'sawtooth', (step % 2 === 0 ? -0.25 : 0.25), 0.01, 0.25, 3.2);
+          if (step % 2 === 0) this.triggerSoftKick(ctx, ch, 0.16);
+          if (step % 8 === 0) this.triggerTone(ctx, ch, arp[step % arp.length] * 2, 1.8, 0.045, 'triangle', 0, 0.18, 0.65, 2.5);
+          step += 1;
+        };
+        tick();
+        ch.timers.push(window.setInterval(tick, stepMs));
+        break;
+      }
+
+      case 'night_synthwave': {
+        // 96 BPM lush nocturnal analog pad & bassline
+        const chords = [
+          [110, 220, 261.63, 329.63],
+          [87.31, 174.61, 220, 261.63],
+          [130.81, 261.63, 329.63, 392],
+          [98, 196, 246.94, 293.66],
         ];
         let bar = 0;
         const playBar = () => {
-          if (!this.ctx || this.current !== 'piano') return;
-          const chord = progression[bar % progression.length];
-          // Warm bass root + soft rolling right-hand notes
-          this.triggerPianoNote(this.ctx, chord[0], 5.2, 0.13, -0.35);
-          chord.slice(1).forEach((note, idx) => {
-            window.setTimeout(() => {
-              if (!this.ctx || this.current !== 'piano') return;
-              this.triggerPianoNote(this.ctx, note, 3.6, 0.085 + (idx === 3 ? 0.02 : 0), -0.2 + idx * 0.2);
-            }, 350 + idx * 620 + Math.random() * 140);
+          if (this.active !== ch) return;
+          const c = chords[bar % chords.length];
+          this.triggerTone(ctx, ch, c[0], 2.5, 0.1, 'sawtooth', 0, 0.12, 0.35, 2.4);
+          c.slice(1).forEach((f, i) => {
+            this.triggerTone(ctx, ch, f, 2.8, 0.04, 'triangle', -0.4 + i * 0.4, 0.22, 0.65, 3.0);
           });
           bar += 1;
         };
         playBar();
-        this.timers.push(window.setInterval(playBar, 4600));
+        ch.timers.push(window.setInterval(playBar, 2500));
         break;
       }
 
-      case 'lofi': {
-        // Warm dusty vinyl bed + mellow Rhodes 7th chords + soft deep bass pulse
-        this.playStereoNoise(ctx, 'pink', 'bandpass', 2400, 0.6, 0.04);
+      case 'open_road_beat': {
+        const road = this.playNoise(ctx, ch, 'pink', 'bandpass', 460, 0.9, 0.32);
+        this.addLfo(ctx, ch, 0.14, 150, road.filter.frequency);
+        let beat = 0;
+        ch.timers.push(window.setInterval(() => {
+          if (this.active !== ch) return;
+          if (beat % 2 === 0) this.triggerSoftKick(ctx, ch, 0.15);
+          if (beat % 4 === 2) {
+            this.triggerTone(ctx, ch, 196, 0.7, 0.05, 'triangle', -0.2, 0.03, 0.4, 3);
+            this.triggerTone(ctx, ch, 293.66, 0.7, 0.04, 'sine', 0.25, 0.03, 0.45, 3);
+          }
+          beat += 1;
+        }, 340));
+        break;
+      }
+
+      case 'meadow_birds_bees': {
+        const breeze = this.playNoise(ctx, ch, 'pink', 'bandpass', 520, 0.75, 0.24, 0.2);
+        this.addLfo(ctx, ch, 0.12, 120, breeze.filter.frequency);
+        // Gentle buzzing bee drone drifting stereo
+        const beeOsc = ctx.createOscillator();
+        const beeLp = ctx.createBiquadFilter();
+        const beeGain = ctx.createGain();
+        const beePan = ctx.createStereoPanner();
+        beeOsc.type = 'sawtooth';
+        beeOsc.frequency.value = 148;
+        beeLp.type = 'bandpass';
+        beeLp.frequency.value = 420;
+        beeLp.Q.value = 2;
+        beeGain.gain.value = 0.014;
+        this.addLfo(ctx, ch, 0.18, 0.65, beePan.pan);
+        this.addLfo(ctx, ch, 0.25, 0.009, beeGain.gain);
+        beeOsc.connect(beeLp);
+        beeLp.connect(beeGain);
+        beeGain.connect(beePan);
+        beePan.connect(ch.bus);
+        beeOsc.start();
+        ch.nodes.push(beeOsc, beeLp, beeGain, beePan);
+        ch.timers.push(window.setInterval(() => {
+          if (this.active !== ch || Math.random() > 0.6) return;
+          this.triggerBirdChirp(ctx, ch, 2500);
+        }, 2600));
+        break;
+      }
+
+      case 'rain_on_leaves': {
+        this.playNoise(ctx, ch, 'brown', 'lowpass', 260, 0.65, 0.42);
+        this.playNoise(ctx, ch, 'pink', 'bandpass', 1450, 0.55, 0.48, 0.25);
+        this.playNoise(ctx, ch, 'white', 'highpass', 3600, 0.45, 0.08);
+        break;
+      }
+
+      case 'bamboo_water': {
+        const rustle = this.playNoise(ctx, ch, 'pink', 'bandpass', 1200, 0.9, 0.18, 0.2);
+        this.addLfo(ctx, ch, 0.18, 380, rustle.filter.frequency);
+        ch.timers.push(window.setInterval(() => {
+          if (this.active !== ch || Math.random() > 0.55) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          const pan = ctx.createStereoPanner();
+          pan.pan.value = Math.random() * 1.2 - 0.6;
+          const base = 680 + Math.random() * 480;
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(base, now);
+          osc.frequency.exponentialRampToValueAtTime(base * 1.55, now + 0.06);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(0.065, now + 0.008);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+          osc.connect(g);
+          g.connect(pan);
+          pan.connect(ch.bus);
+          if (this.reverbNode) pan.connect(this.reverbNode);
+          osc.start(now);
+          osc.stop(now + 0.25);
+        }, 1450));
+        break;
+      }
+
+      case 'acoustic_guitar': {
         const chords = [
-          [196.0, 246.94, 293.66, 369.99], // Gmaj7
-          [164.81, 196.0, 246.94, 293.66], // Em7
-          [130.81, 196.0, 246.94, 329.63], // Cmaj7
-          [146.83, 220.0, 261.63, 329.63], // D9sus
+          [196, 246.94, 293.66, 392], // G
+          [146.83, 220, 293.66, 369.99], // D
+          [164.81, 246.94, 329.63, 392], // Em
+          [130.81, 196, 261.63, 329.63], // C
         ];
         let idx = 0;
-        const loopChord = () => {
-          if (!this.ctx || this.current !== 'lofi') return;
+        const strum = () => {
+          if (this.active !== ch) return;
           const chord = chords[idx % chords.length];
-          this.triggerPianoNote(this.ctx, chord[0] / 2, 3.8, 0.12, 0);
-          chord.forEach((f, i) => {
-            this.triggerPianoNote(this.ctx!, f, 3.6, 0.055, -0.35 + i * 0.22);
+          chord.forEach((freq, i) => {
+            window.setTimeout(() => {
+              if (this.active !== ch) return;
+              this.triggerTone(ctx, ch, freq, 2.2, 0.075, 'triangle', -0.25 + i * 0.16, 0.012, 0.55, 5.2);
+            }, i * 180);
           });
           idx += 1;
         };
-        loopChord();
-        this.timers.push(window.setInterval(loopChord, 3800));
+        strum();
+        ch.timers.push(window.setInterval(strum, 3200));
         break;
       }
 
-      case 'rain': {
-        // 3-layer realistic stereo rain (low roof + mid patter + airy shimmer)
-        this.playStereoNoise(ctx, 'brown', 'lowpass', 320, 0.7, 0.55);
-        this.playStereoNoise(ctx, 'pink', 'bandpass', 1100, 0.45, 0.65, 0.25);
-        this.playStereoNoise(ctx, 'white', 'highpass', 3200, 0.4, 0.09);
+      case 'purr_piano': {
+        // Gentle purr breath (low-frequency modulated soft rumble)
+        const purr = this.playNoise(ctx, ch, 'brown', 'lowpass', 95, 1.4, 0.42);
+        this.addLfo(ctx, ch, 24, 0.16, purr.out.gain);
+        this.addLfo(ctx, ch, 0.28, 0.18, purr.out.gain);
+        // Slow warm felt piano chords
+        const prog = [
+          [174.61, 261.63, 329.63, 392],
+          [146.83, 220, 261.63, 329.63],
+          [116.54, 233.08, 293.66, 349.23],
+          [130.81, 196, 261.63, 329.63],
+        ];
+        let bar = 0;
+        const playBar = () => {
+          if (this.active !== ch) return;
+          const chord = prog[bar % prog.length];
+          chord.forEach((f, i) => {
+            window.setTimeout(() => {
+              if (this.active !== ch) return;
+              this.triggerTone(ctx, ch, f, 3.8, i === 0 ? 0.08 : 0.055, 'sine', -0.25 + i * 0.18, 0.03, 0.72, 3.5);
+            }, i * 480);
+          });
+          bar += 1;
+        };
+        playBar();
+        ch.timers.push(window.setInterval(playBar, 4600));
         break;
       }
 
-      case 'waves': {
-        // Deep asynchronous ocean surf swelling left & right naturally
-        const deep = this.playStereoNoise(ctx, 'brown', 'lowpass', 280, 0.55, 0.65);
-        this.addLfo(ctx, 0.125, 0.42, deep.out.gain);
-        this.addLfo(ctx, 0.125, 160, deep.filter.frequency);
-
-        const foam = this.playStereoNoise(ctx, 'pink', 'bandpass', 950, 0.45, 0.26, 0.35);
-        this.addLfo(ctx, 0.11, 0.22, foam.out.gain);
-        this.addLfo(ctx, 0.14, 520, foam.filter.frequency);
+      case 'dusk_crickets': {
+        this.playNoise(ctx, ch, 'pink', 'bandpass', 360, 0.7, 0.16);
+        const chirp = () => {
+          if (this.active !== ch) return;
+          const base = 3600 + Math.random() * 500;
+          const pan = Math.random() * 1.4 - 0.7;
+          [0, 75, 150].forEach((delay) => {
+            window.setTimeout(() => {
+              if (this.active !== ch) return;
+              this.triggerTone(ctx, ch, base, 0.05, 0.022, 'sine', pan, 0.008, 0.3, 2);
+            }, delay);
+          });
+        };
+        chirp();
+        ch.timers.push(window.setInterval(chirp, 1100));
         break;
       }
 
-      case 'thunder': {
-        this.playStereoNoise(ctx, 'brown', 'lowpass', 300, 0.65, 0.6);
-        this.playStereoNoise(ctx, 'pink', 'bandpass', 1050, 0.5, 0.58, 0.3);
-        const thunderId = window.setInterval(() => {
-          if (!this.ctx || !this.masterGain || !this.reverbNode || this.current !== 'thunder') return;
-          if (Math.random() > 0.38) return;
-          const now = this.ctx.currentTime;
-          const src = this.ctx.createBufferSource();
-          src.buffer = this.createNoiseBuffer(this.ctx, 'brown', 5.5);
-          const lp = this.ctx.createBiquadFilter();
+      case 'country_morning': {
+        const breeze = this.playNoise(ctx, ch, 'pink', 'bandpass', 480, 0.8, 0.24, 0.2);
+        this.addLfo(ctx, ch, 0.09, 120, breeze.filter.frequency);
+        ch.timers.push(window.setInterval(() => {
+          if (this.active !== ch || Math.random() > 0.6) return;
+          this.triggerBirdChirp(ctx, ch, 2100);
+          if (Math.random() > 0.6) {
+            window.setTimeout(() => {
+              if (this.active === ch) this.triggerBirdChirp(ctx, ch, 1750);
+            }, 340);
+          }
+        }, 2800));
+        break;
+      }
+
+      case 'ambient_pad': {
+        const chords = [
+          [110, 164.81, 220, 329.63],
+          [98, 146.83, 196, 293.66],
+          [87.31, 130.81, 174.61, 261.63],
+        ];
+        let bar = 0;
+        const swell = () => {
+          if (this.active !== ch) return;
+          const c = chords[bar % chords.length];
+          c.forEach((f, i) => {
+            this.triggerTone(ctx, ch, f, 6.2, 0.042, 'sine', -0.45 + i * 0.3, 1.4, 0.85, 2.2);
+          });
+          bar += 1;
+        };
+        swell();
+        ch.timers.push(window.setInterval(swell, 5600));
+        break;
+      }
+
+      case 'cinematic_pulse': {
+        let step = 0;
+        ch.timers.push(window.setInterval(() => {
+          if (this.active !== ch) return;
+          if (step % 2 === 0) this.triggerTone(ctx, ch, 73.42, 0.85, 0.14, 'triangle', 0, 0.04, 0.45, 2.5);
+          if (step % 8 === 0) {
+            this.triggerTone(ctx, ch, 146.83, 3.8, 0.055, 'sawtooth', -0.35, 0.4, 0.72, 2.2);
+            this.triggerTone(ctx, ch, 220, 3.8, 0.05, 'sawtooth', 0.35, 0.4, 0.72, 2.2);
+          }
+          step += 1;
+        }, 560));
+        break;
+      }
+
+      case 'rainy_city_thunder': {
+        this.playNoise(ctx, ch, 'brown', 'lowpass', 300, 0.65, 0.56);
+        this.playNoise(ctx, ch, 'pink', 'bandpass', 1050, 0.5, 0.52, 0.28);
+        ch.timers.push(window.setInterval(() => {
+          if (this.active !== ch || Math.random() > 0.36) return;
+          const now = ctx.currentTime;
+          const src = ctx.createBufferSource();
+          src.buffer = this.createSeamlessNoiseBuffer(ctx, 'brown', 5);
+          const lp = ctx.createBiquadFilter();
           lp.type = 'lowpass';
-          lp.frequency.setValueAtTime(160, now);
-          lp.frequency.exponentialRampToValueAtTime(48, now + 4.8);
-          const g = this.ctx.createGain();
+          lp.frequency.setValueAtTime(155, now);
+          lp.frequency.exponentialRampToValueAtTime(46, now + 4.4);
+          const g = ctx.createGain();
           g.gain.setValueAtTime(0.0001, now);
-          g.gain.linearRampToValueAtTime(0.45, now + 0.5);
-          g.gain.exponentialRampToValueAtTime(0.0001, now + 5.2);
+          g.gain.linearRampToValueAtTime(0.42, now + 0.45);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 4.8);
           src.connect(lp);
           lp.connect(g);
-          g.connect(this.masterGain);
-          g.connect(this.reverbNode);
+          g.connect(ch.bus);
+          if (this.reverbNode) g.connect(this.reverbNode);
           src.start(now);
-          src.stop(now + 5.4);
-        }, 5500);
-        this.timers.push(thunderId);
-        break;
-      }
-
-      case 'meadow': {
-        // Gentle bubbling forest stream across stereo field
-        const bed = this.playStereoNoise(ctx, 'pink', 'bandpass', 620, 0.7, 0.55, 0.2);
-        this.addLfo(ctx, 0.24, 180, bed.filter.frequency);
-        const trickle = this.playStereoNoise(ctx, 'white', 'bandpass', 1850, 1.4, 0.14, 0.35);
-        this.addLfo(ctx, 0.41, 640, trickle.filter.frequency);
-        this.addLfo(ctx, 0.33, 0.08, trickle.out.gain);
-        break;
-      }
-
-      case 'nature': {
-        // Swaying warm pine-forest breeze
-        const wind1 = this.playStereoNoise(ctx, 'pink', 'bandpass', 420, 0.85, 0.62, 0.28);
-        this.addLfo(ctx, 0.09, 175, wind1.filter.frequency);
-        this.addLfo(ctx, 0.07, 0.25, wind1.out.gain);
-        this.playStereoNoise(ctx, 'brown', 'lowpass', 190, 0.6, 0.32);
-        break;
-      }
-
-      case 'alpine': {
-        // Cozy fireplace: warm low roar + soft muffled wood crackles (zero harsh clicks)
-        const roar = this.playStereoNoise(ctx, 'brown', 'lowpass', 240, 0.6, 0.68);
-        this.addLfo(ctx, 0.22, 0.14, roar.out.gain);
-        this.playStereoNoise(ctx, 'pink', 'bandpass', 640, 0.5, 0.2);
-
-        const crackleId = window.setInterval(() => {
-          if (!this.ctx || !this.masterGain || !this.reverbNode || this.current !== 'alpine') return;
-          if (Math.random() > 0.55) return;
-          const now = this.ctx.currentTime;
-          const buf = this.ctx.createBuffer(1, 520, this.ctx.sampleRate);
-          const d = buf.getChannelData(0);
-          for (let i = 0; i < d.length; i++) {
-            d[i] = (Math.random() * 2 - 1) * Math.exp(-i / 90);
-          }
-          const src = this.ctx.createBufferSource();
-          src.buffer = buf;
-          const bp = this.ctx.createBiquadFilter();
-          bp.type = 'bandpass';
-          bp.frequency.value = 1100 + Math.random() * 1200;
-          bp.Q.value = 1.2;
-          const g = this.ctx.createGain();
-          g.gain.value = 0.08 + Math.random() * 0.09;
-          const pan = this.ctx.createStereoPanner();
-          pan.pan.value = Math.random() * 1.2 - 0.6;
-          src.connect(bp);
-          bp.connect(g);
-          g.connect(pan);
-          pan.connect(this.masterGain);
-          pan.connect(this.reverbNode);
-          src.start(now);
-        }, 420);
-        this.timers.push(crackleId);
-        break;
-      }
-
-      case 'studio': {
-        // Warm muffled rain heard from inside a cozy room
-        this.playStereoNoise(ctx, 'brown', 'lowpass', 220, 0.7, 0.58);
-        this.playStereoNoise(ctx, 'pink', 'bandpass', 720, 0.55, 0.42, 0.35);
-        break;
-      }
-
-      case 'sakura': {
-        // Serene temple bells + gentle singing-bowl shimmer
-        const notes = [392.0, 440.0, 523.25, 587.33, 659.25, 783.99];
-        const ring = () => {
-          if (!this.ctx || this.current !== 'sakura') return;
-          const freq = notes[Math.floor(Math.random() * notes.length)];
-          this.triggerBell(this.ctx, freq, 0.065, Math.random() * 1.1 - 0.55);
-        };
-        this.playStereoNoise(ctx, 'pink', 'bandpass', 380, 0.8, 0.22);
-        ring();
-        this.timers.push(window.setInterval(ring, 3100));
-        break;
-      }
-
-      case 'brown': {
-        // Pure velvet low-frequency focus brown noise
-        this.playStereoNoise(ctx, 'brown', 'lowpass', 310, 0.65, 0.92);
-        break;
-      }
-
-      case 'hum': {
-        // Lush Tibetan singing-bowl harmonic drone with gentle binaural warmth
-        const freqs = [174.0, 174.8, 261.0, 348.0];
-        const bowlGain = ctx.createGain();
-        bowlGain.gain.value = 0.065;
-        const lp = ctx.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.value = 540;
-        bowlGain.connect(lp);
-        lp.connect(this.masterGain);
-        if (this.reverbNode) lp.connect(this.reverbNode);
-        this.nodes.push(bowlGain, lp);
-
-        for (const f of freqs) {
-          const osc = ctx.createOscillator();
-          osc.type = 'sine';
-          osc.frequency.value = f;
-          osc.connect(bowlGain);
-          osc.start();
-          this.nodes.push(osc);
-        }
+          src.stop(now + 4.9);
+        }, 5600));
         break;
       }
     }
-
-    this.current = resolved;
   }
 }
 

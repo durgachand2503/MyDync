@@ -1,46 +1,53 @@
-/* MyDync — 13 Additional Lifestyle & Fandom Theme Worlds
-   Every variable flows through cards, buttons, charts, inputs, nav, and modals on ALL pages. */
+/* MyDync — 13 Additional Lifestyle & Horizon Theme Worlds
+   Every variable flows through cards, buttons, charts, inputs, nav, status bar, and modals on ALL pages. */
 
 /* 1. FORMULA 1 — Carbon Asphalt & Racing Crimson */
 :root[data-world="f1"], .dark[data-world="f1"] {
   color-scheme: dark;
   --bg: #090a0c;
-  --surface: rgba(18, 20, 25, 0.86);
+  --surface: rgba(20, 22, 27, 0.88);
   --surface-alt: rgba(34, 37, 45, 0.72);
-  --glass: rgba(10, 11, 14, 0.84);
+  --glass: rgba(10, 11, 14, 0.86);
   --glass-strong: rgba(20, 22, 27, 0.96);
+  --status-bar: #090a0c;
+  --nav-bg: #0e1014;
   --text: #f5f7fa;
-  --text-muted: #9da4b0;
-  --border: rgba(225, 6, 0, 0.16);
-  --border-strong: rgba(225, 6, 0, 0.34);
+  --text-muted: #a1a9b6;
+  --border: rgba(255, 69, 58, 0.18);
+  --border-strong: rgba(255, 69, 58, 0.36);
   --ring-track: rgba(255, 255, 255, 0.09);
-  --primary: #e10600;
-  --primary-end: #ff453a;
-  --primary-foreground: #ffffff;
-  --primary-soft: rgba(225, 6, 0, 0.18);
-  --danger: #ff453a;
-  --danger-soft: rgba(255, 69, 58, 0.18);
+  --primary: #ff453a;
+  --primary-end: #ff6961;
+  --primary-foreground: #090a0c;
+  --primary-soft: rgba(255, 69, 58, 0.18);
+  --danger: #ff6961;
+  --danger-soft: rgba(255, 105, 97, 0.18);
   --accent-habits: #00d2be;
   --accent-habits-end: #38e8d8;
-  --accent-tasks: #e10600;
-  --accent-tasks-end: #ff4b3e;
+  --accent-tasks: #ff453a;
+  --accent-tasks-end: #ff6961;
   --accent-finance: #ffd60a;
-  --accent-finance-end: #ff9f0a;
+  --accent-finance-end: #ffdf40;
   --accent-wellness: #38bdf8;
-  --accent-wellness-end: #00d2be;
-  --accent-diary: #ff375f;
-  --accent-diary-end: #ff6b81;
-  --grad-primary: linear-gradient(135deg, #e10600, #ff453a);
+  --accent-wellness-end: #67e8f9;
+  --accent-diary: #ff6482;
+  --accent-diary-end: #ff859d;
+  --chart-1: #ff453a;
+  --chart-2: #00d2be;
+  --chart-3: #ffd60a;
+  --chart-4: #38bdf8;
+  --chart-5: #ff6482;
+  --grad-primary: linear-gradient(135deg, #ff453a, #ff6961);
   --grad-habits: linear-gradient(135deg, #00b8a6, #00e5cf);
-  --grad-tasks: linear-gradient(135deg, #e10600, #ff4b3e);
+  --grad-tasks: linear-gradient(135deg, #ff453a, #ff6961);
   --grad-finance: linear-gradient(135deg, #f59e0b, #ffd60a);
-  --grad-wellness: linear-gradient(135deg, #0284c7, #00d2be);
-  --grad-diary: linear-gradient(135deg, #e11d48, #ff4d6d);
+  --grad-wellness: linear-gradient(135deg, #0284c7, #38bdf8);
+  --grad-diary: linear-gradient(135deg, #e11d48, #ff6482);
   --font-display-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
   --font-num-family: "JetBrains Mono", "Inter", ui-monospace, monospace;
   --radius-card: 12px;
   --radius-button: 8px;
-  --shadow-card: 0 14px 36px -14px rgba(0, 0, 0, 0.85), inset 0 2px 0 0 rgba(225, 6, 0, 0.35);
+  --shadow-card: 0 14px 36px -14px rgba(0, 0, 0, 0.85), inset 0 2px 0 0 rgba(255, 69, 58, 0.35);
   --shadow-popover: 0 24px 60px -12px rgba(0, 0, 0, 0.92);
   --card-inset: inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
 }
@@ -55,34 +62,41 @@
 :root[data-world="cars"], .dark[data-world="cars"] {
   color-scheme: dark;
   --bg: #0c0f15;
-  --surface: rgba(20, 25, 35, 0.84);
-  --surface-alt: rgba(37, 45, 60, 0.65);
-  --glass: rgba(12, 16, 22, 0.82);
+  --surface: rgba(21, 26, 36, 0.86);
+  --surface-alt: rgba(37, 45, 60, 0.7);
+  --glass: rgba(12, 16, 22, 0.84);
   --glass-strong: rgba(21, 27, 38, 0.96);
+  --status-bar: #0c0f15;
+  --nav-bg: #10141c;
   --text: #f1f5f9;
-  --text-muted: #94a3b8;
-  --border: rgba(255, 107, 43, 0.14);
-  --border-strong: rgba(255, 107, 43, 0.28);
+  --text-muted: #99a8bd;
+  --border: rgba(255, 122, 61, 0.16);
+  --border-strong: rgba(255, 122, 61, 0.3);
   --ring-track: rgba(255, 255, 255, 0.09);
-  --primary: #ff6b2b;
-  --primary-end: #ff9f43;
+  --primary: #ff7a3d;
+  --primary-end: #ffa552;
   --primary-foreground: #0c0f15;
-  --primary-soft: rgba(255, 107, 43, 0.17);
+  --primary-soft: rgba(255, 122, 61, 0.18);
   --danger: #fb7185;
-  --danger-soft: rgba(251, 113, 133, 0.16);
+  --danger-soft: rgba(251, 113, 133, 0.17);
   --accent-habits: #2dd4bf;
-  --accent-habits-end: #14b8a6;
-  --accent-tasks: #ff6b2b;
-  --accent-tasks-end: #ff9f43;
+  --accent-habits-end: #5eead4;
+  --accent-tasks: #ff7a3d;
+  --accent-tasks-end: #ffa552;
   --accent-finance: #facc15;
-  --accent-finance-end: #f59e0b;
+  --accent-finance-end: #fde047;
   --accent-wellness: #60a5fa;
-  --accent-wellness-end: #38bdf8;
+  --accent-wellness-end: #93c5fd;
   --accent-diary: #f472b6;
-  --accent-diary-end: #fb7185;
-  --grad-primary: linear-gradient(135deg, #ff6b2b, #ff9f43);
+  --accent-diary-end: #f9a8d4;
+  --chart-1: #ff7a3d;
+  --chart-2: #2dd4bf;
+  --chart-3: #facc15;
+  --chart-4: #60a5fa;
+  --chart-5: #f472b6;
+  --grad-primary: linear-gradient(135deg, #ff7a3d, #ffa552);
   --grad-habits: linear-gradient(135deg, #0d9488, #2dd4bf);
-  --grad-tasks: linear-gradient(135deg, #ea580c, #ff8a4c);
+  --grad-tasks: linear-gradient(135deg, #ff7a3d, #ffa552);
   --grad-finance: linear-gradient(135deg, #d97706, #facc15);
   --grad-wellness: linear-gradient(135deg, #2563eb, #60a5fa);
   --grad-diary: linear-gradient(135deg, #db2777, #f472b6);
@@ -96,7 +110,7 @@
 }
 :root[data-world="cars"] body {
   background-image:
-    radial-gradient(ellipse 65% 40% at 20% -10%, rgba(255, 107, 43, 0.16), transparent 65%),
+    radial-gradient(ellipse 65% 40% at 20% -10%, rgba(255, 122, 61, 0.16), transparent 65%),
     radial-gradient(ellipse 50% 35% at 90% 5%, rgba(96, 165, 250, 0.1), transparent 65%);
   background-attachment: fixed;
 }
@@ -105,32 +119,39 @@
 :root[data-world="bikes"], .dark[data-world="bikes"] {
   color-scheme: dark;
   --bg: #0a0e0f;
-  --surface: rgba(18, 25, 26, 0.85);
-  --surface-alt: rgba(34, 46, 46, 0.65);
-  --glass: rgba(10, 15, 16, 0.82);
+  --surface: rgba(19, 26, 27, 0.87);
+  --surface-alt: rgba(34, 46, 46, 0.7);
+  --glass: rgba(10, 15, 16, 0.84);
   --glass-strong: rgba(19, 27, 28, 0.96);
+  --status-bar: #0a0e0f;
+  --nav-bg: #0e1314;
   --text: #ecf4f0;
-  --text-muted: #93aba8;
-  --border: rgba(154, 230, 0, 0.15);
-  --border-strong: rgba(154, 230, 0, 0.32);
-  --ring-track: rgba(255, 255, 255, 0.08);
+  --text-muted: #98b0ad;
+  --border: rgba(154, 230, 0, 0.17);
+  --border-strong: rgba(154, 230, 0, 0.34);
+  --ring-track: rgba(255, 255, 255, 0.09);
   --primary: #9ae600;
-  --primary-end: #38bdf8;
+  --primary-end: #67e8f9;
   --primary-foreground: #0a0e0f;
   --primary-soft: rgba(154, 230, 0, 0.16);
-  --danger: #ff5b5b;
-  --danger-soft: rgba(255, 91, 91, 0.16);
+  --danger: #ff6b6b;
+  --danger-soft: rgba(255, 107, 107, 0.16);
   --accent-habits: #9ae600;
   --accent-habits-end: #bef264;
   --accent-tasks: #38bdf8;
-  --accent-tasks-end: #22d3ee;
+  --accent-tasks-end: #67e8f9;
   --accent-finance: #facc15;
-  --accent-finance-end: #fb923c;
+  --accent-finance-end: #fde047;
   --accent-wellness: #22d3ee;
-  --accent-wellness-end: #0ea5e9;
+  --accent-wellness-end: #67e8f9;
   --accent-diary: #c084fc;
-  --accent-diary-end: #f472b6;
-  --grad-primary: linear-gradient(135deg, #74c400, #a8f000);
+  --accent-diary-end: #d8b4fe;
+  --chart-1: #9ae600;
+  --chart-2: #38bdf8;
+  --chart-3: #facc15;
+  --chart-4: #22d3ee;
+  --chart-5: #c084fc;
+  --grad-primary: linear-gradient(135deg, #9ae600, #67e8f9);
   --grad-habits: linear-gradient(135deg, #65a30d, #a3e635);
   --grad-tasks: linear-gradient(135deg, #0284c7, #38bdf8);
   --grad-finance: linear-gradient(135deg, #d97706, #facc15);
@@ -151,41 +172,48 @@
   background-attachment: fixed;
 }
 
-/* 4. WILDFLOWERS — Blush Cream & Meadow Blooms (Light) */
+/* 4. WILDFLOWERS — Blush Cream & Peony (Light) */
 :root[data-world="flowers"] {
   color-scheme: light;
   --bg: #fcf6f8;
-  --surface: rgba(255, 252, 253, 0.91);
-  --surface-alt: rgba(246, 231, 238, 0.65);
-  --glass: rgba(253, 245, 248, 0.86);
+  --surface: rgba(255, 252, 253, 0.92);
+  --surface-alt: rgba(243, 228, 235, 0.72);
+  --glass: rgba(253, 245, 248, 0.88);
   --glass-strong: rgba(255, 252, 253, 0.98);
+  --status-bar: #fcf6f8;
+  --nav-bg: #fdf5f8;
   --text: #35212c;
-  --text-muted: #755667;
-  --border: rgba(212, 77, 125, 0.13);
-  --border-strong: rgba(212, 77, 125, 0.25);
-  --ring-track: rgba(212, 77, 125, 0.11);
-  --primary: #d44d7d;
-  --primary-end: #9d72d6;
+  --text-muted: #694c5c;
+  --border: rgba(173, 51, 96, 0.14);
+  --border-strong: rgba(173, 51, 96, 0.26);
+  --ring-track: rgba(173, 51, 96, 0.11);
+  --primary: #ad3360;
+  --primary-end: #7b4eb8;
   --primary-foreground: #ffffff;
-  --primary-soft: rgba(212, 77, 125, 0.12);
-  --danger: #c93b4b;
-  --danger-soft: rgba(201, 59, 75, 0.11);
-  --accent-habits: #3f8a67;
-  --accent-habits-end: #67b08e;
-  --accent-tasks: #845ec2;
-  --accent-tasks-end: #aa88de;
-  --accent-finance: #d98236;
-  --accent-finance-end: #f0ab64;
-  --accent-wellness: #4a96a8;
-  --accent-wellness-end: #77bdcc;
-  --accent-diary: #d44d7d;
-  --accent-diary-end: #ed82a7;
-  --grad-primary: linear-gradient(135deg, #d44d7d, #9d72d6);
-  --grad-habits: linear-gradient(135deg, #3f8a67, #67b08e);
-  --grad-tasks: linear-gradient(135deg, #845ec2, #aa88de);
-  --grad-finance: linear-gradient(135deg, #d98236, #f0ab64);
-  --grad-wellness: linear-gradient(135deg, #4a96a8, #77bdcc);
-  --grad-diary: linear-gradient(135deg, #d44d7d, #ed82a7);
+  --primary-soft: rgba(173, 51, 96, 0.12);
+  --danger: #a62d3b;
+  --danger-soft: rgba(166, 45, 59, 0.11);
+  --accent-habits: #2b6e52;
+  --accent-habits-end: #489474;
+  --accent-tasks: #6e48ab;
+  --accent-tasks-end: #8c66cc;
+  --accent-finance: #a2571c;
+  --accent-finance-end: #c47433;
+  --accent-wellness: #2d6f7f;
+  --accent-wellness-end: #4893a6;
+  --accent-diary: #ad3360;
+  --accent-diary-end: #d45282;
+  --chart-1: #ad3360;
+  --chart-2: #6e48ab;
+  --chart-3: #2b6e52;
+  --chart-4: #a2571c;
+  --chart-5: #2d6f7f;
+  --grad-primary: linear-gradient(135deg, #ad3360, #7b4eb8);
+  --grad-habits: linear-gradient(135deg, #2b6e52, #489474);
+  --grad-tasks: linear-gradient(135deg, #6e48ab, #8c66cc);
+  --grad-finance: linear-gradient(135deg, #a2571c, #c47433);
+  --grad-wellness: linear-gradient(135deg, #2d6f7f, #4893a6);
+  --grad-diary: linear-gradient(135deg, #ad3360, #d45282);
   --font-display-family: "Fraunces", Georgia, serif;
   --font-num-family: "Plus Jakarta Sans", "Inter", sans-serif;
   --radius-card: 28px;
@@ -196,8 +224,8 @@
 }
 :root[data-world="flowers"] body {
   background-image:
-    radial-gradient(ellipse 70% 42% at 18% 0%, rgba(212, 77, 125, 0.14), transparent 65%),
-    radial-gradient(ellipse 60% 38% at 88% 4%, rgba(157, 114, 214, 0.14), transparent 62%);
+    radial-gradient(ellipse 70% 42% at 18% 0%, rgba(173, 51, 96, 0.12), transparent 65%),
+    radial-gradient(ellipse 60% 38% at 88% 4%, rgba(110, 72, 171, 0.12), transparent 62%);
   background-attachment: fixed;
 }
 
@@ -205,37 +233,44 @@
 :root[data-world="garden"] {
   color-scheme: light;
   --bg: #f1f7f1;
-  --surface: rgba(255, 255, 252, 0.91);
-  --surface-alt: rgba(220, 236, 222, 0.65);
-  --glass: rgba(242, 249, 242, 0.86);
+  --surface: rgba(255, 255, 252, 0.92);
+  --surface-alt: rgba(220, 236, 224, 0.72);
+  --glass: rgba(242, 249, 242, 0.88);
   --glass-strong: rgba(255, 255, 252, 0.98);
+  --status-bar: #f1f7f1;
+  --nav-bg: #f2f9f2;
   --text: #193124;
-  --text-muted: #4b6b59;
-  --border: rgba(43, 110, 76, 0.12);
-  --border-strong: rgba(43, 110, 76, 0.24);
-  --ring-track: rgba(43, 110, 76, 0.11);
-  --primary: #2b6e4c;
-  --primary-end: #52a070;
+  --text-muted: #426050;
+  --border: rgba(35, 99, 66, 0.13);
+  --border-strong: rgba(35, 99, 66, 0.25);
+  --ring-track: rgba(35, 99, 66, 0.11);
+  --primary: #236342;
+  --primary-end: #2e7d54;
   --primary-foreground: #ffffff;
-  --primary-soft: rgba(43, 110, 76, 0.13);
-  --danger: #bf483b;
-  --danger-soft: rgba(191, 72, 59, 0.11);
-  --accent-habits: #2b6e4c;
-  --accent-habits-end: #52a070;
-  --accent-tasks: #3c7a74;
-  --accent-tasks-end: #63a49d;
-  --accent-finance: #d49630;
-  --accent-finance-end: #ebc065;
-  --accent-wellness: #328899;
-  --accent-wellness-end: #5db2c2;
-  --accent-diary: #c26470;
-  --accent-diary-end: #dc8f98;
-  --grad-primary: linear-gradient(135deg, #2b6e4c, #52a070);
-  --grad-habits: linear-gradient(135deg, #2b6e4c, #52a070);
-  --grad-tasks: linear-gradient(135deg, #3c7a74, #63a49d);
-  --grad-finance: linear-gradient(135deg, #d49630, #ebc065);
-  --grad-wellness: linear-gradient(135deg, #328899, #5db2c2);
-  --grad-diary: linear-gradient(135deg, #c26470, #dc8f98);
+  --primary-soft: rgba(35, 99, 66, 0.13);
+  --danger: #a33429;
+  --danger-soft: rgba(163, 52, 41, 0.11);
+  --accent-habits: #236342;
+  --accent-habits-end: #3d8c63;
+  --accent-tasks: #2a635e;
+  --accent-tasks-end: #428a84;
+  --accent-finance: #946113;
+  --accent-finance-end: #b87e22;
+  --accent-wellness: #246b7a;
+  --accent-wellness-end: #3c90a1;
+  --accent-diary: #9e4250;
+  --accent-diary-end: #c46271;
+  --chart-1: #236342;
+  --chart-2: #2a635e;
+  --chart-3: #946113;
+  --chart-4: #246b7a;
+  --chart-5: #9e4250;
+  --grad-primary: linear-gradient(135deg, #236342, #2e7d54);
+  --grad-habits: linear-gradient(135deg, #236342, #3d8c63);
+  --grad-tasks: linear-gradient(135deg, #2a635e, #428a84);
+  --grad-finance: linear-gradient(135deg, #946113, #b87e22);
+  --grad-wellness: linear-gradient(135deg, #246b7a, #3c90a1);
+  --grad-diary: linear-gradient(135deg, #9e4250, #c46271);
   --font-display-family: "Fraunces", Georgia, serif;
   --font-num-family: "Plus Jakarta Sans", "Inter", sans-serif;
   --radius-card: 26px;
@@ -246,46 +281,53 @@
 }
 :root[data-world="garden"] body {
   background-image:
-    radial-gradient(ellipse 72% 40% at 15% -5%, rgba(82, 160, 112, 0.16), transparent 65%),
-    radial-gradient(ellipse 56% 35% at 88% 4%, rgba(235, 192, 101, 0.16), transparent 62%);
+    radial-gradient(ellipse 72% 40% at 15% -5%, rgba(82, 160, 112, 0.15), transparent 65%),
+    radial-gradient(ellipse 56% 35% at 88% 4%, rgba(235, 192, 101, 0.15), transparent 62%);
   background-attachment: fixed;
 }
 
-/* 6. BAMBOO PANDA — Ink Charcoal & Fresh Bamboo (Light) */
+/* 6. BAMBOO PANDA — Rice Paper & Bamboo (Light) */
 :root[data-world="panda"] {
   color-scheme: light;
   --bg: #f5f7f4;
   --surface: rgba(255, 255, 255, 0.95);
-  --surface-alt: rgba(226, 232, 226, 0.65);
-  --glass: rgba(246, 248, 245, 0.88);
+  --surface-alt: rgba(226, 232, 226, 0.72);
+  --glass: rgba(246, 248, 245, 0.9);
   --glass-strong: rgba(255, 255, 255, 0.98);
+  --status-bar: #f5f7f4;
+  --nav-bg: #f6f8f5;
   --text: #1b201d;
-  --text-muted: #58635c;
+  --text-muted: #4e5952;
   --border: rgba(27, 32, 29, 0.12);
   --border-strong: rgba(27, 32, 29, 0.24);
-  --ring-track: rgba(27, 32, 29, 0.1);
+  --ring-track: rgba(27, 32, 29, 0.11);
   --primary: #212623;
-  --primary-end: #3e8f60;
+  --primary-end: #2c6e49;
   --primary-foreground: #ffffff;
-  --primary-soft: rgba(62, 143, 96, 0.13);
-  --danger: #c04338;
-  --danger-soft: rgba(192, 67, 56, 0.11);
-  --accent-habits: #3e8f60;
-  --accent-habits-end: #65b586;
+  --primary-soft: rgba(44, 110, 73, 0.13);
+  --danger: #a63429;
+  --danger-soft: rgba(166, 52, 41, 0.11);
+  --accent-habits: #2c6e49;
+  --accent-habits-end: #499469;
   --accent-tasks: #2c3530;
-  --accent-tasks-end: #526158;
-  --accent-finance: #c4842f;
-  --accent-finance-end: #dfa958;
-  --accent-wellness: #3f8a96;
-  --accent-wellness-end: #68aeb8;
-  --accent-diary: #8e5f70;
-  --accent-diary-end: #b58898;
-  --grad-primary: linear-gradient(135deg, #1d221f, #3e8f60);
-  --grad-habits: linear-gradient(135deg, #2d734b, #56ab79);
-  --grad-tasks: linear-gradient(135deg, #1d221f, #48544d);
-  --grad-finance: linear-gradient(135deg, #c4842f, #dfa958);
-  --grad-wellness: linear-gradient(135deg, #3f8a96, #68aeb8);
-  --grad-diary: linear-gradient(135deg, #8e5f70, #b58898);
+  --accent-tasks-end: #4b5a51;
+  --accent-finance: #996018;
+  --accent-finance-end: #bd7c2a;
+  --accent-wellness: #2b6c77;
+  --accent-wellness-end: #46909c;
+  --accent-diary: #7f4d5f;
+  --accent-diary-end: #a36c80;
+  --chart-1: #212623;
+  --chart-2: #2c6e49;
+  --chart-3: #996018;
+  --chart-4: #2b6c77;
+  --chart-5: #7f4d5f;
+  --grad-primary: linear-gradient(135deg, #212623, #2c6e49);
+  --grad-habits: linear-gradient(135deg, #2c6e49, #499469);
+  --grad-tasks: linear-gradient(135deg, #212623, #424f47);
+  --grad-finance: linear-gradient(135deg, #996018, #bd7c2a);
+  --grad-wellness: linear-gradient(135deg, #2b6c77, #46909c);
+  --grad-diary: linear-gradient(135deg, #7f4d5f, #a36c80);
   --font-display-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
   --font-num-family: "JetBrains Mono", "Inter", ui-monospace, monospace;
   --radius-card: 24px;
@@ -296,47 +338,54 @@
 }
 :root[data-world="panda"] body {
   background-image:
-    radial-gradient(ellipse 68% 40% at 80% 0%, rgba(62, 143, 96, 0.12), transparent 65%),
-    linear-gradient(to right, rgba(62, 143, 96, 0.04) 1px, transparent 1px);
+    radial-gradient(ellipse 68% 40% at 80% 0%, rgba(44, 110, 73, 0.11), transparent 65%),
+    linear-gradient(to right, rgba(44, 110, 73, 0.04) 1px, transparent 1px);
   background-size: 100% 100%, 72px 72px;
   background-attachment: fixed;
 }
 
-/* 7. GOLDEN PAWS (DOGS) — Warm Biscuit & Sunny Amber (Light) */
+/* 7. GOLDEN PAWS — Warm Biscuit & Amber (Light) */
 :root[data-world="dogs"] {
   color-scheme: light;
   --bg: #faf4eb;
-  --surface: rgba(255, 252, 246, 0.93);
-  --surface-alt: rgba(242, 228, 206, 0.65);
-  --glass: rgba(251, 245, 236, 0.86);
+  --surface: rgba(255, 252, 246, 0.94);
+  --surface-alt: rgba(240, 227, 206, 0.72);
+  --glass: rgba(251, 245, 236, 0.88);
   --glass-strong: rgba(255, 252, 246, 0.98);
+  --status-bar: #faf4eb;
+  --nav-bg: #fbf5ec;
   --text: #362417;
-  --text-muted: #785d47;
-  --border: rgba(196, 116, 41, 0.14);
-  --border-strong: rgba(196, 116, 41, 0.27);
+  --text-muted: #694f3b;
+  --border: rgba(158, 84, 18, 0.14);
+  --border-strong: rgba(158, 84, 18, 0.27);
   --ring-track: rgba(138, 86, 36, 0.11);
-  --primary: #c47429;
-  --primary-end: #e69d4a;
+  --primary: #9e5412;
+  --primary-end: #a85914;
   --primary-foreground: #ffffff;
-  --primary-soft: rgba(196, 116, 41, 0.13);
-  --danger: #bf4436;
-  --danger-soft: rgba(191, 68, 54, 0.11);
-  --accent-habits: #49875e;
-  --accent-habits-end: #71ad85;
-  --accent-tasks: #c47429;
-  --accent-tasks-end: #e69d4a;
-  --accent-finance: #b86c1e;
-  --accent-finance-end: #e09f3e;
-  --accent-wellness: #3d8794;
-  --accent-wellness-end: #67adba;
-  --accent-diary: #c25c6b;
-  --accent-diary-end: #de8894;
-  --grad-primary: linear-gradient(135deg, #c47429, #e69d4a);
-  --grad-habits: linear-gradient(135deg, #49875e, #71ad85);
-  --grad-tasks: linear-gradient(135deg, #c47429, #e69d4a);
-  --grad-finance: linear-gradient(135deg, #b86c1e, #e09f3e);
-  --grad-wellness: linear-gradient(135deg, #3d8794, #67adba);
-  --grad-diary: linear-gradient(135deg, #c25c6b, #de8894);
+  --primary-soft: rgba(158, 84, 18, 0.13);
+  --danger: #a63226;
+  --danger-soft: rgba(166, 50, 38, 0.11);
+  --accent-habits: #336947;
+  --accent-habits-end: #4d8f66;
+  --accent-tasks: #9e5412;
+  --accent-tasks-end: #a85914;
+  --accent-finance: #915211;
+  --accent-finance-end: #b86e1f;
+  --accent-wellness: #2b6b76;
+  --accent-wellness-end: #47909c;
+  --accent-diary: #9e404e;
+  --accent-diary-end: #c4606f;
+  --chart-1: #9e5412;
+  --chart-2: #336947;
+  --chart-3: #2b6b76;
+  --chart-4: #915211;
+  --chart-5: #9e404e;
+  --grad-primary: linear-gradient(135deg, #9e5412, #a85914);
+  --grad-habits: linear-gradient(135deg, #336947, #4d8f66);
+  --grad-tasks: linear-gradient(135deg, #9e5412, #a85914);
+  --grad-finance: linear-gradient(135deg, #915211, #b86e1f);
+  --grad-wellness: linear-gradient(135deg, #2b6b76, #47909c);
+  --grad-diary: linear-gradient(135deg, #9e404e, #c4606f);
   --font-display-family: "Fraunces", Georgia, serif;
   --font-num-family: "Plus Jakarta Sans", "Inter", sans-serif;
   --radius-card: 28px;
@@ -348,7 +397,7 @@
 :root[data-world="dogs"] body {
   background-image:
     radial-gradient(ellipse 72% 40% at 15% 0%, rgba(230, 157, 74, 0.16), transparent 65%),
-    radial-gradient(ellipse 56% 34% at 88% 4%, rgba(73, 135, 94, 0.1), transparent 65%);
+    radial-gradient(ellipse 56% 34% at 88% 4%, rgba(51, 105, 71, 0.1), transparent 65%);
   background-attachment: fixed;
 }
 
@@ -356,35 +405,42 @@
 :root[data-world="cats"], .dark[data-world="cats"] {
   color-scheme: dark;
   --bg: #14111d;
-  --surface: rgba(29, 25, 42, 0.84);
-  --surface-alt: rgba(49, 42, 69, 0.65);
-  --glass: rgba(20, 17, 29, 0.82);
+  --surface: rgba(29, 25, 42, 0.86);
+  --surface-alt: rgba(49, 42, 69, 0.7);
+  --glass: rgba(20, 17, 29, 0.84);
   --glass-strong: rgba(31, 26, 44, 0.96);
+  --status-bar: #14111d;
+  --nav-bg: #191524;
   --text: #f8efe8;
-  --text-muted: #b0a2ba;
-  --border: rgba(240, 155, 106, 0.15);
-  --border-strong: rgba(240, 155, 106, 0.3);
+  --text-muted: #b8aac4;
+  --border: rgba(240, 155, 106, 0.16);
+  --border-strong: rgba(240, 155, 106, 0.32);
   --ring-track: rgba(255, 255, 255, 0.08);
   --primary: #f09b6a;
   --primary-end: #f6c28b;
   --primary-foreground: #1a1426;
-  --primary-soft: rgba(240, 155, 106, 0.17);
+  --primary-soft: rgba(240, 155, 106, 0.18);
   --danger: #fb7185;
   --danger-soft: rgba(251, 113, 133, 0.17);
   --accent-habits: #72c4a8;
   --accent-habits-end: #97dbc2;
-  --accent-tasks: #a899e6;
-  --accent-tasks-end: #c8bbf5;
+  --accent-tasks: #b2a4ed;
+  --accent-tasks-end: #cdc2f7;
   --accent-finance: #f09b6a;
   --accent-finance-end: #f6c28b;
   --accent-wellness: #7cc0e6;
   --accent-wellness-end: #a4d9f5;
   --accent-diary: #ea8ca8;
   --accent-diary-end: #f5b3c6;
-  --grad-primary: linear-gradient(135deg, #e08250, #f4ba82);
+  --chart-1: #f09b6a;
+  --chart-2: #b2a4ed;
+  --chart-3: #72c4a8;
+  --chart-4: #7cc0e6;
+  --chart-5: #ea8ca8;
+  --grad-primary: linear-gradient(135deg, #f09b6a, #f6c28b);
   --grad-habits: linear-gradient(135deg, #56ab8e, #82d0b4);
-  --grad-tasks: linear-gradient(135deg, #8b7ad6, #b7a8f0);
-  --grad-finance: linear-gradient(135deg, #e08250, #f4ba82);
+  --grad-tasks: linear-gradient(135deg, #9887e0, #b2a4ed);
+  --grad-finance: linear-gradient(135deg, #e08250, #f6c28b);
   --grad-wellness: linear-gradient(135deg, #5ca5cf, #8ec9eb);
   --grad-diary: linear-gradient(135deg, #d96f90, #f09cb6);
   --font-display-family: "Fraunces", Georgia, serif;
@@ -402,41 +458,48 @@
   background-attachment: fixed;
 }
 
-/* 9. SAVANNA WILD (ANIMALS) — Warm Sand & Terracotta Dusk (Light) */
+/* 9. SAVANNA WILD — Sandstone & Terracotta (Light) */
 :root[data-world="animals"] {
   color-scheme: light;
   --bg: #f9f1e4;
-  --surface: rgba(255, 251, 244, 0.92);
-  --surface-alt: rgba(238, 222, 198, 0.65);
-  --glass: rgba(250, 242, 229, 0.86);
+  --surface: rgba(255, 251, 244, 0.93);
+  --surface-alt: rgba(237, 224, 202, 0.72);
+  --glass: rgba(250, 242, 229, 0.88);
   --glass-strong: rgba(255, 251, 244, 0.98);
+  --status-bar: #f9f1e4;
+  --nav-bg: #faf2e5;
   --text: #332519;
-  --text-muted: #725a46;
-  --border: rgba(196, 88, 48, 0.13);
-  --border-strong: rgba(196, 88, 48, 0.25);
+  --text-muted: #634d3a;
+  --border: rgba(168, 66, 31, 0.14);
+  --border-strong: rgba(168, 66, 31, 0.26);
   --ring-track: rgba(114, 72, 42, 0.11);
-  --primary: #c45830;
-  --primary-end: #e38a4b;
+  --primary: #a8421f;
+  --primary-end: #ba5826;
   --primary-foreground: #ffffff;
-  --primary-soft: rgba(196, 88, 48, 0.12);
-  --danger: #b5382e;
-  --danger-soft: rgba(181, 56, 46, 0.11);
-  --accent-habits: #4a6e48;
-  --accent-habits-end: #71996e;
-  --accent-tasks: #c45830;
-  --accent-tasks-end: #e38a4b;
-  --accent-finance: #c48d2d;
-  --accent-finance-end: #e5b857;
-  --accent-wellness: #3c8287;
-  --accent-wellness-end: #67aab0;
-  --accent-diary: #b5544e;
-  --accent-diary-end: #d6817c;
-  --grad-primary: linear-gradient(135deg, #c45830, #e38a4b);
-  --grad-habits: linear-gradient(135deg, #4a6e48, #71996e);
-  --grad-tasks: linear-gradient(135deg, #c45830, #e38a4b);
-  --grad-finance: linear-gradient(135deg, #c48d2d, #e5b857);
-  --grad-wellness: linear-gradient(135deg, #3c8287, #67aab0);
-  --grad-diary: linear-gradient(135deg, #b5544e, #d6817c);
+  --primary-soft: rgba(168, 66, 31, 0.12);
+  --danger: #9e2a22;
+  --danger-soft: rgba(158, 42, 34, 0.11);
+  --accent-habits: #3a5e38;
+  --accent-habits-end: #5a8557;
+  --accent-tasks: #a8421f;
+  --accent-tasks-end: #ba5826;
+  --accent-finance: #946212;
+  --accent-finance-end: #b88122;
+  --accent-wellness: #2a676c;
+  --accent-wellness-end: #448c91;
+  --accent-diary: #9b3f39;
+  --accent-diary-end: #bd5d57;
+  --chart-1: #a8421f;
+  --chart-2: #3a5e38;
+  --chart-3: #946212;
+  --chart-4: #2a676c;
+  --chart-5: #9b3f39;
+  --grad-primary: linear-gradient(135deg, #a8421f, #ba5826);
+  --grad-habits: linear-gradient(135deg, #3a5e38, #5a8557);
+  --grad-tasks: linear-gradient(135deg, #a8421f, #ba5826);
+  --grad-finance: linear-gradient(135deg, #946212, #b88122);
+  --grad-wellness: linear-gradient(135deg, #2a676c, #448c91);
+  --grad-diary: linear-gradient(135deg, #9b3f39, #bd5d57);
   --font-display-family: "Fraunces", Georgia, serif;
   --font-num-family: "Plus Jakarta Sans", "Inter", sans-serif;
   --radius-card: 22px;
@@ -447,8 +510,8 @@
 }
 :root[data-world="animals"] body {
   background-image:
-    radial-gradient(ellipse 72% 40% at 85% 0%, rgba(196, 88, 48, 0.14), transparent 65%),
-    radial-gradient(ellipse 56% 36% at 15% 5%, rgba(74, 110, 72, 0.12), transparent 65%);
+    radial-gradient(ellipse 72% 40% at 85% 0%, rgba(168, 66, 31, 0.13), transparent 65%),
+    radial-gradient(ellipse 56% 36% at 15% 5%, rgba(58, 94, 56, 0.12), transparent 65%);
   background-attachment: fixed;
 }
 
@@ -456,37 +519,44 @@
 :root[data-world="farm"] {
   color-scheme: light;
   --bg: #fbf7ed;
-  --surface: rgba(255, 253, 246, 0.93);
-  --surface-alt: rgba(242, 233, 208, 0.65);
-  --glass: rgba(251, 247, 236, 0.86);
+  --surface: rgba(255, 253, 246, 0.94);
+  --surface-alt: rgba(240, 230, 203, 0.72);
+  --glass: rgba(251, 247, 236, 0.88);
   --glass-strong: rgba(255, 253, 246, 0.98);
+  --status-bar: #fbf7ed;
+  --nav-bg: #fbf7ec;
   --text: #2e2618;
-  --text-muted: #6e6045;
-  --border: rgba(184, 66, 50, 0.12);
-  --border-strong: rgba(184, 66, 50, 0.24);
+  --text-muted: #5f5239;
+  --border: rgba(163, 51, 37, 0.13);
+  --border-strong: rgba(163, 51, 37, 0.25);
   --ring-track: rgba(102, 82, 42, 0.11);
-  --primary: #b84232;
-  --primary-end: #d97a46;
+  --primary: #a33325;
+  --primary-end: #b84a27;
   --primary-foreground: #ffffff;
-  --primary-soft: rgba(184, 66, 50, 0.12);
-  --danger: #b53028;
-  --danger-soft: rgba(181, 48, 40, 0.11);
-  --accent-habits: #477c46;
-  --accent-habits-end: #71a86e;
-  --accent-tasks: #b84232;
-  --accent-tasks-end: #d97a46;
-  --accent-finance: #c48e29;
-  --accent-finance-end: #e6ba58;
-  --accent-wellness: #3d8499;
-  --accent-wellness-end: #6ab0c4;
-  --accent-diary: #b85d6b;
-  --accent-diary-end: #da8b97;
-  --grad-primary: linear-gradient(135deg, #b84232, #d97a46);
-  --grad-habits: linear-gradient(135deg, #477c46, #71a86e);
-  --grad-tasks: linear-gradient(135deg, #b84232, #d97a46);
-  --grad-finance: linear-gradient(135deg, #c48e29, #e6ba58);
-  --grad-wellness: linear-gradient(135deg, #3d8499, #6ab0c4);
-  --grad-diary: linear-gradient(135deg, #b85d6b, #da8b97);
+  --primary-soft: rgba(163, 51, 37, 0.12);
+  --danger: #9e251e;
+  --danger-soft: rgba(158, 37, 30, 0.11);
+  --accent-habits: #3a6b39;
+  --accent-habits-end: #578f56;
+  --accent-tasks: #a33325;
+  --accent-tasks-end: #b84a27;
+  --accent-finance: #926111;
+  --accent-finance-end: #b88122;
+  --accent-wellness: #2a677a;
+  --accent-wellness-end: #448ca3;
+  --accent-diary: #9b4250;
+  --accent-diary-end: #bf6372;
+  --chart-1: #a33325;
+  --chart-2: #3a6b39;
+  --chart-3: #926111;
+  --chart-4: #2a677a;
+  --chart-5: #9b4250;
+  --grad-primary: linear-gradient(135deg, #a33325, #b84a27);
+  --grad-habits: linear-gradient(135deg, #3a6b39, #578f56);
+  --grad-tasks: linear-gradient(135deg, #a33325, #b84a27);
+  --grad-finance: linear-gradient(135deg, #926111, #b88122);
+  --grad-wellness: linear-gradient(135deg, #2a677a, #448ca3);
+  --grad-diary: linear-gradient(135deg, #9b4250, #bf6372);
   --font-display-family: "Fraunces", Georgia, serif;
   --font-num-family: "Plus Jakarta Sans", "Inter", sans-serif;
   --radius-card: 24px;
@@ -497,8 +567,8 @@
 }
 :root[data-world="farm"] body {
   background-image:
-    radial-gradient(ellipse 70% 42% at 20% 0%, rgba(230, 186, 88, 0.18), transparent 65%),
-    radial-gradient(ellipse 58% 36% at 88% 5%, rgba(71, 124, 70, 0.13), transparent 65%);
+    radial-gradient(ellipse 70% 42% at 20% 0%, rgba(230, 186, 88, 0.17), transparent 65%),
+    radial-gradient(ellipse 58% 36% at 88% 5%, rgba(58, 107, 57, 0.12), transparent 65%);
   background-attachment: fixed;
 }
 
@@ -506,37 +576,44 @@
 :root[data-world="space"], .dark[data-world="space"] {
   color-scheme: dark;
   --bg: #04050b;
-  --surface: rgba(12, 16, 34, 0.82);
-  --surface-alt: rgba(25, 33, 66, 0.62);
-  --glass: rgba(5, 7, 16, 0.8);
+  --surface: rgba(13, 17, 34, 0.86);
+  --surface-alt: rgba(25, 33, 66, 0.68);
+  --glass: rgba(5, 7, 16, 0.84);
   --glass-strong: rgba(13, 18, 36, 0.96);
+  --status-bar: #04050b;
+  --nav-bg: #080b18;
   --text: #f4f8ff;
-  --text-muted: #93a7cc;
-  --border: rgba(56, 189, 248, 0.15);
-  --border-strong: rgba(167, 139, 250, 0.3);
+  --text-muted: #9cb0d4;
+  --border: rgba(56, 189, 248, 0.17);
+  --border-strong: rgba(167, 139, 250, 0.32);
   --ring-track: rgba(255, 255, 255, 0.08);
   --primary: #38bdf8;
   --primary-end: #a78bfa;
   --primary-foreground: #04050b;
-  --primary-soft: rgba(56, 189, 248, 0.17);
+  --primary-soft: rgba(56, 189, 248, 0.18);
   --danger: #fb7185;
-  --danger-soft: rgba(251, 113, 133, 0.16);
+  --danger-soft: rgba(251, 113, 133, 0.17);
   --accent-habits: #34d399;
   --accent-habits-end: #38bdf8;
   --accent-tasks: #a78bfa;
   --accent-tasks-end: #38bdf8;
   --accent-finance: #fcd34d;
-  --accent-finance-end: #fb923c;
+  --accent-finance-end: #fde047;
   --accent-wellness: #38bdf8;
   --accent-wellness-end: #818cf8;
   --accent-diary: #e879f9;
-  --accent-diary-end: #a78bfa;
-  --grad-primary: linear-gradient(135deg, #0ea5e9, #8b5cf6);
+  --accent-diary-end: #c4b5fd;
+  --chart-1: #38bdf8;
+  --chart-2: #a78bfa;
+  --chart-3: #34d399;
+  --chart-4: #fcd34d;
+  --chart-5: #e879f9;
+  --grad-primary: linear-gradient(135deg, #38bdf8, #a78bfa);
   --grad-habits: linear-gradient(135deg, #10b981, #38bdf8);
-  --grad-tasks: linear-gradient(135deg, #7c3aed, #38bdf8);
+  --grad-tasks: linear-gradient(135deg, #8b5cf6, #38bdf8);
   --grad-finance: linear-gradient(135deg, #f59e0b, #fde047);
-  --grad-wellness: linear-gradient(135deg, #0284c7, #818cf8);
-  --grad-diary: linear-gradient(135deg, #c026d3, #a78bfa);
+  --grad-wellness: linear-gradient(135deg, #0ea5e9, #818cf8);
+  --grad-diary: linear-gradient(135deg, #c026d3, #e879f9);
   --font-display-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
   --font-num-family: "JetBrains Mono", "Inter", ui-monospace, monospace;
   --radius-card: 24px;
@@ -555,91 +632,105 @@
   background-attachment: fixed;
 }
 
-/* 12. MARVEL HERO — Stark Crimson & Arc Cyan (Dark) */
-:root[data-world="marvel"], .dark[data-world="marvel"] {
+/* 12. VANGUARD — Crimson Armor & Cobalt Pulse (Dark, original) */
+:root[data-world="vanguard"], .dark[data-world="vanguard"] {
   color-scheme: dark;
   --bg: #0c1018;
-  --surface: rgba(18, 24, 36, 0.86);
-  --surface-alt: rgba(34, 44, 66, 0.68);
-  --glass: rgba(11, 15, 23, 0.84);
+  --surface: rgba(18, 24, 36, 0.88);
+  --surface-alt: rgba(34, 44, 66, 0.7);
+  --glass: rgba(11, 15, 23, 0.86);
   --glass-strong: rgba(18, 24, 36, 0.96);
+  --status-bar: #0c1018;
+  --nav-bg: #0f141f;
   --text: #f8fafc;
-  --text-muted: #98abc4;
-  --border: rgba(43, 196, 255, 0.17);
-  --border-strong: rgba(230, 36, 41, 0.36);
+  --text-muted: #9eb1ca;
+  --border: rgba(56, 189, 248, 0.17);
+  --border-strong: rgba(242, 85, 90, 0.36);
   --ring-track: rgba(255, 255, 255, 0.09);
-  --primary: #e62429;
-  --primary-end: #2bc4ff;
-  --primary-foreground: #ffffff;
-  --primary-soft: rgba(230, 36, 41, 0.18);
-  --danger: #ff453a;
-  --danger-soft: rgba(255, 69, 58, 0.18);
-  --accent-habits: #2bc4ff;
-  --accent-habits-end: #38e8ff;
-  --accent-tasks: #e62429;
-  --accent-tasks-end: #ff5b5e;
-  --accent-finance: #f5b700;
-  --accent-finance-end: #ffd60a;
-  --accent-wellness: #2bc4ff;
-  --accent-wellness-end: #38bdf8;
-  --accent-diary: #f43f5e;
-  --accent-diary-end: #fb7185;
-  --grad-primary: linear-gradient(135deg, #e62429, #ff5436);
-  --grad-habits: linear-gradient(135deg, #0284c7, #2bc4ff);
-  --grad-tasks: linear-gradient(135deg, #e62429, #ff5b5e);
-  --grad-finance: linear-gradient(135deg, #d97706, #f5b700);
-  --grad-wellness: linear-gradient(135deg, #0ea5e9, #2bc4ff);
-  --grad-diary: linear-gradient(135deg, #be123c, #f43f5e);
+  --primary: #f2555a;
+  --primary-end: #38bdf8;
+  --primary-foreground: #0c1018;
+  --primary-soft: rgba(242, 85, 90, 0.18);
+  --danger: #ff6b6b;
+  --danger-soft: rgba(255, 107, 107, 0.18);
+  --accent-habits: #38bdf8;
+  --accent-habits-end: #67e8f9;
+  --accent-tasks: #f2555a;
+  --accent-tasks-end: #ff7b7f;
+  --accent-finance: #f5c542;
+  --accent-finance-end: #ffe066;
+  --accent-wellness: #22d3ee;
+  --accent-wellness-end: #67e8f9;
+  --accent-diary: #fb7185;
+  --accent-diary-end: #fda4af;
+  --chart-1: #f2555a;
+  --chart-2: #38bdf8;
+  --chart-3: #f5c542;
+  --chart-4: #22d3ee;
+  --chart-5: #fb7185;
+  --grad-primary: linear-gradient(135deg, #f2555a, #38bdf8);
+  --grad-habits: linear-gradient(135deg, #0284c7, #38bdf8);
+  --grad-tasks: linear-gradient(135deg, #f2555a, #ff7b7f);
+  --grad-finance: linear-gradient(135deg, #d97706, #f5c542);
+  --grad-wellness: linear-gradient(135deg, #0ea5e9, #22d3ee);
+  --grad-diary: linear-gradient(135deg, #e11d48, #fb7185);
   --font-display-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
   --font-num-family: "JetBrains Mono", "Inter", ui-monospace, monospace;
   --radius-card: 16px;
   --radius-button: 10px;
-  --shadow-card: 0 14px 36px -14px rgba(0, 0, 0, 0.85), inset 0 1px 0 0 rgba(43, 196, 255, 0.22);
+  --shadow-card: 0 14px 36px -14px rgba(0, 0, 0, 0.85), inset 0 1px 0 0 rgba(56, 189, 248, 0.22);
   --shadow-popover: 0 24px 60px -12px rgba(0, 0, 0, 0.9);
-  --card-inset: inset 0 1px 0 0 rgba(43, 196, 255, 0.14);
+  --card-inset: inset 0 1px 0 0 rgba(56, 189, 248, 0.14);
 }
-:root[data-world="marvel"] body {
+:root[data-world="vanguard"] body {
   background-image:
-    radial-gradient(ellipse 65% 40% at 15% -10%, rgba(230, 36, 41, 0.2), transparent 65%),
-    radial-gradient(ellipse 55% 38% at 88% 0%, rgba(43, 196, 255, 0.16), transparent 65%);
+    radial-gradient(ellipse 65% 40% at 15% -10%, rgba(242, 85, 90, 0.18), transparent 65%),
+    radial-gradient(ellipse 55% 38% at 88% 0%, rgba(56, 189, 248, 0.16), transparent 65%);
   background-attachment: fixed;
 }
 
-/* 13. DC GOTHAM — Rainy Noir & Signal Gold (Dark) */
-:root[data-world="dc"], .dark[data-world="dc"] {
+/* 13. NOCTURNE — Midnight Noir & Signal Gold (Dark, original) */
+:root[data-world="nocturne"], .dark[data-world="nocturne"] {
   color-scheme: dark;
   --bg: #090c11;
-  --surface: rgba(17, 21, 29, 0.88);
-  --surface-alt: rgba(31, 38, 52, 0.68);
+  --surface: rgba(17, 21, 29, 0.9);
+  --surface-alt: rgba(31, 38, 52, 0.7);
   --glass: rgba(10, 13, 18, 0.86);
   --glass-strong: rgba(17, 21, 29, 0.97);
+  --status-bar: #090c11;
+  --nav-bg: #0d1118;
   --text: #eef1f6;
-  --text-muted: #93a0b5;
-  --border: rgba(245, 197, 24, 0.15);
-  --border-strong: rgba(245, 197, 24, 0.34);
+  --text-muted: #9ba8bd;
+  --border: rgba(245, 197, 24, 0.17);
+  --border-strong: rgba(245, 197, 24, 0.36);
   --ring-track: rgba(255, 255, 255, 0.08);
   --primary: #f5c518;
   --primary-end: #ffd954;
   --primary-foreground: #090c11;
-  --primary-soft: rgba(245, 197, 24, 0.16);
-  --danger: #ef4444;
-  --danger-soft: rgba(239, 68, 68, 0.16);
-  --accent-habits: #5ea3c4;
-  --accent-habits-end: #88c5e0;
+  --primary-soft: rgba(245, 197, 24, 0.17);
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.17);
+  --accent-habits: #70b5d6;
+  --accent-habits-end: #93cae6;
   --accent-tasks: #f5c518;
   --accent-tasks-end: #ffe066;
-  --accent-finance: #f5c518;
-  --accent-finance-end: #f59e0b;
-  --accent-wellness: #6482a0;
-  --accent-wellness-end: #8ca8c4;
-  --accent-diary: #d4a373;
-  --accent-diary-end: #e6be94;
-  --grad-primary: linear-gradient(135deg, #d9a406, #f5c518);
-  --grad-habits: linear-gradient(135deg, #3c7896, #6db4d4);
-  --grad-tasks: linear-gradient(135deg, #d9a406, #f5c518);
-  --grad-finance: linear-gradient(135deg, #c28e04, #f5c518);
-  --grad-wellness: linear-gradient(135deg, #4b6582, #7a98b8);
-  --grad-diary: linear-gradient(135deg, #a67c52, #d4a373);
+  --accent-finance: #f5b018;
+  --accent-finance-end: #ffd24d;
+  --accent-wellness: #84a8c7;
+  --accent-wellness-end: #a8c4de;
+  --accent-diary: #e0b284;
+  --accent-diary-end: #f0caa4;
+  --chart-1: #f5c518;
+  --chart-2: #70b5d6;
+  --chart-3: #84a8c7;
+  --chart-4: #e0b284;
+  --chart-5: #f87171;
+  --grad-primary: linear-gradient(135deg, #f5c518, #ffd954);
+  --grad-habits: linear-gradient(135deg, #4b94b5, #70b5d6);
+  --grad-tasks: linear-gradient(135deg, #f5c518, #ffd954);
+  --grad-finance: linear-gradient(135deg, #e09c06, #f5c518);
+  --grad-wellness: linear-gradient(135deg, #5e84a6, #84a8c7);
+  --grad-diary: linear-gradient(135deg, #c28e5c, #e0b284);
   --font-display-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
   --font-num-family: "JetBrains Mono", "Inter", ui-monospace, monospace;
   --radius-card: 14px;
@@ -648,7 +739,7 @@
   --shadow-popover: 0 24px 60px -12px rgba(0, 0, 0, 0.94);
   --card-inset: inset 0 1px 0 0 rgba(245, 197, 24, 0.12);
 }
-:root[data-world="dc"] body {
+:root[data-world="nocturne"] body {
   background-image:
     radial-gradient(ellipse 60% 42% at 50% -10%, rgba(245, 197, 24, 0.14), transparent 65%),
     repeating-linear-gradient(110deg, rgba(148, 163, 184, 0.03) 0px, rgba(148, 163, 184, 0.03) 1px, transparent 1px, transparent 22px);

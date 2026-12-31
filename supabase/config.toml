@@ -41,3 +41,9 @@ verify_jwt = true
 
 [functions.send-push]
 verify_jwt = true
+
+[functions.public-holidays]
+verify_jwt = false
+
+[functions.google-contacts-birthdays]
+verify_jwt = true

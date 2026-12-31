@@ -1,17 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Palette, Zap, Flame, Sun, Sunrise, Sunset, Moon } from 'lucide-react';
+import { Zap, Flame } from 'lucide-react';
 import { useUIStore } from '@/store';
 import {
   THEMES,
-  TIME_OF_DAY_LABEL,
   getTimeOfDay,
   type ThemeWorld,
   type TimeOfDay,
 } from '@/themes/themes';
 import { cn } from '@/lib/utils';
 import { renderExtraWorldScene } from './WorldScenes';
-import { ThemeCharacter } from './ThemeCharacter';
+import { HeroCharacter } from './HeroCharacters';
 
 interface LivingSceneBannerProps {
   greeting: string;
@@ -22,13 +21,6 @@ interface LivingSceneBannerProps {
   level: number;
   xp: number;
 }
-
-const TOD_ICON: Record<TimeOfDay, typeof Sun> = {
-  morning: Sunrise,
-  afternoon: Sun,
-  sunset: Sunset,
-  night: Moon,
-};
 
 function SanctuaryScene({ tod, tx, ty }: { tod: TimeOfDay; tx: number; ty: number }) {
   const palettes: Record<TimeOfDay, { sky1: string; sky2: string; orb: string; orbY: number; h1: string; h2: string; h3: string; water: string }> = {
@@ -395,6 +387,17 @@ function SakuraScene({ tx, ty }: { tx: number; ty: number }) {
         style={{ transform: `translate3d(${tx * 13}px, ${ty * 5}px, 0)`, transition: 'transform 280ms ease-out' }}
       />
 
+      {/* Subtle overhanging cherry blossom canopy & tranquil lake reflection */}
+      <g style={{ transform: `translate3d(${tx * -14}px, ${ty * -4}px, 0)`, transition: 'transform 280ms ease-out' }}>
+        <path d="M560 0 Q690 48 860 32" stroke="#2D1533" strokeWidth="6" fill="none" strokeLinecap="round" />
+        <circle cx="660" cy="32" r="24" fill="#EE7FB0" opacity="0.28" />
+        <circle cx="708" cy="24" r="30" fill="#F7A7CB" opacity="0.26" />
+        <circle cx="760" cy="34" r="22" fill="#D9BFFF" opacity="0.22" />
+      </g>
+      <rect y="224" width="1200" height="38" fill="#2A1633" opacity="0.45" />
+      <rect x="752" y="234" width="108" height="2" rx="1" fill="#FCE7F1" opacity="0.45" className="animate-water-shimmer" />
+      <rect x="774" y="246" width="64" height="1.5" rx="0.75" fill="#F7A7CB" opacity="0.35" className="animate-water-shimmer" />
+
       {/* Drifting rose-quartz petals */}
       <g>
         {PETALS.map((p, idx) => (
@@ -462,6 +465,67 @@ function NordicScene({ tx, ty }: { tx: number; ty: number }) {
   );
 }
 
+function ThemeAmbientOverlay({ world }: { world: ThemeWorld }) {
+  if (world === 'nordic') {
+    return (
+      <svg viewBox="0 0 1200 260" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full pointer-events-none select-none" aria-hidden="true">
+        {[120, 280, 440, 610, 770, 910, 1080].map((x, i) => (
+          <circle key={x} cx={x} cy={-4} r={2.2 + (i % 3) * 0.8} fill="#FFFFFF" className="animate-snow-fall" style={{ animationDelay: `${i * 1.1}s`, animationDuration: `${8 + (i % 3) * 2}s` }} />
+        ))}
+      </svg>
+    );
+  }
+  if (world === 'atelier' || world === 'nocturne') {
+    const color = world === 'nocturne' ? '#93A8C8' : '#E7B572';
+    return (
+      <svg viewBox="0 0 1200 260" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full pointer-events-none select-none" aria-hidden="true">
+        {[140, 260, 390, 520, 650, 780, 920, 1060].map((x, i) => (
+          <line key={x} x1={x} y1={-16} x2={x - 7} y2={14} stroke={color} strokeWidth="1.2" strokeLinecap="round" className="animate-rain-fall" style={{ animationDelay: `${i * 0.24}s`, animationDuration: `${1.5 + (i % 3) * 0.35}s` }} />
+        ))}
+      </svg>
+    );
+  }
+  if (world === 'sanctuary' || world === 'garden' || world === 'panda') {
+    const fill = world === 'garden' ? '#3B8E63' : world === 'panda' ? '#2C6E49' : '#6A9478';
+    return (
+      <svg viewBox="0 0 1200 260" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full pointer-events-none select-none" aria-hidden="true">
+        {[180, 420, 690, 880, 1040].map((x, i) => (
+          <ellipse key={x} cx={x} cy={10} rx="7" ry="3.2" fill={fill} className="animate-leaf-float" style={{ animationDelay: `${i * 2.1}s` }} />
+        ))}
+      </svg>
+    );
+  }
+  if (world === 'flowers' || world === 'sakura') {
+    const fill = world === 'flowers' ? '#E28AA8' : '#F7A7CB';
+    return (
+      <svg viewBox="0 0 1200 260" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full pointer-events-none select-none" aria-hidden="true">
+        {[240, 510, 760, 940, 1110].map((x, i) => (
+          <ellipse key={x} cx={x} cy={22 + (i % 2) * 18} rx="5.5" ry="3" fill={fill} className="animate-petal-drift" style={{ animationDelay: `${i * 2.2}s` }} />
+        ))}
+      </svg>
+    );
+  }
+  if (world === 'space' || world === 'observatory' || world === 'cats') {
+    return (
+      <svg viewBox="0 0 1200 260" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full pointer-events-none select-none" aria-hidden="true">
+        {[[180, 42], [390, 76], [620, 34], [830, 58], [1040, 38], [960, 128]].map(([x, y], i) => (
+          <circle key={x} cx={x} cy={y} r={1.8 + (i % 2)} fill="#E2E8F0" className="animate-star-twinkle" style={{ animationDelay: `${i * 0.65}s`, transformOrigin: `${x}px ${y}px` }} />
+        ))}
+      </svg>
+    );
+  }
+  if (world === 'animals' || world === 'farm' || world === 'dogs') {
+    return (
+      <svg viewBox="0 0 1200 260" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full pointer-events-none select-none" aria-hidden="true">
+        {[220, 480, 710, 900, 1070].map((x, i) => (
+          <circle key={x} cx={x} cy={195} r={2.2 + (i % 2)} fill="#E6A94C" className="animate-dust-rise" style={{ animationDelay: `${i * 1.9}s` }} />
+        ))}
+      </svg>
+    );
+  }
+  return null;
+}
+
 export function LivingSceneBanner({
   greeting,
   displayName,
@@ -472,11 +536,13 @@ export function LivingSceneBanner({
   xp,
 }: LivingSceneBannerProps) {
   const themeWorld = useUIStore((s) => s.themeWorld);
-  const setThemeShowcaseOpen = useUIStore((s) => s.setThemeShowcaseOpen);
+  const characterAction = useUIStore((s) => s.characterAction);
+  const triggerCharacter = useUIStore((s) => s.triggerCharacter);
   const containerRef = useRef<HTMLDivElement>(null);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const [now, setNow] = useState(() => new Date());
   const tod: TimeOfDay = getTimeOfDay(now);
+  const isSleepy = tod === 'night';
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 1000);
@@ -500,7 +566,6 @@ export function LivingSceneBanner({
 
   const worldMeta = THEMES[themeWorld];
   const isLightWorld = worldMeta.mode === 'light';
-  const TodIcon = TOD_ICON[tod];
 
   const renderScene = (w: ThemeWorld) => {
     if (w === 'sanctuary') return <SanctuaryScene tod={tod} tx={tilt.x} ty={tilt.y} />;
@@ -526,8 +591,9 @@ export function LivingSceneBanner({
       )}
       style={{ boxShadow: 'var(--card-inset), var(--shadow-card)' }}
     >
-      {/* Living layered parallax scene */}
+      {/* Living layered parallax scene + subtle theme ambient motion */}
       {renderScene(themeWorld)}
+      <ThemeAmbientOverlay world={themeWorld} />
 
       {/* Subtle readability veil — top-to-bottom on phones, left-to-right on desktop */}
       <div
@@ -549,46 +615,13 @@ export function LivingSceneBanner({
         }}
       />
 
-      <div className="relative z-10 flex flex-col gap-3.5 sm:gap-5">
-        {/* Top bar: Time-of-day badge + Theme Switcher */}
-        <div className="flex items-center justify-between gap-2">
-          <div
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-full border px-2.5 sm:px-3 py-1 text-[11px] font-semibold backdrop-blur-md whitespace-nowrap',
-              isLightWorld
-                ? 'border-[var(--border)] bg-white/75 text-[var(--text)]'
-                : 'border-white/14 bg-black/28 text-white/90',
-            )}
-          >
-            <TodIcon className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />
-            <span>{TIME_OF_DAY_LABEL[tod]}</span>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.94 }}
-              onClick={() => setThemeShowcaseOpen(true)}
-              className={cn(
-                'inline-flex items-center gap-1.5 rounded-full border px-3 sm:px-3.5 py-1.5 text-[11px] font-semibold backdrop-blur-md transition-colors cursor-pointer min-h-[34px] whitespace-nowrap',
-                isLightWorld
-                  ? 'border-[var(--border)] bg-white/80 text-[var(--text)] hover:bg-white'
-                  : 'border-white/16 bg-black/30 text-white hover:bg-black/50',
-              )}
-            >
-              <Palette className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />
-              <span aria-hidden="true">{worldMeta.emoji}</span>
-              <span>{worldMeta.name}</span>
-            </motion.button>
-          </div>
-        </div>
-
+      <div className="relative z-10 flex flex-col gap-4 sm:gap-5">
         {/* Main Hero Content: Clean left column + lively animated ThemeCharacter on ALL devices */}
         <div className="flex items-center justify-between gap-3 sm:gap-4">
           <div className="max-w-xl space-y-2 sm:space-y-2.5 flex-1 min-w-0">
             <h1
               className={cn(
-                'font-display text-[1.6rem] sm:text-[2.45rem] font-bold tracking-tight leading-[1.08]',
+                'font-display text-[1.42rem] min-[390px]:text-[1.6rem] sm:text-[2.45rem] font-bold tracking-tight leading-[1.08]',
                 isLightWorld ? 'text-[var(--text)]' : 'text-white',
               )}
             >
@@ -615,7 +648,7 @@ export function LivingSceneBanner({
               </span>
               <span
                 className={cn(
-                  'text-sm font-semibold',
+                  'hidden sm:inline text-sm font-semibold',
                   isLightWorld ? 'text-[var(--text)]/40' : 'text-white/40',
                 )}
                 aria-hidden="true"
@@ -631,57 +664,47 @@ export function LivingSceneBanner({
                 {dateLabel}
               </span>
             </div>
-
-            <p
-              className={cn(
-                'text-xs sm:text-sm leading-relaxed max-w-md line-clamp-2 sm:line-clamp-none',
-                isLightWorld ? 'text-[var(--text-muted)]' : 'text-white/72',
-              )}
-            >
-              {worldMeta.tagline} — your daily habits, focus, wellness, and reflections in one calm rhythm.
-            </p>
           </div>
 
-          {/* Animated themed mascot visible on phone (compact) AND desktop (large) */}
-          <div className="flex items-center justify-center sm:pr-2 lg:pr-8 shrink-0">
-            <ThemeCharacter world={themeWorld} size={84} className="sm:hidden" />
-            <ThemeCharacter world={themeWorld} size={146} className="hidden sm:inline-flex" />
+          {/* Large interactive animated character filling the right side of the banner */}
+          <div className="flex items-center justify-center sm:pr-1 lg:pr-4 shrink-0">
+            <HeroCharacter
+              world={themeWorld}
+              mood={characterAction}
+              sleepy={isSleepy}
+              onTap={() => triggerCharacter('tap')}
+              className="w-[126px] h-[98px] min-[390px]:w-[144px] min-[390px]:h-[112px] sm:w-[250px] sm:h-[175px]"
+            />
           </div>
         </div>
 
-        {/* Compact Status Pills — clean single row on phones with horizontal scroll safety */}
-        <div className="flex items-center gap-1.5 sm:gap-2 pt-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <span
-            className={cn(
-              'shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full border px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs font-semibold font-num backdrop-blur-md',
-              isLightWorld
-                ? 'border-[var(--border)] bg-white/80 text-[var(--text)]'
-                : 'border-white/12 bg-black/30 text-white',
-            )}
-          >
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--accent-habits)' }} />
+        {/* Single unified stats row — never wraps or clips even on 360px phones */}
+        <div
+          className={cn(
+            'inline-flex w-full sm:w-auto sm:self-start items-center justify-between sm:justify-start gap-1.5 min-[390px]:gap-2 sm:gap-3.5 rounded-full border px-2.5 min-[390px]:px-3 sm:px-4 py-2 text-[10px] min-[390px]:text-[11px] sm:text-xs font-semibold font-num tracking-tight sm:tracking-normal backdrop-blur-md flex-nowrap',
+            isLightWorld
+              ? 'border-[var(--border)] bg-white/80 text-[var(--text)]'
+              : 'border-white/12 bg-black/32 text-white',
+          )}
+        >
+          <span className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 min-[390px]:gap-1.5">
+            <span className="h-1.5 w-1.5 min-[390px]:h-2 min-[390px]:w-2 rounded-full shrink-0" style={{ backgroundColor: 'var(--accent-habits)' }} />
             {habitPct}% habits
           </span>
           <span
-            className={cn(
-              'shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full border px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs font-semibold font-num backdrop-blur-md',
-              isLightWorld
-                ? 'border-[var(--border)] bg-white/80 text-[var(--text)]'
-                : 'border-white/12 bg-black/30 text-white',
-            )}
-          >
-            <Flame className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-[var(--accent-finance)]" />
+            aria-hidden="true"
+            className={cn('h-3 w-px shrink-0', isLightWorld ? 'bg-black/12' : 'bg-white/16')}
+          />
+          <span className="shrink-0 whitespace-nowrap inline-flex items-center gap-1">
+            <Flame className="h-3 w-3 min-[390px]:h-3.5 min-[390px]:w-3.5 text-[var(--accent-finance)] shrink-0" />
             {streakDays}d streak
           </span>
           <span
-            className={cn(
-              'shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full border px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs font-semibold font-num backdrop-blur-md',
-              isLightWorld
-                ? 'border-[var(--border)] bg-white/80 text-[var(--text)]'
-                : 'border-white/12 bg-black/30 text-white',
-            )}
-          >
-            <Zap className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-[var(--primary)]" />
+            aria-hidden="true"
+            className={cn('h-3 w-px shrink-0', isLightWorld ? 'bg-black/12' : 'bg-white/16')}
+          />
+          <span className="shrink-0 whitespace-nowrap inline-flex items-center gap-1">
+            <Zap className="h-3 w-3 min-[390px]:h-3.5 min-[390px]:w-3.5 text-[var(--primary)] shrink-0" />
             Lvl {level} · {xp} XP
           </span>
         </div>

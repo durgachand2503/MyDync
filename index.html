@@ -4,13 +4,85 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#09090B" />
+    <meta name="color-scheme" content="dark light" />
     <meta
       name="description"
-      content="MyDync — habits, tasks, focus timer, finance, wellness, and daily diary in one calm, offline-first workspace."
+      content="MyDync (My Daily Sync) — habits, tasks, focus timer, finance, wellness, and daily diary in one calm, private, offline-first workspace."
     />
+    <meta name="application-name" content="MyDync" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MyDync" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+    <!-- Open Graph / Social Preview -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="MyDync" />
+    <meta property="og:title" content="MyDync — My Daily Sync" />
+    <meta
+      property="og:description"
+      content="Habits, daily schedule, tasks, focus timer, finance, wellness, and journaling in one calm, offline-first app."
+    />
+    <meta property="og:image" content="/og-preview.svg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="MyDync — My Daily Sync workspace preview" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="MyDync — My Daily Sync" />
+    <meta
+      name="twitter:description"
+      content="Habits, daily schedule, tasks, focus timer, finance, wellness, and journaling in one calm, offline-first app."
+    />
+    <meta name="twitter:image" content="/og-preview.svg" />
+
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/pwa-192.png" />
-    <title>MyDync</title>
+    <title>MyDync — My Daily Sync</title>
+    <script>
+      (function () {
+        var MAP = {
+          sanctuary: ['#F6F2EA', 'light'],
+          solstice: ['#F1F6FA', 'light'],
+          nordic: ['#F3F5F5', 'light'],
+          observatory: ['#07070A', 'dark'],
+          atelier: ['#120F0C', 'dark'],
+          sakura: ['#110C17', 'dark'],
+          f1: ['#090A0C', 'dark'],
+          cars: ['#0C0F15', 'dark'],
+          bikes: ['#0A0E0F', 'dark'],
+          flowers: ['#FCF6F8', 'light'],
+          garden: ['#F1F7F1', 'light'],
+          panda: ['#F5F7F4', 'light'],
+          dogs: ['#FAF4EB', 'light'],
+          cats: ['#14111D', 'dark'],
+          animals: ['#F9F1E4', 'light'],
+          farm: ['#FBF7ED', 'light'],
+          space: ['#04050B', 'dark'],
+          vanguard: ['#0C1018', 'dark'],
+          nocturne: ['#090C11', 'dark'],
+          marvel: ['#0C1018', 'dark'],
+          dc: ['#090C11', 'dark']
+        };
+        var ALIAS = { marvel: 'vanguard', dc: 'nocturne' };
+        try {
+          var raw = localStorage.getItem('mydync-theme-world') || 'observatory';
+          var id = ALIAS[raw] || raw;
+          var meta = MAP[id] || MAP.observatory;
+          var root = document.documentElement;
+          root.dataset.world = id in MAP ? id : 'observatory';
+          root.dataset.mode = meta[1];
+          if (meta[1] === 'dark') root.classList.add('dark');
+          else root.classList.remove('dark');
+          root.style.backgroundColor = meta[0];
+          var tc = document.querySelector('meta[name="theme-color"]');
+          if (tc) tc.setAttribute('content', meta[0]);
+        } catch (e) {}
+      })();
+    </script>
+    <style>
+      html:not([data-world]), html:not([data-world]) body { background-color: #07070A; color: #F5F7FA; margin: 0; }
+    </style>
   </head>
   <body>
     <div id="root"></div>

@@ -9,7 +9,7 @@ export type HabitLogStatus = 'done' | 'skipped' | 'frozen' | 'slipped';
 export type TaskPriority = 'high' | 'medium' | 'low';
 export type TaskStatus = 'inbox' | 'todo' | 'done';
 export type FocusMode = 'pomodoro' | 'stopwatch';
-export type TransactionType = 'expense' | 'savings';
+export type TransactionType = 'expense' | 'savings' | 'income';
 
 export interface SyncMetadata {
   id: string;

@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Check, Moon, Sun, Volume2 } from 'lucide-react';
+import { Check, Moon, Sun, Volume2, X } from 'lucide-react';
 import { useUIStore } from '@/store';
 import { useUserData } from '@/app/useUserData';
 import { putAndQueue } from '@/db/actions';
@@ -8,14 +8,15 @@ import { AMBIENT_LABELS } from '@/lib/ambientAudio';
 import {
   THEME_CATEGORIES,
   THEME_LIST,
+  THEMES,
   applyThemeWorldToDom,
   withAmbientPref,
   withThemeWorldPref,
   type ThemeCategory,
   type ThemeWorld,
 } from '@/themes/themes';
-import { Modal } from '@/components/ui/primitives';
-import { ThemeCharacter } from '@/components/scene/ThemeCharacter';
+import { Button, Modal } from '@/components/ui/primitives';
+import { MiniHomePreview } from '@/components/settings/MiniHomePreview';
 import { cn } from '@/lib/utils';
 
 export function ThemeShowcaseModal() {
@@ -24,22 +25,66 @@ export function ThemeShowcaseModal() {
   const themeWorld = useUIStore((s) => s.themeWorld);
   const setThemeWorld = useUIStore((s) => s.setThemeWorld);
   const setAmbientOverride = useUIStore((s) => s.setAmbientOverride);
-  const setAmbiencePlaying = useUIStore((s) => s.setAmbiencePlaying);
+  const ambiencePlaying = useUIStore((s) => s.ambiencePlaying);
   const pushToast = useUIStore((s) => s.pushToast);
   const { settings } = useUserData();
   const [category, setCategory] = useState<ThemeCategory>('all');
+  const [previewWorld, setPreviewWorld] = useState<ThemeWorld | null>(null);
 
-  const visibleThemes =
-    category === 'all' ? THEME_LIST : THEME_LIST.filter((t) => t.category === category);
+  // Revert unsaved preview when modal closes
+  useEffect(() => {
+    if (!open && previewWorld) {
+      setPreviewWorld(null);
+      applyThemeWorldToDom(themeWorld);
+    }
+  }, [open, previewWorld, themeWorld]);
 
-  const selectWorld = async (world: ThemeWorld) => {
-    setThemeWorld(world);
-    setAmbientOverride('auto');
-    setAmbiencePlaying(true);
+  const visibleThemes = useMemo(() => {
+    const filtered =
+      category === 'all' ? THEME_LIST : THEME_LIST.filter((t) => t.category === category);
+    return [...filtered].sort((a, b) => {
+      if (a.id === themeWorld) return -1;
+      if (b.id === themeWorld) return 1;
+      return 0;
+    });
+  }, [category, themeWorld]);
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      setPreviewWorld(null);
+      applyThemeWorldToDom(themeWorld);
+    }
+    setOpen(nextOpen);
+  };
+
+  const handlePreview = (world: ThemeWorld) => {
+    if (world === themeWorld) {
+      setPreviewWorld(null);
+      applyThemeWorldToDom(themeWorld);
+      return;
+    }
+    setPreviewWorld(world);
     applyThemeWorldToDom(world);
+  };
+
+  const handleCancel = () => {
+    setPreviewWorld(null);
+    applyThemeWorldToDom(themeWorld);
+    setOpen(false);
+  };
+
+  const handleApply = async () => {
+    const target = previewWorld ?? themeWorld;
+    setThemeWorld(target);
+    setAmbientOverride('auto');
+    // Reset accent override so every theme strictly uses its own palette
+    delete document.documentElement.dataset.accent;
+    // Respect user's mute choice across theme changes
+    applyThemeWorldToDom(target);
+    setPreviewWorld(null);
     if (settings) {
       const nextPrefs = withAmbientPref(
-        withThemeWorldPref(settings.notification_prefs, world),
+        withThemeWorldPref(settings.notification_prefs, target),
         'auto',
       );
       await putAndQueue('user_settings', {
@@ -47,24 +92,30 @@ export function ThemeShowcaseModal() {
         notification_prefs: nextPrefs,
       });
     }
-    const meta = THEME_LIST.find((t) => t.id === world);
+    const meta = THEMES[target];
     pushToast({
-      title: meta ? `${meta.emoji} ${meta.name} · ♪ ${AMBIENT_LABELS[meta.ambientDefault]}` : world,
+      kind: 'theme',
+      durationMs: 2000,
+      title: `Theme: ${meta.name}`,
+      description: ambiencePlaying
+        ? `Sound: ${AMBIENT_LABELS[meta.ambientDefault]}`
+        : 'Sound muted',
       variant: 'success',
     });
     setOpen(false);
   };
 
+  const displayedMeta = THEMES[previewWorld ?? themeWorld];
+
   return (
     <Modal
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={handleOpenChange}
       size="lg"
-      title="Choose your MyDync world"
-      description="19 complete themes — transform colors, typography, logo, parallax scenes, and cards across every page."
+      title="Theme Studio"
+      description="Tap any theme to preview it live across MyDync, then choose Apply or Cancel."
     >
       <div className="space-y-4">
-        {/* Category filter pills */}
         <div className="flex gap-1.5 overflow-x-auto pb-1">
           {THEME_CATEGORIES.map((cat) => {
             const active = category === cat.key;
@@ -74,7 +125,7 @@ export function ThemeShowcaseModal() {
                 type="button"
                 onClick={() => setCategory(cat.key)}
                 className={cn(
-                  'shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer border',
+                  'shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer border',
                   active
                     ? 'border-transparent bg-[var(--primary)] text-[var(--primary-foreground)]'
                     : 'border-[var(--border)] bg-[var(--surface-alt)] text-[var(--text-muted)] hover:text-[var(--text)]',
@@ -86,69 +137,50 @@ export function ThemeShowcaseModal() {
           })}
         </div>
 
-        {/* Theme grid — compact 2-column cards on phone, 2-col on tablet/modal */}
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 max-h-[58dvh] overflow-y-auto pr-0.5 sm:pr-1">
-          {visibleThemes.map((t, idx) => {
-            const active = themeWorld === t.id;
+        <div className="grid grid-cols-2 gap-3 max-h-[52dvh] overflow-y-auto pr-1">
+          {visibleThemes.map((t) => {
+            const isActive = themeWorld === t.id;
+            const isPreviewing = previewWorld === t.id;
             return (
               <motion.button
                 key={t.id}
                 type="button"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2, delay: Math.min(idx * 0.02, 0.2) }}
                 whileTap={{ scale: 0.98 }}
-                onClick={() => void selectWorld(t.id)}
+                onClick={() => handlePreview(t.id)}
                 className={cn(
-                  'w-full text-left overflow-hidden rounded-[16px] sm:rounded-[18px] border transition-all cursor-pointer flex flex-col',
-                  active
-                    ? 'border-[var(--primary)] ring-2 ring-[var(--primary)]/28'
-                    : 'border-[var(--border)] hover:border-[var(--border-strong)]',
+                  'w-full text-left overflow-hidden rounded-[16px] border transition-all cursor-pointer flex flex-col bg-[var(--surface)]',
+                  isPreviewing
+                    ? 'border-[var(--primary)] ring-2 ring-[var(--primary)]/38'
+                    : isActive
+                      ? 'border-[var(--primary)]/70 ring-1 ring-[var(--primary)]/25'
+                      : 'border-[var(--border)] hover:border-[var(--border-strong)]',
                 )}
               >
-                <div
-                  className="relative h-[82px] sm:h-24 w-full px-2.5 sm:px-3.5 py-2 sm:py-2.5 flex items-end justify-between overflow-hidden"
-                  style={{ background: t.previewBg }}
-                >
-                  <div className="flex flex-col items-start gap-1 sm:gap-1.5 z-10 min-w-0">
-                    <div
-                      className="inline-flex items-center gap-1 rounded-[9px] px-2 sm:px-2.5 py-0.5 sm:py-1 text-[11px] sm:text-xs font-bold shadow-sm backdrop-blur-md border border-white/20 max-w-full"
-                      style={{
-                        backgroundColor: t.previewSurface,
-                        color: t.mode === 'light' ? '#1E293B' : '#F8FAFC',
-                      }}
-                    >
-                      <span className="shrink-0">{t.emoji}</span>
-                      <span className="truncate">{t.name}</span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      {t.swatches.slice(0, 3).map((hex) => (
-                        <span
-                          key={hex}
-                          className="h-2.5 w-2.5 sm:h-3 sm:w-3 rounded-full border border-white/40"
-                          style={{ backgroundColor: hex }}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                  <div className="z-10 shrink-0 -mr-1 sm:pr-1">
-                    <ThemeCharacter world={t.id} size={40} className="sm:hidden" />
-                    <ThemeCharacter world={t.id} size={56} className="hidden sm:inline-flex" />
-                  </div>
+                <div className="relative w-full">
+                  <MiniHomePreview theme={t} />
                   <span
                     className={cn(
-                      'absolute top-1.5 sm:top-2 right-1.5 sm:right-2.5 inline-flex items-center gap-0.5 sm:gap-1 rounded-full px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-bold backdrop-blur-md',
-                      active
-                        ? 'text-white'
+                      'absolute top-2 right-2 inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9.5px] font-bold backdrop-blur-md border',
+                      isPreviewing || isActive
+                        ? 'border-transparent'
                         : t.mode === 'light'
-                          ? 'bg-white/75 text-slate-700'
-                          : 'bg-black/35 text-white/85',
+                          ? 'bg-white/85 text-slate-800 border-black/10'
+                          : 'bg-black/55 text-white border-white/15',
                     )}
-                    style={active ? { backgroundColor: t.previewAccent } : undefined}
+                    style={
+                      isPreviewing || isActive
+                        ? {
+                            backgroundColor: t.tokens.primary,
+                            color: t.tokens.primaryForeground,
+                          }
+                        : undefined
+                    }
                   >
-                    {active ? (
+                    {isPreviewing ? (
+                      'Preview'
+                    ) : isActive ? (
                       <>
-                        <Check className="h-2.5 w-2.5 sm:h-3 sm:w-3" /> Active
+                        <Check className="h-2.5 w-2.5" /> Active
                       </>
                     ) : t.mode === 'light' ? (
                       <>
@@ -161,17 +193,51 @@ export function ThemeShowcaseModal() {
                     )}
                   </span>
                 </div>
-                <div className="p-2.5 sm:p-3 bg-[var(--surface)] space-y-0.5 sm:space-y-1 flex-1">
-                  <p className="text-[11px] sm:text-xs font-bold line-clamp-1">{t.tagline}</p>
-                  <p className="hidden sm:block text-[11px] text-[var(--text-muted)] line-clamp-1">{t.description}</p>
-                  <p className="text-[10px] font-medium text-[var(--primary)]/90 inline-flex items-center gap-1 pt-0.5 max-w-full">
-                    <Volume2 className="h-2.5 w-2.5 shrink-0" />
-                    <span className="truncate">{AMBIENT_LABELS[t.ambientDefault]}</span>
+                <div className="p-2.5 space-y-1 flex-1 flex flex-col justify-between">
+                  <div>
+                    <p className="text-[12.5px] font-bold leading-snug text-[var(--text)]">
+                      {t.name}
+                    </p>
+                    <p className="text-[10.5px] leading-snug text-[var(--text-muted)]">
+                      {t.tagline}
+                    </p>
+                  </div>
+                  <p className="text-[10px] font-medium text-[var(--text-muted)] inline-flex items-center gap-1 pt-0.5">
+                    <Volume2 className="h-2.5 w-2.5 shrink-0 text-[var(--primary)]" />
+                    <span>{AMBIENT_LABELS[t.ambientDefault]}</span>
                   </p>
                 </div>
               </motion.button>
             );
           })}
+        </div>
+
+        {/* Modal Apply / Cancel Footer */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border)]">
+          <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] min-w-0">
+            <span
+              className="h-2.5 w-2.5 rounded-full shrink-0"
+              style={{ backgroundColor: displayedMeta.tokens.primary }}
+            />
+            <span className="font-semibold text-[var(--text)]">{displayedMeta.name}</span>
+            <span>·</span>
+            <span className="capitalize">{displayedMeta.mode}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="ghost" onClick={handleCancel}>
+              <X className="h-3.5 w-3.5" />
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={!previewWorld}
+              onClick={() => void handleApply()}
+            >
+              <Check className="h-3.5 w-3.5" />
+              Apply
+            </Button>
+          </div>
         </div>
       </div>
     </Modal>

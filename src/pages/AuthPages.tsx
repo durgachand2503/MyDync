@@ -16,7 +16,7 @@ function AuthCardLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-dvh flex items-center justify-center px-4 py-10 bg-[var(--bg)]">
+    <div className="min-h-svh flex items-center justify-center px-4 py-10 bg-[var(--bg)]">
       <div className="w-full max-w-[420px] space-y-5">
         <div className="flex flex-col items-center text-center gap-2.5">
           <MyDyncLogo size={48} />
@@ -24,9 +24,11 @@ function AuthCardLayout({
           <p className="text-sm text-[var(--text-muted)]">{subtitle}</p>
         </div>
         <Card className="p-6 space-y-4">{children}</Card>
-        <p className="text-center text-xs text-[var(--text-muted)]">
-          <Link to="/privacy" className="hover:underline">Privacy policy</Link>
-        </p>
+          <p className="text-center text-xs text-[var(--text-muted)] space-x-3">
+            <Link to="/privacy" className="hover:underline">Privacy policy</Link>
+            <span aria-hidden="true">·</span>
+            <Link to="/terms" className="hover:underline">Terms of service</Link>
+          </p>
       </div>
     </div>
   );
@@ -185,6 +187,7 @@ export function SignupPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [consentChecked, setConsentChecked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -198,6 +201,10 @@ export function SignupPage() {
     setError(null);
     if (password.length < 8) {
       setError('Password must be at least 8 characters.');
+      return;
+    }
+    if (!consentChecked) {
+      setError('Please accept the Terms of Service and Privacy Policy to continue.');
       return;
     }
     setSubmitting(true);
@@ -268,6 +275,25 @@ export function SignupPage() {
                 placeholder="Minimum 8 characters"
               />
             </div>
+            <label className="flex items-start gap-2.5 text-xs text-[var(--text-muted)] cursor-pointer leading-relaxed">
+              <input
+                type="checkbox"
+                checked={consentChecked}
+                onChange={(e) => setConsentChecked(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-[var(--primary)] shrink-0"
+              />
+              <span>
+                I am at least 13 years old and agree to the{' '}
+                <Link to="/terms" className="text-[var(--primary)] hover:underline">
+                  Terms of Service
+                </Link>{' '}
+                and{' '}
+                <Link to="/privacy" className="text-[var(--primary)] hover:underline">
+                  Privacy Policy
+                </Link>
+                .
+              </span>
+            </label>
             {error && <p className="text-xs text-[var(--danger)]">{error}</p>}
             <Button type="submit" className="w-full" disabled={submitting || !isSupabaseConfigured}>
               {submitting ? 'Creating account...' : 'Create account'}

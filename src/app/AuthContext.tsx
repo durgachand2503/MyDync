@@ -90,6 +90,48 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+const LAST_SESSION_KEY = 'mydync-last-session';
+
+interface CachedSession {
+  userId: string;
+  email: string | null;
+  isLocalPreview: boolean;
+}
+
+function readCachedSession(): CachedSession | null {
+  try {
+    const raw = localStorage.getItem(LAST_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CachedSession>;
+    if (typeof parsed.userId === 'string' && parsed.userId.length > 0) {
+      return {
+        userId: parsed.userId,
+        email: typeof parsed.email === 'string' ? parsed.email : null,
+        isLocalPreview: Boolean(parsed.isLocalPreview),
+      };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function writeCachedSession(session: CachedSession) {
+  try {
+    localStorage.setItem(LAST_SESSION_KEY, JSON.stringify(session));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function clearCachedSession() {
+  try {
+    localStorage.removeItem(LAST_SESSION_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 async function ensureLocalProfile(userId: string, displayName: string): Promise<Profile> {
   const existing = await db.profiles.get(userId);
   if (existing) return existing;
@@ -102,7 +144,7 @@ async function ensureLocalProfile(userId: string, displayName: string): Promise<
     currency: getBrowserCurrency(),
     week_start: 1,
     theme: 'system',
-    accent: 'indigo',
+    accent: 'default',
     units: 'ml',
     xp: 0,
     level: 1,
@@ -124,6 +166,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const loadUserWorkspace = useCallback(async (uid: string, fallbackName: string, localMode: boolean) => {
     let p = await ensureLocalProfile(uid, fallbackName);
+    // Show cached local workspace immediately before waiting on remote sync calls
+    setUserId(uid);
+    setProfile(p);
+    setIsLocalPreview(localMode);
+    useUIStore.getState().setTheme(p.theme);
+
     let canSeedDefaults = true;
     if (!localMode && isSupabaseConfigured && supabase) {
       const { data: remoteProfile } = await supabase
@@ -147,6 +195,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
         }
         await db.profiles.put(p);
+        setProfile(p);
+        useUIStore.getState().setTheme(p.theme);
       }
 
       // Pull server defaults FIRST so a second device (e.g., mobile) reuses the exact
@@ -174,10 +224,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await ensureUserDefaults(uid, !localMode && isSupabaseConfigured);
     }
     await dedupeCategoriesAndSubjects(uid);
-    setUserId(uid);
-    setProfile(p);
-    setIsLocalPreview(localMode);
-    useUIStore.getState().setTheme(p.theme);
     void requestPersistentStorage();
   }, []);
 
@@ -191,6 +237,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let mounted = true;
 
     async function init() {
+      // Hydrate immediately from cached Dexie data so Android cold start never blocks on network
+      const cached = readCachedSession();
+      const savedLocalQuick = localStorage.getItem('lt-local-user-id');
+      const instantUid = cached?.userId || savedLocalQuick;
+      if (instantUid) {
+        const localProfile = await db.profiles.get(instantUid);
+        if (mounted && localProfile) {
+          setUserId(instantUid);
+          setEmail(cached?.email ?? (savedLocalQuick ? 'Guest mode (this device)' : null));
+          setProfile(localProfile);
+          setIsLocalPreview(cached?.isLocalPreview ?? Boolean(savedLocalQuick));
+          useUIStore.getState().setTheme(localProfile.theme);
+          setLoading(false);
+        }
+      }
+
       if (isSupabaseConfigured && supabase) {
         const {
           data: { session },
@@ -204,12 +266,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (guestUid && guestUid.startsWith('local-')) {
             importedCount = await migrateGuestDataToAccount(guestUid, session.user.id);
           }
-          setEmail(session.user.email ?? null);
+          const userEmail = session.user.email ?? null;
+          setEmail(userEmail);
+          writeCachedSession({ userId: session.user.id, email: userEmail, isLocalPreview: false });
           const name =
             (session.user.user_metadata?.full_name as string | undefined) ||
             session.user.email?.split('@')[0] ||
             'Friend';
-          await loadUserWorkspace(session.user.id, name, false);
+          setLoading(false);
+          void loadUserWorkspace(session.user.id, name, false);
           if (importedCount > 0) {
             useUIStore.getState().pushToast({
               title: `Imported ${importedCount} guest item${importedCount === 1 ? '' : 's'}`,
@@ -222,10 +287,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const savedLocal = localStorage.getItem('lt-local-user-id');
           if (savedLocal) {
             setEmail('Guest mode (this device)');
-            await loadUserWorkspace(savedLocal, 'Guest', true);
+            writeCachedSession({
+              userId: savedLocal,
+              email: 'Guest mode (this device)',
+              isLocalPreview: true,
+            });
+            setLoading(false);
+            void loadUserWorkspace(savedLocal, 'Guest', true);
+          } else {
+            // No valid Supabase or guest session — clear any stale cache
+            clearCachedSession();
+            setUserId(null);
+            setEmail(null);
+            setProfile(null);
+            setIsLocalPreview(false);
+            setLoading(false);
           }
         }
-        setLoading(false);
 
         let activeUid: string | null = session?.user?.id ?? null;
 
@@ -233,13 +311,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           data: { subscription },
         } = supabase.auth.onAuthStateChange(async (event, nextSession) => {
           if (!mounted) return;
-          if (event === 'SIGNED_OUT' || !nextSession?.user) {
-            activeUid = null;
-            setUserId(null);
-            setEmail(null);
-            setProfile(null);
-            setIsLocalPreview(false);
-            await wipeLocalDatabase();
+          // Ignore empty INITIAL_SESSION events (e.g., Guest mode reload or unauthenticated boot)
+          // so local IndexedDB data and guest sessions are NEVER wiped unexpectedly.
+          if (event === 'INITIAL_SESSION' && !nextSession?.user) {
+            return;
+          }
+          if (event === 'SIGNED_OUT') {
+            // Only wipe local data when an actual Supabase session signs out (never during guest mode).
+            const hasGuestSession = Boolean(localStorage.getItem('lt-local-user-id'));
+            if (activeUid !== null && !hasGuestSession) {
+              activeUid = null;
+              clearCachedSession();
+              setUserId(null);
+              setEmail(null);
+              setProfile(null);
+              setIsLocalPreview(false);
+              await wipeLocalDatabase();
+            }
+            return;
+          }
+          if (!nextSession?.user) {
             return;
           }
           // Avoid tearing down and re-seeding the workspace on routine token refreshes
@@ -254,12 +345,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (guestUid && guestUid.startsWith('local-')) {
             importedCount = await migrateGuestDataToAccount(guestUid, nextSession.user.id);
           }
-          setEmail(nextSession.user.email ?? null);
+          const nextEmail = nextSession.user.email ?? null;
+          setEmail(nextEmail);
+          writeCachedSession({ userId: nextSession.user.id, email: nextEmail, isLocalPreview: false });
           const name =
             (nextSession.user.user_metadata?.full_name as string | undefined) ||
             nextSession.user.email?.split('@')[0] ||
             'Friend';
-          await loadUserWorkspace(nextSession.user.id, name, false);
+          void loadUserWorkspace(nextSession.user.id, name, false);
           if (importedCount > 0) {
             useUIStore.getState().pushToast({
               title: `Imported ${importedCount} guest item${importedCount === 1 ? '' : 's'}`,
@@ -275,9 +368,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const savedLocal = localStorage.getItem('lt-local-user-id');
         if (savedLocal) {
           setEmail('local@offline.device');
-          await loadUserWorkspace(savedLocal, 'Local User', true);
+          writeCachedSession({
+            userId: savedLocal,
+            email: 'local@offline.device',
+            isLocalPreview: true,
+          });
+          setLoading(false);
+          void loadUserWorkspace(savedLocal, 'Local User', true);
+        } else {
+          clearCachedSession();
+          if (mounted) setLoading(false);
         }
-        if (mounted) setLoading(false);
       }
       return undefined;
     }
@@ -438,10 +539,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem('lt-local-user-id', uid);
     }
     setEmail('Guest mode (this device)');
+    writeCachedSession({
+      userId: uid,
+      email: 'Guest mode (this device)',
+      isLocalPreview: true,
+    });
     await loadUserWorkspace(uid, 'Guest', true);
   }, [loadUserWorkspace]);
 
   const signOut = useCallback(async () => {
+    clearCachedSession();
     if (isSupabaseConfigured && supabase && !isLocalPreview) {
       await supabase.auth.signOut();
     }

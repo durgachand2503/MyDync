@@ -123,9 +123,9 @@ export function DailyBriefingCard({
             {summary.overdueCount > 0 && (
               <Link
                 to="/tasks"
-                className="rounded-full bg-[var(--danger-soft)] px-2 py-0.5 text-[10px] font-semibold font-num text-[var(--danger)] hover:opacity-85"
+                className="rounded-full bg-[var(--danger-soft)] px-2.5 py-0.5 text-[10px] font-semibold font-num text-[var(--danger)] hover:opacity-85 whitespace-nowrap"
               >
-                {summary.overdueCount} overdue
+                {summary.overdueCount} overdue · needs attention
               </Link>
             )}
           </div>
@@ -192,7 +192,7 @@ export function DailyBriefingCard({
       <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
         <Link
           to={isEvening ? '/diary' : '/tasks'}
-          className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold hover:border-[var(--border-strong)] transition-colors"
+          className="inline-flex items-center gap-1 rounded-full bg-[var(--surface)] px-3.5 py-1.5 text-xs font-semibold hover:bg-[var(--surface-alt)] transition-colors whitespace-nowrap shadow-xs"
         >
           {isEvening ? 'Reflect' : 'Plan day'} <ArrowRight className="h-3 w-3" />
         </Link>

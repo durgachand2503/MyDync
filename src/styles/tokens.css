@@ -1,45 +1,52 @@
-/* MyDync — 3-World Design Token Engine
-   Worlds: Sanctuary (Editorial Daylight), Observatory (OLED Telemetry), Atelier (Swiss Brass Glass) */
+/* MyDync — Shared Semantic Design Token Engine
+   Every theme defines bg, surface, text, border, primary/foreground, danger, module accents, charts, status & nav bar tokens. */
 
 :root,
 :root[data-world="sanctuary"] {
   color-scheme: light;
   --bg: #f6f2ea;
-  --surface: rgba(255, 252, 246, 0.88);
-  --surface-alt: rgba(235, 227, 212, 0.62);
-  --glass: rgba(248, 243, 234, 0.82);
-  --glass-strong: rgba(255, 252, 246, 0.96);
+  --surface: rgba(255, 252, 246, 0.9);
+  --surface-alt: rgba(236, 229, 216, 0.72);
+  --glass: rgba(248, 243, 234, 0.86);
+  --glass-strong: rgba(255, 252, 246, 0.97);
+  --status-bar: #f6f2ea;
+  --nav-bg: #f8f3ea;
   --text: #222923;
-  --text-muted: #5d665f;
-  --border: rgba(58, 69, 59, 0.11);
-  --border-strong: rgba(58, 69, 59, 0.2);
-  --ring-track: rgba(58, 69, 59, 0.11);
+  --text-muted: #545e56;
+  --border: rgba(58, 69, 59, 0.12);
+  --border-strong: rgba(58, 69, 59, 0.22);
+  --ring-track: rgba(58, 69, 59, 0.12);
 
-  --primary: #4e725b;
-  --primary-end: #7c9e87;
-  --primary-foreground: #fffcf6;
-  --primary-soft: rgba(78, 114, 91, 0.13);
-  --danger: #b84a39;
-  --danger-soft: rgba(184, 74, 57, 0.12);
+  --primary: #3f634c;
+  --primary-end: #4f7a5e;
+  --primary-foreground: #ffffff;
+  --primary-soft: rgba(63, 99, 76, 0.13);
+  --danger: #a63a2a;
+  --danger-soft: rgba(166, 58, 42, 0.12);
 
-  /* Module accents tuned to botanical editorial palette */
-  --accent-habits: #4e725b;
-  --accent-habits-end: #7ca38b;
-  --accent-tasks: #5b6d8a;
-  --accent-tasks-end: #7e92b0;
-  --accent-finance: #c47a3f;
-  --accent-finance-end: #d99c5e;
-  --accent-wellness: #4a8896;
-  --accent-wellness-end: #74aeb8;
-  --accent-diary: #b8626e;
-  --accent-diary-end: #d48a94;
+  --accent-habits: #3f634c;
+  --accent-habits-end: #5d8a6d;
+  --accent-tasks: #485a77;
+  --accent-tasks-end: #65799a;
+  --accent-finance: #a25b24;
+  --accent-finance-end: #c47638;
+  --accent-wellness: #2d6c7a;
+  --accent-wellness-end: #468f9e;
+  --accent-diary: #9b4854;
+  --accent-diary-end: #bf6774;
 
-  --grad-primary: linear-gradient(135deg, #4e725b, #7c9e87);
-  --grad-habits: linear-gradient(135deg, #4e725b, #7ca38b);
-  --grad-tasks: linear-gradient(135deg, #5b6d8a, #7e92b0);
-  --grad-finance: linear-gradient(135deg, #c47a3f, #d99c5e);
-  --grad-wellness: linear-gradient(135deg, #4a8896, #74aeb8);
-  --grad-diary: linear-gradient(135deg, #b8626e, #d48a94);
+  --chart-1: #3f634c;
+  --chart-2: #485a77;
+  --chart-3: #a25b24;
+  --chart-4: #2d6c7a;
+  --chart-5: #9b4854;
+
+  --grad-primary: linear-gradient(135deg, #3f634c, #4f7a5e);
+  --grad-habits: linear-gradient(135deg, #3f634c, #5d8a6d);
+  --grad-tasks: linear-gradient(135deg, #485a77, #65799a);
+  --grad-finance: linear-gradient(135deg, #a25b24, #c47638);
+  --grad-wellness: linear-gradient(135deg, #2d6c7a, #468f9e);
+  --grad-diary: linear-gradient(135deg, #9b4854, #bf6774);
 
   --font-display-family: "Fraunces", Georgia, "Times New Roman", serif;
   --font-num-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
@@ -48,49 +55,55 @@
   --radius-button: 999px;
   --shadow-card: 0 10px 30px -12px rgba(48, 42, 30, 0.12), 0 1px 2px rgba(48, 42, 30, 0.04);
   --shadow-popover: 0 22px 48px -12px rgba(48, 42, 30, 0.18);
-  --card-inset: inset 0 1px 0 0 rgba(255, 255, 255, 0.7);
+  --card-inset: inset 0 1px 0 0 rgba(255, 255, 255, 0.72);
 }
 
 /* Sanctuary subtle time-of-day canvas warmth shift */
 :root[data-world="sanctuary"][data-tod="morning"] {
   --bg: #f4f3ea;
+  --status-bar: #f4f3ea;
 }
 :root[data-world="sanctuary"][data-tod="afternoon"] {
   --bg: #f7f3eb;
+  --status-bar: #f7f3eb;
 }
 :root[data-world="sanctuary"][data-tod="sunset"] {
   --bg: #f6ede4;
-  --primary: #9e5a40;
-  --primary-end: #d08c60;
-  --grad-primary: linear-gradient(135deg, #9e5a40, #d08c60);
+  --status-bar: #f6ede4;
+  --primary: #8f4d35;
+  --primary-end: #ab6146;
+  --grad-primary: linear-gradient(135deg, #8f4d35, #ab6146);
 }
 :root[data-world="sanctuary"][data-tod="night"] {
   --bg: #ebe9e4;
+  --status-bar: #ebe9e4;
 }
 
 /* ---------------------------------------------------------------------------
-   OBSERVATORY — OLED Night Telemetry (Dark cockpit)
+   OBSERVATORY — OLED Night Telemetry (Dark)
    --------------------------------------------------------------------------- */
 :root[data-world="observatory"],
 .dark[data-world="observatory"] {
   color-scheme: dark;
   --bg: #07070a;
-  --surface: rgba(17, 18, 26, 0.8);
-  --surface-alt: rgba(31, 33, 46, 0.6);
-  --glass: rgba(10, 11, 17, 0.74);
-  --glass-strong: rgba(17, 18, 26, 0.94);
+  --surface: rgba(18, 20, 30, 0.84);
+  --surface-alt: rgba(31, 33, 46, 0.66);
+  --glass: rgba(10, 11, 17, 0.8);
+  --glass-strong: rgba(18, 20, 30, 0.96);
+  --status-bar: #07070a;
+  --nav-bg: #0b0d14;
   --text: #f8fafc;
-  --text-muted: #94a3b8;
-  --border: rgba(148, 163, 184, 0.11);
-  --border-strong: rgba(148, 163, 184, 0.22);
-  --ring-track: rgba(255, 255, 255, 0.08);
+  --text-muted: #9aa8bc;
+  --border: rgba(148, 163, 184, 0.14);
+  --border-strong: rgba(148, 163, 184, 0.24);
+  --ring-track: rgba(255, 255, 255, 0.09);
 
   --primary: #818cf8;
-  --primary-end: #22d3ee;
+  --primary-end: #38bdf8;
   --primary-foreground: #07070a;
-  --primary-soft: rgba(129, 140, 248, 0.16);
+  --primary-soft: rgba(129, 140, 248, 0.17);
   --danger: #fb7185;
-  --danger-soft: rgba(251, 113, 133, 0.16);
+  --danger-soft: rgba(251, 113, 133, 0.17);
 
   --accent-habits: #34d399;
   --accent-habits-end: #2dd4bf;
@@ -103,7 +116,13 @@
   --accent-diary: #fb7185;
   --accent-diary-end: #f472b6;
 
-  --grad-primary: linear-gradient(135deg, #6366f1, #8b5cf6);
+  --chart-1: #818cf8;
+  --chart-2: #34d399;
+  --chart-3: #fbbf24;
+  --chart-4: #38bdf8;
+  --chart-5: #fb7185;
+
+  --grad-primary: linear-gradient(135deg, #818cf8, #38bdf8);
   --grad-habits: linear-gradient(135deg, #10b981, #14b8a6);
   --grad-tasks: linear-gradient(135deg, #6366f1, #8b5cf6);
   --grad-finance: linear-gradient(135deg, #f59e0b, #f97316);
@@ -121,46 +140,54 @@
 }
 
 /* ---------------------------------------------------------------------------
-   ATELIER — Tactile Swiss Bento & Brass Glass
+   ATELIER — Tactile Swiss Bento & Brass Glass (Dark)
    --------------------------------------------------------------------------- */
 :root[data-world="atelier"],
 .dark[data-world="atelier"] {
   color-scheme: dark;
   --bg: #120f0c;
-  --surface: rgba(29, 24, 19, 0.82);
-  --surface-alt: rgba(46, 38, 30, 0.68);
-  --glass: rgba(20, 16, 13, 0.82);
-  --glass-strong: rgba(31, 25, 20, 0.96);
+  --surface: rgba(31, 26, 20, 0.86);
+  --surface-alt: rgba(46, 38, 30, 0.72);
+  --glass: rgba(20, 16, 13, 0.84);
+  --glass-strong: rgba(31, 26, 20, 0.96);
+  --status-bar: #120f0c;
+  --nav-bg: #16120e;
   --text: #f3ece1;
-  --text-muted: #b0a392;
-  --border: rgba(217, 160, 91, 0.14);
-  --border-strong: rgba(217, 160, 91, 0.28);
+  --text-muted: #b7aa98;
+  --border: rgba(217, 160, 91, 0.16);
+  --border-strong: rgba(217, 160, 91, 0.3);
   --ring-track: rgba(243, 236, 225, 0.09);
 
   --primary: #d9a05b;
   --primary-end: #f0c283;
   --primary-foreground: #14110e;
   --primary-soft: rgba(217, 160, 91, 0.18);
-  --danger: #d96448;
-  --danger-soft: rgba(217, 100, 72, 0.18);
+  --danger: #f08065;
+  --danger-soft: rgba(240, 128, 101, 0.18);
 
-  --accent-habits: #7fb08a;
+  --accent-habits: #84b88f;
   --accent-habits-end: #9ec9a6;
   --accent-tasks: #d9a05b;
   --accent-tasks-end: #f0c283;
-  --accent-finance: #e5a957;
-  --accent-finance-end: #c86d42;
-  --accent-wellness: #6ca8b8;
-  --accent-wellness-end: #93c8d4;
-  --accent-diary: #d17d76;
-  --accent-diary-end: #e5a299;
+  --accent-finance: #ebb163;
+  --accent-finance-end: #f0c283;
+  --accent-wellness: #74b2c2;
+  --accent-wellness-end: #96cad6;
+  --accent-diary: #df8e87;
+  --accent-diary-end: #ebb0ab;
 
-  --grad-primary: linear-gradient(135deg, #c4843d, #e7b572);
+  --chart-1: #d9a05b;
+  --chart-2: #84b88f;
+  --chart-3: #74b2c2;
+  --chart-4: #ebb163;
+  --chart-5: #df8e87;
+
+  --grad-primary: linear-gradient(135deg, #d9a05b, #f0c283);
   --grad-habits: linear-gradient(135deg, #659672, #8dc098);
-  --grad-tasks: linear-gradient(135deg, #c4843d, #e7b572);
-  --grad-finance: linear-gradient(135deg, #d99b4a, #b85d3b);
+  --grad-tasks: linear-gradient(135deg, #d9a05b, #f0c283);
+  --grad-finance: linear-gradient(135deg, #d99b4a, #ebb163);
   --grad-wellness: linear-gradient(135deg, #5692a2, #7fb8c7);
-  --grad-diary: linear-gradient(135deg, #c26a63, #de938b);
+  --grad-diary: linear-gradient(135deg, #c26a63, #df8e87);
 
   --font-display-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
   --font-num-family: "JetBrains Mono", "Inter", ui-monospace, monospace;
@@ -172,73 +199,54 @@
   --card-inset: inset 0 1px 0 0 rgba(255, 228, 190, 0.09);
 }
 
-/* Optional primary accent overrides inside Observatory */
-:root[data-world="observatory"][data-accent="emerald"] {
-  --primary: #34d399;
-  --primary-end: #2dd4bf;
-  --primary-soft: rgba(52, 211, 153, 0.18);
-}
-:root[data-world="observatory"][data-accent="sky"] {
-  --primary: #38bdf8;
-  --primary-end: #22d3ee;
-  --primary-soft: rgba(56, 189, 248, 0.18);
-}
-:root[data-world="observatory"][data-accent="amber"] {
-  --primary: #fbbf24;
-  --primary-end: #fb923c;
-  --primary-soft: rgba(251, 191, 36, 0.18);
-}
-:root[data-world="observatory"][data-accent="rose"] {
-  --primary: #fb7185;
-  --primary-end: #f472b6;
-  --primary-soft: rgba(251, 113, 133, 0.18);
-}
-:root[data-world="observatory"][data-accent="violet"] {
-  --primary: #a78bfa;
-  --primary-end: #e879f9;
-  --primary-soft: rgba(167, 139, 250, 0.18);
-}
-
 /* ---------------------------------------------------------------------------
    SOLSTICE — Coastal Ceramic & Sunlit Glass (Light)
    --------------------------------------------------------------------------- */
 :root[data-world="solstice"] {
   color-scheme: light;
   --bg: #f1f6fa;
-  --surface: rgba(255, 255, 255, 0.9);
-  --surface-alt: rgba(226, 237, 246, 0.66);
-  --glass: rgba(244, 249, 253, 0.82);
-  --glass-strong: rgba(255, 255, 255, 0.97);
+  --surface: rgba(255, 255, 255, 0.92);
+  --surface-alt: rgba(226, 237, 246, 0.72);
+  --glass: rgba(244, 249, 253, 0.85);
+  --glass-strong: rgba(255, 255, 255, 0.98);
+  --status-bar: #f1f6fa;
+  --nav-bg: #f4f9fd;
   --text: #132836;
-  --text-muted: #516b7e;
-  --border: rgba(17, 68, 97, 0.1);
-  --border-strong: rgba(17, 68, 97, 0.19);
-  --ring-track: rgba(17, 68, 97, 0.1);
+  --text-muted: #465f70;
+  --border: rgba(17, 68, 97, 0.12);
+  --border-strong: rgba(17, 68, 97, 0.21);
+  --ring-track: rgba(17, 68, 97, 0.11);
 
-  --primary: #0d6e96;
-  --primary-end: #2ba5c4;
+  --primary: #0c6287;
+  --primary-end: #0e7490;
   --primary-foreground: #ffffff;
-  --primary-soft: rgba(13, 110, 150, 0.12);
-  --danger: #d14d3b;
-  --danger-soft: rgba(209, 77, 59, 0.12);
+  --primary-soft: rgba(12, 98, 135, 0.12);
+  --danger: #b33728;
+  --danger-soft: rgba(179, 55, 40, 0.12);
 
-  --accent-habits: #148573;
-  --accent-habits-end: #38b29b;
-  --accent-tasks: #0d6e96;
-  --accent-tasks-end: #2ba5c4;
-  --accent-finance: #d97a46;
-  --accent-finance-end: #f2a266;
-  --accent-wellness: #1994b8;
-  --accent-wellness-end: #52c3de;
-  --accent-diary: #d15b75;
-  --accent-diary-end: #ec8a9f;
+  --accent-habits: #0f6f60;
+  --accent-habits-end: #269180;
+  --accent-tasks: #0c6287;
+  --accent-tasks-end: #1980a3;
+  --accent-finance: #a85426;
+  --accent-finance-end: #cc7240;
+  --accent-wellness: #0e7490;
+  --accent-wellness-end: #2698b5;
+  --accent-diary: #a83f58;
+  --accent-diary-end: #cc617a;
 
-  --grad-primary: linear-gradient(135deg, #0d6e96, #2ba5c4);
-  --grad-habits: linear-gradient(135deg, #148573, #38b29b);
-  --grad-tasks: linear-gradient(135deg, #0d6e96, #2ba5c4);
-  --grad-finance: linear-gradient(135deg, #d97a46, #f2a266);
-  --grad-wellness: linear-gradient(135deg, #1994b8, #52c3de);
-  --grad-diary: linear-gradient(135deg, #d15b75, #ec8a9f);
+  --chart-1: #0c6287;
+  --chart-2: #0f6f60;
+  --chart-3: #a85426;
+  --chart-4: #0e7490;
+  --chart-5: #a83f58;
+
+  --grad-primary: linear-gradient(135deg, #0c6287, #0e7490);
+  --grad-habits: linear-gradient(135deg, #0f6f60, #269180);
+  --grad-tasks: linear-gradient(135deg, #0c6287, #1980a3);
+  --grad-finance: linear-gradient(135deg, #a85426, #cc7240);
+  --grad-wellness: linear-gradient(135deg, #0e7490, #2698b5);
+  --grad-diary: linear-gradient(135deg, #a83f58, #cc617a);
 
   --font-display-family: "Fraunces", Georgia, serif;
   --font-num-family: "JetBrains Mono", "Inter", ui-monospace, monospace;
@@ -257,35 +265,43 @@
 .dark[data-world="sakura"] {
   color-scheme: dark;
   --bg: #110c17;
-  --surface: rgba(29, 20, 38, 0.8);
-  --surface-alt: rgba(51, 35, 64, 0.62);
-  --glass: rgba(20, 14, 27, 0.78);
-  --glass-strong: rgba(31, 22, 40, 0.95);
+  --surface: rgba(31, 22, 40, 0.85);
+  --surface-alt: rgba(51, 35, 64, 0.68);
+  --glass: rgba(20, 14, 27, 0.82);
+  --glass-strong: rgba(31, 22, 40, 0.96);
+  --status-bar: #110c17;
+  --nav-bg: #16101e;
   --text: #faf1f6;
-  --text-muted: #baa3bd;
-  --border: rgba(238, 127, 176, 0.14);
-  --border-strong: rgba(238, 127, 176, 0.26);
+  --text-muted: #c2acc6;
+  --border: rgba(238, 127, 176, 0.16);
+  --border-strong: rgba(238, 127, 176, 0.28);
   --ring-track: rgba(250, 241, 246, 0.09);
 
   --primary: #ee7fb0;
-  --primary-end: #b592ff;
+  --primary-end: #c4a3ff;
   --primary-foreground: #140d1b;
   --primary-soft: rgba(238, 127, 176, 0.18);
   --danger: #fb7185;
   --danger-soft: rgba(251, 113, 133, 0.18);
 
-  --accent-habits: #68c9a8;
+  --accent-habits: #6cd1ae;
   --accent-habits-end: #8be0c2;
-  --accent-tasks: #b592ff;
+  --accent-tasks: #bfa0ff;
   --accent-tasks-end: #d5b8ff;
-  --accent-finance: #f3b178;
+  --accent-finance: #f3b57e;
   --accent-finance-end: #f7c99b;
-  --accent-wellness: #7cc4e8;
+  --accent-wellness: #82caee;
   --accent-wellness-end: #a4dbf5;
   --accent-diary: #ee7fb0;
   --accent-diary-end: #f7a7cb;
 
-  --grad-primary: linear-gradient(135deg, #ee7fb0, #b592ff);
+  --chart-1: #ee7fb0;
+  --chart-2: #bfa0ff;
+  --chart-3: #6cd1ae;
+  --chart-4: #82caee;
+  --chart-5: #f3b57e;
+
+  --grad-primary: linear-gradient(135deg, #ee7fb0, #c4a3ff);
   --grad-habits: linear-gradient(135deg, #4fb594, #7fd4b7);
   --grad-tasks: linear-gradient(135deg, #9f79f5, #c4a3ff);
   --grad-finance: linear-gradient(135deg, #e5995d, #f5be89);
@@ -309,39 +325,47 @@
   color-scheme: light;
   --bg: #f3f5f5;
   --surface: rgba(255, 255, 255, 0.94);
-  --surface-alt: rgba(226, 232, 232, 0.65);
-  --glass: rgba(246, 248, 248, 0.86);
+  --surface-alt: rgba(226, 232, 232, 0.72);
+  --glass: rgba(246, 248, 248, 0.88);
   --glass-strong: rgba(255, 255, 255, 0.98);
+  --status-bar: #f3f5f5;
+  --nav-bg: #f6f8f8;
   --text: #162426;
-  --text-muted: #56686b;
-  --border: rgba(22, 52, 56, 0.09);
-  --border-strong: rgba(22, 52, 56, 0.17);
-  --ring-track: rgba(22, 52, 56, 0.09);
+  --text-muted: #4b5d60;
+  --border: rgba(22, 52, 56, 0.11);
+  --border-strong: rgba(22, 52, 56, 0.2);
+  --ring-track: rgba(22, 52, 56, 0.1);
 
   --primary: #1f4b4f;
-  --primary-end: #3d757a;
+  --primary-end: #2f6267;
   --primary-foreground: #ffffff;
   --primary-soft: rgba(31, 75, 79, 0.1);
-  --danger: #bf4337;
-  --danger-soft: rgba(191, 67, 55, 0.1);
+  --danger: #a63429;
+  --danger-soft: rgba(166, 52, 41, 0.1);
 
-  --accent-habits: #2f705c;
-  --accent-habits-end: #529680;
-  --accent-tasks: #2a5369;
-  --accent-tasks-end: #4c7c96;
-  --accent-finance: #c4773e;
-  --accent-finance-end: #df9c68;
-  --accent-wellness: #357685;
-  --accent-wellness-end: #5ca2b2;
-  --accent-diary: #a85c6b;
-  --accent-diary-end: #cb8694;
+  --accent-habits: #245f4d;
+  --accent-habits-end: #3d826c;
+  --accent-tasks: #244a5e;
+  --accent-tasks-end: #3d6d87;
+  --accent-finance: #a35a24;
+  --accent-finance-end: #c4763c;
+  --accent-wellness: #286170;
+  --accent-wellness-end: #3e8596;
+  --accent-diary: #8f4655;
+  --accent-diary-end: #b36676;
 
-  --grad-primary: linear-gradient(135deg, #1f4b4f, #3d757a);
-  --grad-habits: linear-gradient(135deg, #2f705c, #529680);
-  --grad-tasks: linear-gradient(135deg, #2a5369, #4c7c96);
-  --grad-finance: linear-gradient(135deg, #c4773e, #df9c68);
-  --grad-wellness: linear-gradient(135deg, #357685, #5ca2b2);
-  --grad-diary: linear-gradient(135deg, #a85c6b, #cb8694);
+  --chart-1: #1f4b4f;
+  --chart-2: #245f4d;
+  --chart-3: #a35a24;
+  --chart-4: #286170;
+  --chart-5: #8f4655;
+
+  --grad-primary: linear-gradient(135deg, #1f4b4f, #2f6267);
+  --grad-habits: linear-gradient(135deg, #245f4d, #3d826c);
+  --grad-tasks: linear-gradient(135deg, #244a5e, #3d6d87);
+  --grad-finance: linear-gradient(135deg, #a35a24, #c4763c);
+  --grad-wellness: linear-gradient(135deg, #286170, #3e8596);
+  --grad-diary: linear-gradient(135deg, #8f4655, #b36676);
 
   --font-display-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
   --font-num-family: "JetBrains Mono", "Inter", ui-monospace, monospace;
@@ -351,4 +375,106 @@
   --shadow-card: 0 6px 24px -10px rgba(18, 42, 46, 0.1), 0 1px 2px rgba(18, 42, 46, 0.04);
   --shadow-popover: 0 20px 44px -12px rgba(18, 42, 46, 0.16);
   --card-inset: inset 0 1px 0 0 rgba(255, 255, 255, 0.96);
+}
+
+/* ===========================================================================
+   UNIVERSAL ACCENT OVERRIDES — follow the active theme across ALL 19 worlds!
+   Split cleanly by light/dark mode so buttons & text always pass WCAG AA.
+   =========================================================================== */
+
+:root[data-mode="light"] {
+  --danger-foreground: #ffffff;
+  --backdrop: rgba(15, 23, 42, 0.36);
+}
+:root[data-mode="dark"] {
+  --danger-foreground: #0b0d14;
+  --backdrop: rgba(0, 0, 0, 0.62);
+}
+
+/* Dark-mode universal accent overrides */
+:root[data-mode="dark"][data-accent="indigo"] {
+  --primary: #818cf8;
+  --primary-end: #a5b4fc;
+  --primary-foreground: #090b14;
+  --primary-soft: rgba(129, 140, 248, 0.18);
+  --grad-primary: linear-gradient(135deg, #818cf8, #a5b4fc);
+}
+:root[data-mode="dark"][data-accent="emerald"] {
+  --primary: #34d399;
+  --primary-end: #5eead4;
+  --primary-foreground: #041712;
+  --primary-soft: rgba(52, 211, 153, 0.18);
+  --grad-primary: linear-gradient(135deg, #34d399, #5eead4);
+}
+:root[data-mode="dark"][data-accent="sky"] {
+  --primary: #38bdf8;
+  --primary-end: #67e8f9;
+  --primary-foreground: #04131c;
+  --primary-soft: rgba(56, 189, 248, 0.18);
+  --grad-primary: linear-gradient(135deg, #38bdf8, #67e8f9);
+}
+:root[data-mode="dark"][data-accent="amber"] {
+  --primary: #fbbf24;
+  --primary-end: #fcd34d;
+  --primary-foreground: #1a1202;
+  --primary-soft: rgba(251, 191, 36, 0.18);
+  --grad-primary: linear-gradient(135deg, #fbbf24, #fcd34d);
+}
+:root[data-mode="dark"][data-accent="rose"] {
+  --primary: #fb7185;
+  --primary-end: #fda4af;
+  --primary-foreground: #1f060b;
+  --primary-soft: rgba(251, 113, 133, 0.18);
+  --grad-primary: linear-gradient(135deg, #fb7185, #fda4af);
+}
+:root[data-mode="dark"][data-accent="violet"] {
+  --primary: #a78bfa;
+  --primary-end: #c4b5fd;
+  --primary-foreground: #11091f;
+  --primary-soft: rgba(167, 139, 250, 0.18);
+  --grad-primary: linear-gradient(135deg, #a78bfa, #c4b5fd);
+}
+
+/* Light-mode universal accent overrides (deepened for WCAG AA on light paper/glass) */
+:root[data-mode="light"][data-accent="indigo"] {
+  --primary: #4338ca;
+  --primary-end: #4f46e5;
+  --primary-foreground: #ffffff;
+  --primary-soft: rgba(67, 56, 202, 0.12);
+  --grad-primary: linear-gradient(135deg, #4338ca, #4f46e5);
+}
+:root[data-mode="light"][data-accent="emerald"] {
+  --primary: #047857;
+  --primary-end: #065f46;
+  --primary-foreground: #ffffff;
+  --primary-soft: rgba(4, 120, 87, 0.12);
+  --grad-primary: linear-gradient(135deg, #047857, #065f46);
+}
+:root[data-mode="light"][data-accent="sky"] {
+  --primary: #0369a1;
+  --primary-end: #075985;
+  --primary-foreground: #ffffff;
+  --primary-soft: rgba(3, 105, 161, 0.12);
+  --grad-primary: linear-gradient(135deg, #0369a1, #075985);
+}
+:root[data-mode="light"][data-accent="amber"] {
+  --primary: #9a5204;
+  --primary-end: #b45309;
+  --primary-foreground: #ffffff;
+  --primary-soft: rgba(154, 82, 4, 0.12);
+  --grad-primary: linear-gradient(135deg, #9a5204, #b45309);
+}
+:root[data-mode="light"][data-accent="rose"] {
+  --primary: #be123c;
+  --primary-end: #e11d48;
+  --primary-foreground: #ffffff;
+  --primary-soft: rgba(190, 18, 60, 0.12);
+  --grad-primary: linear-gradient(135deg, #be123c, #e11d48);
+}
+:root[data-mode="light"][data-accent="violet"] {
+  --primary: #6d28d9;
+  --primary-end: #7c3aed;
+  --primary-foreground: #ffffff;
+  --primary-soft: rgba(109, 40, 217, 0.12);
+  --grad-primary: linear-gradient(135deg, #6d28d9, #7c3aed);
 }

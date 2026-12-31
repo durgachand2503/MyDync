@@ -57,9 +57,9 @@ interface FinanceExtrasState {
 }
 
 /**
- * Local-first Finance extensions (Income ledger + Bill recurrence frequencies).
- * Stored separately so existing Supabase `transactions` CHECK constraints
- * (`expense` | `savings`) remain 100% compatible without breaking sync.
+ * Local-first Finance bill recurrence frequencies + legacy income migration buffer.
+ * New income entries are persisted directly in Dexie `transactions` (`type: 'income'`)
+ * and synced via the outbox to Supabase (see migration 20261231000003).
  */
 export const useFinanceExtrasStore = create<FinanceExtrasState>()(
   persist(

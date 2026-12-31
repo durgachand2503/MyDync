@@ -15,6 +15,8 @@ export interface ToastItem {
   title: string;
   description?: string;
   variant?: 'default' | 'success' | 'danger';
+  kind?: 'default' | 'theme';
+  durationMs?: number;
   undoLabel?: string;
   onUndo?: () => void;
 }
@@ -84,6 +86,9 @@ interface UIState {
   dashboardWidgets: Record<DashboardWidgetKey, boolean>;
   toggleDashboardWidget: (key: DashboardWidgetKey) => void;
   resetDashboardWidgets: () => void;
+  characterAction: 'idle' | 'tap' | 'celebrate';
+  characterActionSeq: number;
+  triggerCharacter: (action: 'tap' | 'celebrate') => void;
   themeShowcaseOpen: boolean;
   setThemeShowcaseOpen: (open: boolean) => void;
   quickAddOpen: boolean;
@@ -98,6 +103,8 @@ interface UIState {
   setLastSyncedAt: (iso: string | null) => void;
   lastSyncError: string | null;
   setLastSyncError: (err: string | null) => void;
+  pendingOutboxCount: number;
+  setPendingOutboxCount: (count: number) => void;
   toasts: ToastItem[];
   pushToast: (toast: Omit<ToastItem, 'id'>) => string;
   dismissToast: (id: string) => void;
@@ -125,8 +132,24 @@ export const useUIStore = create<UIState>((set) => ({
     saveAmbientOverride(ambientOverride);
     set({ ambientOverride });
   },
-  ambientVolume: 0.22,
-  setAmbientVolume: (ambientVolume) => set({ ambientVolume: Math.max(0.02, Math.min(0.6, ambientVolume)) }),
+  ambientVolume: (() => {
+    try {
+      const raw = Number(localStorage.getItem('mydync-ambient-volume'));
+      if (Number.isFinite(raw) && raw >= 0.02 && raw <= 0.6) return raw;
+    } catch {
+      // ignore storage errors
+    }
+    return 0.22;
+  })(),
+  setAmbientVolume: (ambientVolume) => {
+    const clamped = Math.max(0.02, Math.min(0.6, ambientVolume));
+    try {
+      localStorage.setItem('mydync-ambient-volume', String(clamped));
+    } catch {
+      // ignore storage errors
+    }
+    set({ ambientVolume: clamped });
+  },
   ambiencePlaying: (() => {
     try {
       const saved = localStorage.getItem('mydync-ambience-enabled');
@@ -164,6 +187,15 @@ export const useUIStore = create<UIState>((set) => ({
     }
     set({ dashboardWidgets: next });
   },
+  characterAction: 'idle',
+  characterActionSeq: 0,
+  triggerCharacter: (action) => {
+    const seq = Date.now();
+    set({ characterAction: action, characterActionSeq: seq });
+    window.setTimeout(() => {
+      set((s) => (s.characterActionSeq === seq ? { characterAction: 'idle' } : s));
+    }, action === 'celebrate' ? 2200 : 1200);
+  },
   themeShowcaseOpen: false,
   setThemeShowcaseOpen: (themeShowcaseOpen) => set({ themeShowcaseOpen }),
   quickAddOpen: false,
@@ -178,13 +210,24 @@ export const useUIStore = create<UIState>((set) => ({
   setLastSyncedAt: (lastSyncedAt) => set({ lastSyncedAt }),
   lastSyncError: null,
   setLastSyncError: (lastSyncError) => set({ lastSyncError }),
+  pendingOutboxCount: 0,
+  setPendingOutboxCount: (pendingOutboxCount) => set({ pendingOutboxCount }),
   toasts: [],
   pushToast: (toast) => {
     const id = uuid();
-    set((s) => ({ toasts: [...s.toasts.slice(-3), { ...toast, id }] }));
+    const isTheme = toast.kind === 'theme';
+    const duration = toast.durationMs ?? (isTheme ? 2000 : toast.onUndo ? 6000 : 3500);
+    set((s) => {
+      if (isTheme) {
+        // Keep strictly one theme toast at a time
+        const others = s.toasts.filter((t) => t.kind !== 'theme');
+        return { toasts: [...others.slice(-2), { ...toast, id, durationMs: duration }] };
+      }
+      return { toasts: [...s.toasts.slice(-3), { ...toast, id, durationMs: duration }] };
+    });
     window.setTimeout(() => {
       set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
-    }, toast.onUndo ? 6000 : 3500);
+    }, duration);
     return id;
   },
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),

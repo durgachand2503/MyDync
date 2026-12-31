@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
+import { AnimatedNumber } from '@/components/ui/MotionPrimitives';
 
 export interface BalanceRingItem {
   key: 'habits' | 'sleep' | 'hydration' | 'focus' | 'tasks';
@@ -100,13 +101,17 @@ export function BalanceRings({
             className="font-display text-3xl font-bold font-num leading-none tracking-tight"
             style={activeItem ? { color: activeItem.colorVar } : undefined}
           >
-            {activeItem
-              ? activeItem.score !== null
-                ? `${activeItem.score}%`
-                : '—'
-              : hasAnyData
-                ? totalScore
-                : '—'}
+            {activeItem ? (
+              activeItem.score !== null ? (
+                <AnimatedNumber value={activeItem.score} suffix="%" />
+              ) : (
+                '—'
+              )
+            ) : hasAnyData ? (
+              <AnimatedNumber value={totalScore} />
+            ) : (
+              '—'
+            )}
           </span>
           <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mt-1">
             {activeItem ? activeItem.label : 'Balance'}

@@ -6,6 +6,7 @@ function escapeIcs(text: string): string {
     .replaceAll(';', '\\;')
     .replaceAll(',', '\\,')
     .replaceAll('\r\n', '\\n')
+    .replaceAll('\r', '')
     .replaceAll('\n', '\\n');
 }
 

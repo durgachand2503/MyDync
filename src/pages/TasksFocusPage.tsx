@@ -96,6 +96,7 @@ import {
   Textarea,
 } from '@/components/ui/primitives';
 import { ProgressRing } from '@/components/charts/ProgressRing';
+import { confirmAction } from '@/components/ui/ConfirmDialog';
 import { CalendarPage } from '@/pages/CalendarPage';
 import { SchedulePage } from '@/pages/SchedulePage';
 
@@ -601,11 +602,25 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
   const handleClearCompleted = async () => {
     const done = tasks.filter((t) => t.status === 'done');
     if (done.length === 0) return;
+    const ok = await confirmAction({
+      title: `Clear ${done.length} completed task${done.length === 1 ? '' : 's'}?`,
+      description: 'They will be removed from your Tasks list.',
+      confirmLabel: 'Clear completed',
+      variant: 'danger',
+    });
+    if (!ok) return;
     await Promise.all(done.map((t) => softDeleteAndQueue('tasks', t.id)));
     pushToast({ title: `Cleared ${done.length} completed task${done.length === 1 ? '' : 's'}` });
   };
 
   const handleDelete = async (task: Task) => {
+    const ok = await confirmAction({
+      title: 'Delete task?',
+      description: `"${task.title}" will be removed. You can still undo right after deleting.`,
+      confirmLabel: 'Delete task',
+      variant: 'danger',
+    });
+    if (!ok) return;
     await softDeleteAndQueue('tasks', task.id);
     pushToast({
       title: `Deleted "${task.title}"`,
@@ -1577,7 +1592,14 @@ function StudyStatsTab() {
                   <button
                     type="button"
                     aria-label="Delete focus session"
-                    onClick={() => {
+                    onClick={async () => {
+                      const ok = await confirmAction({
+                        title: 'Delete focus session?',
+                        description: `Remove this ${formatDurationMin(s.duration_sec / 60)} focus session from your stats?`,
+                        confirmLabel: 'Delete',
+                        variant: 'danger',
+                      });
+                      if (!ok) return;
                       void softDeleteAndQueue('focus_sessions', s.id);
                       pushToast({
                         title: 'Focus session deleted',

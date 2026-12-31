@@ -52,21 +52,35 @@ export function renderExtraWorldScene(world: ThemeWorld, tx: number, ty: number)
       return (
         <svg viewBox="0 0 1200 260" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full pointer-events-none" aria-hidden="true">
           <defs>
-            <linearGradient id="car-bg" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#161C28" />
-              <stop offset="56%" stopColor="#0C0F15" />
-              <stop offset="100%" stopColor="#351B11" />
+            <linearGradient id="car-bg" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#0D1220" />
+              <stop offset="48%" stopColor="#1E1826" />
+              <stop offset="76%" stopColor="#4A2116" />
+              <stop offset="100%" stopColor="#0A0D14" />
             </linearGradient>
-            <radialGradient id="car-glow" cx="72%" cy="62%" r="42%">
-              <stop offset="0%" stopColor="#FF6B2B" stopOpacity="0.45" />
+            <radialGradient id="car-sun" cx="72%" cy="62%" r="36%">
+              <stop offset="0%" stopColor="#FF9A4D" stopOpacity="0.6" />
+              <stop offset="50%" stopColor="#FF5F1F" stopOpacity="0.22" />
               <stop offset="100%" stopColor="#0C0F15" stopOpacity="0" />
             </radialGradient>
+            <linearGradient id="car-road" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#131823" />
+              <stop offset="100%" stopColor="#0B0E15" />
+            </linearGradient>
           </defs>
           <rect width="1200" height="260" fill="url(#car-bg)" />
-          <rect width="1200" height="260" fill="url(#car-glow)" />
-          <g fill="none" style={shift(9, 4)}>
-            <path d="M520 210 Q840 160 1220 198" stroke="#FF8A4C" strokeWidth="2" strokeOpacity="0.55" />
-            <path d="M460 228 Q840 190 1220 220" stroke="#FFFFFF" strokeWidth="1.2" strokeOpacity="0.2" strokeDasharray="16 12" />
+          <rect width="1200" height="260" fill="url(#car-sun)" />
+          {/* Distant sunset mountains */}
+          <path d="M0 185 L180 126 L340 162 L540 108 L740 160 L920 118 L1120 158 L1200 138 L1200 260 L0 260 Z" fill="#141926" opacity="0.82" style={shift(5, 2)} />
+          {/* Curved glowing highway asphalt */}
+          <path d="M0 206 Q460 166 1200 198 L1200 260 L0 260 Z" fill="url(#car-road)" />
+          <path d="M0 206 Q460 166 1200 198" stroke="#FF7A3D" strokeOpacity="0.65" strokeWidth="2.5" fill="none" />
+          <path d="M0 228 Q520 192 1200 224" stroke="#F8FAFC" strokeOpacity="0.22" strokeWidth="2" strokeDasharray="24 22" fill="none" style={shift(11, 3)} />
+          {/* Moving ambient speed streaks */}
+          <g stroke="#FFA552" strokeOpacity="0.35" strokeWidth="1.6" strokeLinecap="round" style={shift(14, 4)}>
+            <line x1="620" y1="146" x2="730" y2="146" />
+            <line x1="880" y1="132" x2="1040" y2="132" />
+            <line x1="740" y1="242" x2="900" y2="242" stroke="#38BDF8" strokeOpacity="0.3" />
           </g>
         </svg>
       );
@@ -268,69 +282,95 @@ export function renderExtraWorldScene(world: ThemeWorld, tx: number, ty: number)
         <svg viewBox="0 0 1200 260" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full pointer-events-none" aria-hidden="true">
           <defs>
             <linearGradient id="spc-bg" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#0A0E24" />
-              <stop offset="55%" stopColor="#04050B" />
-              <stop offset="100%" stopColor="#26144A" />
+              <stop offset="0%" stopColor="#060A1E" />
+              <stop offset="48%" stopColor="#04050B" />
+              <stop offset="100%" stopColor="#1E1042" />
             </linearGradient>
-            <radialGradient id="spc-neb" cx="72%" cy="48%" r="44%">
-              <stop offset="0%" stopColor="#7C3AED" stopOpacity="0.32" />
-              <stop offset="60%" stopColor="#0EA5E9" stopOpacity="0.14" />
+            <radialGradient id="spc-neb1" cx="74%" cy="38%" r="46%">
+              <stop offset="0%" stopColor="#7C3AED" stopOpacity="0.42" />
+              <stop offset="55%" stopColor="#0EA5E9" stopOpacity="0.16" />
               <stop offset="100%" stopColor="#04050B" stopOpacity="0" />
             </radialGradient>
+            <radialGradient id="spc-neb2" cx="22%" cy="80%" r="40%">
+              <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#04050B" stopOpacity="0" />
+            </radialGradient>
+            <linearGradient id="spc-planet" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#60A5FA" />
+              <stop offset="55%" stopColor="#3730A3" />
+              <stop offset="100%" stopColor="#0F172A" />
+            </linearGradient>
           </defs>
           <rect width="1200" height="260" fill="url(#spc-bg)" />
-          <rect width="1200" height="260" fill="url(#spc-neb)" />
-          <g fill="#FFFFFF" opacity="0.78" style={shift(-6, -3)}>
-            <circle cx="520" cy="40" r="1.4" />
+          <rect width="1200" height="260" fill="url(#spc-neb1)" />
+          <rect width="1200" height="260" fill="url(#spc-neb2)" />
+          {/* Distant parallax ringed gas giant */}
+          <g style={shift(6, 3)}>
+            <g transform="translate(860 154)">
+              <ellipse cx="0" cy="0" rx="136" ry="30" transform="rotate(-14)" fill="none" stroke="#FCD34D" strokeOpacity="0.42" strokeWidth="9" />
+              <circle cx="0" cy="0" r="64" fill="url(#spc-planet)" />
+              <path d="M-54 -14 Q0 8 56 -12" stroke="#93C5FD" strokeOpacity="0.35" strokeWidth="4" fill="none" />
+              <ellipse cx="0" cy="0" rx="136" ry="30" transform="rotate(-14)" fill="none" stroke="#38BDF8" strokeOpacity="0.32" strokeWidth="3" strokeDasharray="160 220" />
+            </g>
+          </g>
+          {/* Multi-depth starfield */}
+          <g fill="#FFFFFF" opacity="0.82" style={shift(-8, -4)}>
+            <circle cx="140" cy="48" r="1.4" />
+            <circle cx="310" cy="88" r="1.1" />
+            <circle cx="520" cy="40" r="1.6" />
             <circle cx="630" cy="86" r="1.2" />
-            <circle cx="710" cy="34" r="1.6" />
-            <circle cx="940" cy="52" r="1.8" />
-            <circle cx="1050" cy="96" r="1.3" />
-            <circle cx="1130" cy="42" r="1.5" />
-            <circle cx="670" cy="182" r="1.2" />
-            <circle cx="990" cy="196" r="1.6" />
-            <circle cx="880" cy="128" r="1.1" />
+            <circle cx="710" cy="34" r="1.8" />
+            <circle cx="980" cy="52" r="2.0" />
+            <circle cx="1090" cy="96" r="1.4" />
+            <circle cx="1140" cy="42" r="1.5" />
+            <circle cx="670" cy="182" r="1.3" />
+            <circle cx="1020" cy="202" r="1.6" />
+            <circle cx="440" cy="212" r="1.2" />
           </g>
         </svg>
       );
 
-    case 'marvel':
+    case 'vanguard':
       return (
         <svg viewBox="0 0 1200 260" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full pointer-events-none" aria-hidden="true">
           <defs>
-            <linearGradient id="mv-bg" x1="0" y1="0" x2="1" y2="1">
+            <linearGradient id="vg-bg" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#2B0E14" />
               <stop offset="52%" stopColor="#0C1018" />
               <stop offset="100%" stopColor="#0B243A" />
             </linearGradient>
-            <radialGradient id="mv-arc" cx="72%" cy="50%" r="42%">
-              <stop offset="0%" stopColor="#2BC4FF" stopOpacity="0.32" />
-              <stop offset="65%" stopColor="#E62429" stopOpacity="0.12" />
+            <radialGradient id="vg-pulse" cx="72%" cy="50%" r="42%">
+              <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.28" />
+              <stop offset="65%" stopColor="#F2555A" stopOpacity="0.12" />
               <stop offset="100%" stopColor="#0C1018" stopOpacity="0" />
             </radialGradient>
           </defs>
-          <rect width="1200" height="260" fill="url(#mv-bg)" />
-          <rect width="1200" height="260" fill="url(#mv-arc)" />
+          <rect width="1200" height="260" fill="url(#vg-bg)" />
+          <rect width="1200" height="260" fill="url(#vg-pulse)" />
+          <g fill="none" stroke="#38BDF8" strokeOpacity="0.16" strokeWidth="1.5" style={shift(8, 3)}>
+            <path d="M560 40 L680 130 L560 220" />
+            <path d="M620 40 L740 130 L620 220" />
+          </g>
         </svg>
       );
 
-    case 'dc':
+    case 'nocturne':
       return (
         <svg viewBox="0 0 1200 260" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full pointer-events-none" aria-hidden="true">
           <defs>
-            <linearGradient id="dc-bg" x1="0" y1="0" x2="1" y2="1">
+            <linearGradient id="nc-bg" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#141A24" />
               <stop offset="56%" stopColor="#090C11" />
               <stop offset="100%" stopColor="#2A230E" />
             </linearGradient>
-            <radialGradient id="dc-spot" cx="72%" cy="38%" r="36%">
-              <stop offset="0%" stopColor="#F5C518" stopOpacity="0.38" />
+            <radialGradient id="nc-spot" cx="72%" cy="38%" r="36%">
+              <stop offset="0%" stopColor="#F5C518" stopOpacity="0.34" />
               <stop offset="65%" stopColor="#F5C518" stopOpacity="0.06" />
               <stop offset="100%" stopColor="#090C11" stopOpacity="0" />
             </radialGradient>
           </defs>
-          <rect width="1200" height="260" fill="url(#dc-bg)" />
-          <rect width="1200" height="260" fill="url(#dc-spot)" />
+          <rect width="1200" height="260" fill="url(#nc-bg)" />
+          <rect width="1200" height="260" fill="url(#nc-spot)" />
           <path
             d="M480 260 V198 H566 V164 H610 V210 H650 V142 H692 V202 H732 V176 H774 V212 H822 V154 H866 V196 H912 V136 H960 V190 H1004 V170 H1048 V208 H1096 V160 H1148 V220 H1200 V260 Z"
             fill="#121721"

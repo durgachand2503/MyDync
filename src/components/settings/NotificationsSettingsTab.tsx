@@ -505,8 +505,8 @@ export function NotificationsSettingsTab({
                       layout
                       transition={{ type: 'spring', stiffness: 500, damping: 32 }}
                       className={cn(
-                        'inline-block h-5 w-5 rounded-full bg-white shadow-sm',
-                        enabled ? 'translate-x-6' : 'translate-x-1',
+                        'inline-block h-5 w-5 rounded-full shadow-sm',
+                        enabled ? 'translate-x-6 bg-[var(--primary-foreground)]' : 'translate-x-1 bg-[var(--surface)] border border-[var(--border-strong)]',
                       )}
                     />
                   </button>

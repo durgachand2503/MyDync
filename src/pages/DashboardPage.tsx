@@ -41,7 +41,12 @@ import { LivingSceneBanner } from '@/components/scene/LivingSceneBanner';
 import { BalanceRings, type BalanceRingItem } from '@/components/charts/BalanceRings';
 import { BreatheWidget } from '@/components/cards/BreatheWidget';
 import { DailyBriefingCard } from '@/components/cards/DailyBriefingCard';
+import { CelebrationBanner } from '@/components/cards/CelebrationBanner';
+import { UpcomingBirthdaysCard } from '@/components/cards/UpcomingBirthdaysCard';
 import { ThemeCharacter } from '@/components/scene/ThemeCharacter';
+import { AnimatedNumber, MagneticButton, SpotlightCard } from '@/components/ui/MotionPrimitives';
+import { buildWidgetSnapshot, pushWidgetSnapshotToNative } from '@/lib/widgets';
+import { useCalendarExtrasStore } from '@/store/calendarExtras';
 
 const cardAnim = (idx: number) => ({
   initial: { opacity: 0, y: 12 },
@@ -85,9 +90,9 @@ function FormattedDuration({ minutes, compact = false }: { minutes: number; comp
 type HabitFilter = 'all' | 'todo' | 'done';
 
 export function DashboardPage() {
-  const { userId } = useAuth();
+  const { userId, profile: authProfile } = useAuth();
   const {
-    profile,
+    profile: liveProfile,
     settings,
     habits,
     habitLogs,
@@ -100,7 +105,8 @@ export function DashboardPage() {
     transactions,
     budgets,
   } = useUserData();
-  const { openQuickAdd, pushToast, themeWorld, dashboardWidgets } = useUIStore();
+  const profile = liveProfile ?? authProfile;
+  const { openQuickAdd, pushToast, themeWorld, dashboardWidgets, triggerCharacter } = useUIStore();
   const show = (k: keyof typeof dashboardWidgets) => dashboardWidgets[k] !== false;
   const [habitFilter, setHabitFilter] = useState<HabitFilter>('all');
 
@@ -297,6 +303,7 @@ export function DashboardPage() {
       status: done ? 'skipped' : 'done',
     });
     if (!done) {
+      triggerCharacter('celebrate');
       pushToast({ title: `${habit.name} completed (+10 XP)`, variant: 'success' });
     }
   };
@@ -311,43 +318,70 @@ export function DashboardPage() {
 
   const scoreValue = stats.lifeScore.components.length > 0 ? stats.lifeScore.total : 0;
 
-  // Push live summary snapshot to Android home-screen widget when inside APK
-  useEffect(() => {
-    const native = (
-      window as unknown as {
-        MyDyncNative?: {
-          updateWidget?: (
-            score: string,
-            habits: string,
-            water: string,
-            tasks: string,
-            date: string,
-          ) => void;
-        };
-      }
-    ).MyDyncNative;
-    if (!native?.updateWidget) return;
+  const birthdays = useCalendarExtrasStore((s) => s.birthdays);
+  const monthIncomeMinor = useMemo(
+    () =>
+      transactions
+        .filter((t) => t.type === 'income' && t.occurred_on.startsWith(month))
+        .reduce((a, b) => a + b.amount_minor, 0),
+    [transactions, month],
+  );
+  const diaryHasTodayEntry = useMemo(
+    () => diaryEntries.some((d) => d.entry_date === today && d.body_text.trim().length > 0),
+    [diaryEntries, today],
+  );
 
+  // Push live 10-widget offline snapshot (theme-matched + lock-screen private) to native widgets
+  useEffect(() => {
     const doneHabits = stats.scheduledToday.filter((h) => {
       const log = stats.todayLogByHabit.get(h.id);
       return log?.status === 'done' || (log?.count ?? 0) >= h.target_count;
     }).length;
 
-    native.updateWidget(
-      stats.lifeScore.components.length > 0 ? String(scoreValue) : '—',
-      `${doneHabits}/${stats.scheduledToday.length}`,
-      formatWater(stats.todayWaterMl, unit),
-      String(stats.openTaskCount),
-      new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }),
-    );
+    const snapshot = buildWidgetSnapshot({
+      world: themeWorld,
+      dateLabel: new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }),
+      todayStr: today,
+      currency,
+      lifeScore: scoreValue,
+      habitsDone: doneHabits,
+      habitsTotal: stats.scheduledToday.length,
+      streakDays: stats.consistencyStreak,
+      pendingTasks: stats.upcomingTasks,
+      focusMinutesToday: stats.todayFocusMin,
+      focusActiveLabel: null,
+      waterMl: stats.todayWaterMl,
+      waterGoalMl: waterGoal,
+      monthSpentMinor: stats.spentMonth,
+      monthIncomeMinor,
+      nextEventTitle: stats.upcomingTasks[0]?.title ?? null,
+      birthdays,
+      diaryHasTodayEntry,
+      latestMoodScore: stats.latestMood?.mood ?? null,
+      level: profile?.level ?? 1,
+      xp: profile?.xp ?? 0,
+      lockScreenHidePrivate: true,
+    });
+    pushWidgetSnapshotToNative(snapshot);
   }, [
+    themeWorld,
+    today,
+    currency,
     scoreValue,
-    stats.lifeScore.components.length,
     stats.scheduledToday,
     stats.todayLogByHabit,
+    stats.consistencyStreak,
+    stats.upcomingTasks,
+    stats.todayFocusMin,
     stats.todayWaterMl,
-    stats.openTaskCount,
-    unit,
+    stats.spentMonth,
+    stats.latestMood,
+    waterGoal,
+    monthIncomeMinor,
+    birthdays,
+    diaryHasTodayEntry,
+    profile?.level,
+    profile?.xp,
   ]);
 
   return (
@@ -362,6 +396,8 @@ export function DashboardPage() {
         level={profile?.level ?? 1}
         xp={profile?.xp ?? 0}
       />
+
+      <CelebrationBanner />
 
       {show('briefing') && (
         <DailyBriefingCard
@@ -380,7 +416,7 @@ export function DashboardPage() {
         {/* ROW 1 — CONCENTRIC BALANCE RINGS */}
         {show('rings') && (
         <motion.div {...cardAnim(0)} className={show('agenda') ? 'md:col-span-12 lg:col-span-8' : 'md:col-span-12'}>
-          <Card className="p-6 h-full flex flex-col justify-between gap-4">
+          <SpotlightCard className="p-6 h-full flex flex-col justify-between gap-4">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 <ThemeCharacter world={themeWorld} size={36} className="hidden sm:inline-flex" />
@@ -389,7 +425,7 @@ export function DashboardPage() {
                     Life Balance Rings
                   </h2>
                   <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                    Hover or tap any ring to inspect your daily pillar.
+                    Tap any ring to inspect your daily pillar.
                   </p>
                 </div>
               </div>
@@ -406,7 +442,7 @@ export function DashboardPage() {
               totalScore={scoreValue}
               hasAnyData={stats.lifeScore.components.length > 0}
             />
-          </Card>
+          </SpotlightCard>
         </motion.div>
         )}
 
@@ -445,15 +481,26 @@ export function DashboardPage() {
                       : task.priority === 'medium'
                         ? 'var(--accent-finance)'
                         : 'var(--text-muted)';
+                  const prioLabel =
+                    task.priority === 'high'
+                      ? 'High'
+                      : task.priority === 'medium'
+                        ? 'Med'
+                        : null;
                   return (
                     <li
                       key={task.id}
                       className="flex items-center gap-2.5 rounded-[14px] px-2.5 py-2 hover:bg-[var(--surface-alt)]/70 transition-colors"
                     >
-                      <button
+                      <motion.button
                         type="button"
+                        whileTap={{ scale: 0.86 }}
                         aria-label={`Mark ${task.title} complete`}
-                        onClick={() => userId && void toggleTaskComplete(userId, task)}
+                        onClick={() => {
+                          if (!userId) return;
+                          if (task.status !== 'done') triggerCharacter('celebrate');
+                          void toggleTaskComplete(userId, task);
+                        }}
                         className="text-[var(--text-muted)] hover:text-[var(--accent-tasks)] cursor-pointer shrink-0"
                       >
                         {task.status === 'done' ? (
@@ -461,12 +508,20 @@ export function DashboardPage() {
                         ) : (
                           <Circle className="h-4.5 w-4.5" />
                         )}
-                      </button>
+                      </motion.button>
                       <span
                         className="h-1.5 w-1.5 rounded-full shrink-0"
                         style={{ backgroundColor: prioDot }}
                       />
                       <span className="flex-1 text-sm font-medium truncate">{task.title}</span>
+                      {prioLabel && (
+                        <span
+                          className="text-[10px] font-semibold uppercase tracking-wide shrink-0"
+                          style={{ color: prioDot }}
+                        >
+                          {prioLabel}
+                        </span>
+                      )}
                       {task.due_at && (
                         <span className="text-[10px] font-medium font-num text-[var(--text-muted)] shrink-0">
                           {new Date(task.due_at).toLocaleTimeString([], {
@@ -505,12 +560,12 @@ export function DashboardPage() {
                   Today&apos;s Habits
                 </h2>
                 <span className="inline-flex items-center gap-1 rounded-full bg-[var(--primary-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--primary)] font-num">
-                  <Flame className="h-3 w-3" /> {stats.habitPct}%
+                  <Flame className="h-3 w-3" /> <AnimatedNumber value={stats.habitPct} suffix="%" />
                 </span>
               </div>
 
               <div className="flex items-center gap-2.5">
-                <div className="inline-flex rounded-full border border-[var(--border)] bg-[var(--surface-alt)]/70 p-1">
+                <div className="isolate inline-flex rounded-full border border-[var(--border)] bg-[var(--surface-alt)]/70 p-1">
                   {(['all', 'todo', 'done'] as const).map((key) => {
                     const active = habitFilter === key;
                     return (
@@ -518,7 +573,7 @@ export function DashboardPage() {
                         key={key}
                         type="button"
                         onClick={() => setHabitFilter(key)}
-                        className={`relative rounded-full px-3 py-1 text-[11px] font-semibold transition-colors cursor-pointer min-h-[28px] ${
+                        className={`relative z-0 rounded-full px-3 py-1 text-[11px] font-semibold transition-colors cursor-pointer min-h-[28px] whitespace-nowrap ${
                           active ? 'text-[var(--primary-foreground)]' : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                         }`}
                       >
@@ -640,14 +695,16 @@ export function DashboardPage() {
                 </p>
               </div>
 
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.94 }}
-                onClick={() => void handleQuickWater()}
-                className="inline-flex items-center gap-1 rounded-full bg-[var(--glass-strong)] border border-[var(--accent-wellness)]/45 px-3.5 py-2 text-xs font-semibold text-[var(--accent-wellness)] backdrop-blur-xl hover:brightness-110 transition-all cursor-pointer min-h-[38px]"
-              >
-                <Plus className="h-3.5 w-3.5" /> 250 ml
-              </motion.button>
+              <MagneticButton>
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.94 }}
+                  onClick={() => void handleQuickWater()}
+                  className="inline-flex items-center gap-1 rounded-full bg-[var(--glass-strong)] border border-[var(--accent-wellness)]/45 px-3.5 py-2 text-xs font-semibold text-[var(--accent-wellness)] backdrop-blur-xl hover:brightness-110 transition-all cursor-pointer min-h-[38px] whitespace-nowrap"
+                >
+                  <Plus className="h-3.5 w-3.5" /> 250 ml
+                </motion.button>
+              </MagneticButton>
             </div>
           </Card>
         </motion.div>
@@ -869,6 +926,11 @@ export function DashboardPage() {
           <BreatheWidget />
         </motion.div>
         )}
+
+        {/* UPCOMING BIRTHDAYS */}
+        <motion.div {...cardAnim(8)} className="md:col-span-12">
+          <UpcomingBirthdaysCard />
+        </motion.div>
       </div>
     </div>
   );
