@@ -20,3 +20,6 @@ coverage
 playwright-report
 test-results
 node_modules/.tmp
+
+# Supabase CLI local link temp files
+supabase/.temp/
