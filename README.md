@@ -54,10 +54,26 @@
 
 ## 📸 Screenshots
 
-### Dashboard — *Solstice Theme*
-> Living time-reactive parallax banner, live clock & greeting, concentric Life Balance Rings, Today's Agenda, Habits strip, 0%–100% liquid Hydration card, Sleep, Mood, compact Study & Focus, Money Snapshot, and Box Breathing orb.
+### Dashboard — *Solstice Theme (Desktop)*
+> Living time-reactive parallax banner, animated mascot, live clock & greeting, concentric Life Balance Rings, Today's Agenda, Habits strip, liquid Hydration card, Sleep, Mood, compact Study & Focus, Money Snapshot, and Box Breathing orb.
 
 ![MyDync Dashboard - Solstice Theme](docs/screenshots/modules/dashboard-solstice.jpg)
+
+### Mobile Experience — *Deep Space Theme (OnePlus-style Layout)*
+> Instant-boot Home screen with one-row stats, floating centered `+` button, bottom navigation bar, and grouped Settings list.
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <b>Mobile Home — Deep Space</b><br/><br/>
+      <img src="docs/screenshots/modules/dashboard-mobile.jpg" alt="MyDync Mobile Home in Deep Space Theme" width="300" />
+    </td>
+    <td width="50%" align="center">
+      <b>Mobile Settings — Grouped List</b><br/><br/>
+      <img src="docs/screenshots/settings/settings-mobile.jpg" alt="MyDync Mobile Settings Grouped List" width="300" />
+    </td>
+  </tr>
+</table>
 
 ---
 
@@ -67,25 +83,37 @@
   <tr>
     <td width="50%" align="center">
       <b>Tasks & Focus</b><br/>
-      <sub>Natural-language capture, Schedule, Calendar, Focus Timer & Stats</sub><br/><br/>
+      <sub>Natural-language capture, due times, Pomodoro Timer & Stats</sub><br/><br/>
       <img src="docs/screenshots/modules/tasks-focus.jpg" alt="Tasks and Focus" />
     </td>
+    <td width="50%" align="center">
+      <b>Daily Scheduler</b><br/>
+      <sub>Drag-and-drop timeline, live current-time line, auto-plan & resize</sub><br/><br/>
+      <img src="docs/screenshots/modules/schedule.jpg" alt="Daily Scheduler" />
+    </td>
+  </tr>
+  <tr>
     <td width="50%" align="center">
       <b>Habits</b><br/>
       <sub>Routines, 7-day dot strip, Week Grid toggle, streaks & freezes</sub><br/><br/>
       <img src="docs/screenshots/modules/habits.jpg" alt="Habits Page" />
     </td>
-  </tr>
-  <tr>
     <td width="50%" align="center">
-      <b>Finance</b><br/>
-      <sub>Budgets, category donut, daily spend, Income & Cash Flow, recurring bills</sub><br/><br/>
+      <b>Finance & SMS Detection</b><br/>
+      <sub>Budgets, category donut, savings ratio, recurring bills & on-device SMS parser</sub><br/><br/>
       <img src="docs/screenshots/modules/finance.jpg" alt="Finance Page" />
     </td>
+  </tr>
+  <tr>
     <td width="50%" align="center">
       <b>Wellness</b><br/>
       <sub>Liquid hydration gauge, sleep log chart & mood/energy check-ins</sub><br/><br/>
       <img src="docs/screenshots/modules/wellness.jpg" alt="Wellness Page" />
+    </td>
+    <td width="50%" align="center">
+      <b>Calendar v2, Holidays & Birthdays</b><br/>
+      <sub>Month/Week/Agenda, India/AP holidays, birthdays & two-way Google Sync</sub><br/><br/>
+      <img src="docs/screenshots/modules/calendar.jpg" alt="Calendar v2 Page" />
     </td>
   </tr>
   <tr>
@@ -138,42 +166,48 @@
 <table>
   <tr>
     <td width="50%" align="center">
-      <b>Formula 1</b> — <sub>Carbon Asphalt & Crimson</sub><br/><br/>
-      <img src="docs/screenshots/themes/formula-1.jpg" alt="Formula 1 Theme" />
+      <b>Deep Space</b> — <sub>Cosmic Void & Nebula</sub><br/><br/>
+      <img src="docs/screenshots/themes/deep-space.jpg" alt="Deep Space Theme" />
     </td>
     <td width="50%" align="center">
-      <b>Vanguard</b> <sub>(formerly captured as hero slot)</sub> — <sub>Crimson Armor & Cobalt</sub><br/><br/>
-      <img src="docs/screenshots/themes/marvel-hero.jpg" alt="Vanguard Theme legacy preview" />
+      <b>Formula 1</b> — <sub>Carbon Asphalt & Crimson</sub><br/><br/>
+      <img src="docs/screenshots/themes/formula-1.jpg" alt="Formula 1 Theme" />
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
-      <b>Nocturne</b> <sub>(formerly captured as noir slot)</sub> — <sub>Midnight Noir & Gold</sub><br/><br/>
-      <img src="docs/screenshots/themes/dc-gotham.jpg" alt="Nocturne Theme legacy preview" />
+      <b>Vanguard</b> — <sub>Crimson Armor & Cobalt</sub><br/><br/>
+      <img src="docs/screenshots/themes/vanguard.jpg" alt="Vanguard Theme" />
     </td>
+    <td width="50%" align="center">
+      <b>Nocturne</b> — <sub>Midnight Noir & Gold</sub><br/><br/>
+      <img src="docs/screenshots/themes/nocturne.jpg" alt="Nocturne Theme" />
+    </td>
+  </tr>
+  <tr>
     <td width="50%" align="center">
       <b>Sakura</b> — <sub>Twilight Plum & Quartz</sub><br/><br/>
       <img src="docs/screenshots/themes/sakura.jpg" alt="Sakura Theme" />
     </td>
-  </tr>
-  <tr>
     <td width="50%" align="center">
       <b>Velvet Cats</b> — <sub>Cozy Dusk & Peach</sub><br/><br/>
       <img src="docs/screenshots/themes/velvet-cats.jpg" alt="Velvet Cats Theme" />
     </td>
+  </tr>
+  <tr>
     <td width="50%" align="center">
       <b>Golden Paws</b> — <sub>Warm Biscuit & Amber</sub><br/><br/>
       <img src="docs/screenshots/themes/golden-paws.jpg" alt="Golden Paws Theme" />
     </td>
-  </tr>
-  <tr>
     <td width="50%" align="center">
       <b>Bamboo Panda</b> — <sub>Rice Paper & Bamboo</sub><br/><br/>
       <img src="docs/screenshots/themes/bamboo-panda.jpg" alt="Bamboo Panda Theme" />
     </td>
-    <td width="50%" align="center">
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
       <b>Wildflowers</b> — <sub>Blush Cream & Peony</sub><br/><br/>
-      <img src="docs/screenshots/themes/wildflowers.jpg" alt="Wildflowers Theme" />
+      <img src="docs/screenshots/themes/wildflowers.jpg" alt="Wildflowers Theme" width="60%" />
     </td>
   </tr>
 </table>
@@ -181,7 +215,7 @@
 ---
 
 <details>
-<summary><b>⚙️ Settings Suite Screenshots (Click to expand captured sub-pages)</b></summary>
+<summary><b>⚙️ Settings Suite Screenshots (Click to expand all captured sub-pages)</b></summary>
 <br/>
 
 <table>
@@ -191,34 +225,38 @@
       <img src="docs/screenshots/settings/settings-general.jpg" alt="Settings General" />
     </td>
     <td width="50%" align="center">
-      <b>Goals & Focus Timer Defaults</b><br/><br/>
-      <img src="docs/screenshots/settings/settings-goals.jpg" alt="Settings Goals and Timer" />
+      <b>Ambient Sound Studio (<code>/settings/sounds</code>)</b><br/><br/>
+      <img src="docs/screenshots/settings/settings-sounds.jpg" alt="Settings Sounds Studio" />
     </td>
   </tr>
   <tr>
+    <td width="50%" align="center">
+      <b>Goals & Focus Timer Defaults</b><br/><br/>
+      <img src="docs/screenshots/settings/settings-goals.jpg" alt="Settings Goals and Timer" />
+    </td>
     <td width="50%" align="center">
       <b>Custom Finance Categories & Subjects</b><br/><br/>
       <img src="docs/screenshots/settings/settings-categories.jpg" alt="Settings Categories" />
     </td>
+  </tr>
+  <tr>
     <td width="50%" align="center">
       <b>Calendar Integration & Live .ics Feed</b><br/><br/>
       <img src="docs/screenshots/settings/settings-calendar.jpg" alt="Settings Calendar" />
     </td>
-  </tr>
-  <tr>
     <td width="50%" align="center">
       <b>Notifications & Quiet Hours</b><br/><br/>
       <img src="docs/screenshots/settings/settings-notifications.jpg" alt="Settings Notifications" />
     </td>
+  </tr>
+  <tr>
     <td width="50%" align="center">
       <b>Security (PIN Lock)</b><br/><br/>
       <img src="docs/screenshots/settings/settings-security.jpg" alt="Settings Security" />
     </td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center">
+    <td width="50%" align="center">
       <b>Data, Sync Status & Backup</b><br/><br/>
-      <img src="docs/screenshots/settings/settings-data.jpg" alt="Settings Data and Backup" width="76%" />
+      <img src="docs/screenshots/settings/settings-data.jpg" alt="Settings Data and Backup" />
     </td>
   </tr>
 </table>
