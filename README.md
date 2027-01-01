@@ -47,8 +47,7 @@
 | **18 Redesigned Living Themes** | Every theme ships a layered animated scene, interactive mascot (idle, tap, celebrate, sleepy at night), high-contrast light & dark tokens, and redesigned mini Home-screen preview cards. Removed legacy Supercars theme (safely migrating users to **Formula 1**) and introduced original **Vanguard** and **Nocturne** hero themes. |
 | **Original App Icon Outside App** | Theme colors apply strictly to the in-app `MyDyncLogo`; your Android launcher icon and browser favicon always stay the crisp original MyDync icon. |
 | **Calendar v2, Holidays & Birthdays** | Month / Week / Agenda views, two-way Google Calendar sync, cached India & Andhra Pradesh public holidays (configurable region), dismissible daily greetings, Birthday Reminders (Feb 29 + year rollover + optional Google Contacts import), and closed-app Web Push. |
-| **On-Device SMS Detection (Opt-In)** | Android bank/card/UPI transaction parser runs strictly in RAM (never uploads or logs raw SMS), filters OTPs/failed alerts, suggests **Add / Edit / Ignore**, and supports Share/Paste/Shortcuts on iOS. |
-| **Quality & Observability** | Zod validation for forms/backups, React `ErrorBoundary` recovery UI, opt-in PII-scrubbed Sentry crash reporting (`VITE_SENTRY_DSN`), **56 Vitest unit tests**, **Playwright E2E tests**, **Supabase RLS SQL tests**, and full **GitHub Actions CI + APK builds**. |
+| **Quality & Observability** | Zod validation for forms/backups, React `ErrorBoundary` recovery UI, opt-in PII-scrubbed Sentry crash reporting (`VITE_SENTRY_DSN`), Vitest unit tests, **Playwright E2E tests**, **Supabase RLS SQL tests**, and full **GitHub Actions CI + APK builds**. |
 
 ---
 
@@ -99,8 +98,8 @@
       <img src="docs/screenshots/modules/habits.jpg" alt="Habits Page" />
     </td>
     <td width="50%" align="center">
-      <b>Finance & SMS Detection</b><br/>
-      <sub>Budgets, category donut, savings ratio, recurring bills & on-device SMS parser</sub><br/><br/>
+      <b>Finance</b><br/>
+      <sub>Budgets, category donut, savings ratio, recurring bills & savings goals</sub><br/><br/>
       <img src="docs/screenshots/modules/finance.jpg" alt="Finance Page" />
     </td>
   </tr>
@@ -289,11 +288,10 @@
 - Routine grouping (**Morning / Afternoon / Evening / Anytime**) with drag-and-drop reordering.
 - Build & Quit habit types (**Daily, Weekdays, Times/Week, or Interval**), **List & 7-Day Week Grid Matrix** toggle, streak Freeze protection, and per-habit history.
 
-### Finance & On-Device SMS Detection (`/finance`)
+### Finance (`/finance`)
 - **Multi-currency** (`INR ₹`, `USD $`, `EUR €`, `GBP £`, `AED`, `SGD`, `CAD`, `AUD`, `NZD`, `CHF`, `JPY`, etc.).
 - **Monthly budgets & category limits** with `80% / 100%` alerts, safe-to-spend/day, custom categories, and **duplicate cleanup**.
 - **Income & Monthly Cash Flow** (`Income`, `Expenses`, `Saved`, `Net flow`, `Net rate %`), **recurring bill frequencies** (`Weekly`, `Monthly`, `Yearly`), likely subscription detector, savings goals, and CSV export.
-- **On-Device SMS Transaction Detection (Opt-In):** on Android, parses bank/card/UPI SMS strictly in memory (never uploads or logs message text), ignores OTPs & failed alerts, deduplicates references, and presents **Add / Edit / Ignore** suggestions. On iPhone, supports **Share / Paste / Shortcuts** automation. See [docs/release/play-sms-and-ios.md](docs/release/play-sms-and-ios.md).
 
 ### Wellness (`/wellness`)
 - Interactive **Hydration gauge** (`+150 ml`, `+250 ml`, `+500 ml`, or custom ml).
@@ -332,7 +330,7 @@
 - **Delete Confirmations** before removing tasks, transactions, birthdays, habits, or other items.
 - **Web Worker JSON Backup & Zod-Validated Import Preview** showing row counts per table before restoring, plus a 30-day backup reminder.
 - **Unsynced-Data Sign-Out Warning** before clearing local data, **Complete Account Deletion** (`delete-account` Edge Function), and **Row Level Security (RLS)** on every Supabase table (verified in `supabase/tests/rls.sql`).
-- **Crash Reporting (Optional & Scrubbed):** `@sentry/react` activates only when `VITE_SENTRY_DSN` is set, scrubbing diary text, money amounts, SMS content, emails, tokens, PINs, and cookies. See Privacy Policy inside `/privacy`.
+- **Crash Reporting (Optional & Scrubbed):** `@sentry/react` activates only when `VITE_SENTRY_DSN` is set, scrubbing diary text, money amounts, emails, tokens, PINs, and cookies. See Privacy Policy inside `/privacy`.
 
 ---
 
@@ -384,7 +382,6 @@ MyDync packages the exact same web bundle with **Capacitor Android** and builds 
   - **Original launcher icon** always preserved on `.MainActivity` (theme colors appear strictly inside the app).
   - **Android Home-Screen Widget** (`MyDyncWidgetProvider.java`) plus an opt-in **Jetpack Glance** widget template in `android/app/src/glance/java/com/mydync/app/widgets/MyDyncGlanceWidgets.kt`.
   - **Native Reminder Receiver** (`MyDyncReminderReceiver.java`) & **OnePlus Live Alerts** / ongoing notification support for active Focus sessions.
-  - **Opt-In On-Device SMS Receiver** (`SmsTransactionReceiver.java`) for bank/card/UPI suggestions.
   - **Deep-link Google OAuth callback** returning straight into the APK instead of staying in the browser.
 
 ---
@@ -497,16 +494,13 @@ android/                  # Capacitor Android project
 └── app/src/
     ├── main/java/com/mydync/app/
     │   ├── MainActivity.java, MyDyncWidgetProvider.java
-    │   ├── reminders/    # Native reminder broadcast receiver
-    │   └── sms/          # On-device opt-in SMS transaction receiver
+    │   └── reminders/    # Native reminder broadcast receiver
     └── glance/java/      # Opt-in Jetpack Glance widget template
 docs/
 ├── architecture.md       # System architecture & design notes
 ├── setup.md              # Local & Supabase setup guide
 ├── release.md            # Release checklist & notes
 ├── security-audit.md     # Security & compliance audit report
-├── release/
-│   └── play-sms-and-ios.md # Play SMS declaration & iOS Shortcuts guide
 └── screenshots/          # Modules, controls, themes & settings captures
 public/
 ├── icons/                # Original app icons & PWA manifest icons
@@ -522,7 +516,7 @@ src/
 │   ├── home/             # Dashboard, briefing, balance rings, weekly review
 │   ├── tasks/            # Tasks, Daily Scheduler, Focus timer & stats
 │   ├── habits/           # Routines, streaks, 7-day grid, habit details
-│   ├── finance/          # Budgets, cash flow, recurring bills, SMS detection
+│   ├── finance/          # Budgets, cash flow, recurring bills & savings goals
 │   ├── wellness/         # Hydration, sleep, mood & energy check-ins
 │   ├── diary/            # TipTap journal, templates & YouTube vlog embeds
 │   ├── calendar/         # Month/Week/Agenda, holidays, greetings & birthdays
@@ -571,7 +565,6 @@ tests/e2e/                # Playwright end-to-end tests
 - [Setup Guide](docs/setup.md)
 - [Release Guide](docs/release.md)
 - [Security & Compliance Audit](docs/security-audit.md)
-- [Play Store SMS Declaration & iOS Shortcuts](docs/release/play-sms-and-ios.md)
 - [Custom CC0 Ambient Audio Loops](public/sounds/README.md)
 
 ---

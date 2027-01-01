@@ -87,16 +87,11 @@ export function PrivacyPage() {
           </section>
 
           <section className="space-y-1.5">
-            <h2 className="text-base font-semibold text-[var(--text)]">8. On-device SMS detection &amp; widgets</h2>
+            <h2 className="text-base font-semibold text-[var(--text)]">8. Home &amp; lock-screen widgets</h2>
             <p>
-              SMS transaction detection (optional, Android) and SMS paste/Shortcuts import
-              (iPhone &amp; Web) run strictly on your device in memory. Raw SMS message bodies are{' '}
-              <strong>never logged, stored, or uploaded</strong> to any server. OTPs, verification
-              codes, PIN alerts, failed payments, balance-only alerts, and personal messages are
-              ignored immediately. Only extracted transaction fields (amount, type, merchant, date,
-              and reference number) are queued locally for your explicit review (Add, Edit, or
-              Ignore) — nothing is ever added automatically. Lock-screen widgets and ongoing task
-              notifications strictly hide money amounts and private diary content.
+              MyDync offers optional native widgets and ongoing task notifications so you can glance
+              at your day quickly. Lock-screen widgets and ongoing task notifications strictly hide
+              financial amounts and private diary content.
             </p>
           </section>
 
@@ -107,8 +102,8 @@ export function PrivacyPage() {
               anonymously to help diagnose and fix crashes quickly. Before anything leaves your
               device, we automatically scrub and strip all private fields — including{' '}
               <strong>
-                diary entries, financial amounts and merchants, SMS text, email addresses,
-                authentication tokens, cookies, and PIN data
+                diary entries, financial amounts and merchants, email addresses, authentication
+                tokens, cookies, and PIN data
               </strong>
               . No advertising profiles or session recordings are collected.
             </p>

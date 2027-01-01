@@ -56,8 +56,6 @@ import type { SavingsGoal, Transaction, TransactionType } from '@/types';
 import { useSubmitGuard } from '@/hooks/useSubmitGuard';
 import { Button, Card, Input, Label, Modal, Select } from '@/components/ui/primitives';
 import { confirmAction } from '@/components/ui/ConfirmDialog';
-import { SmsTransactionsCard } from '@/features/finance';
-import { useSmsTransactionsStore } from '@/features/finance';
 
 function shiftMonthStr(monthStr: string, delta: number): string {
   const [y, m] = monthStr.split('-').map(Number);
@@ -169,8 +167,6 @@ export function FinancePage() {
   const [occurredOn, setOccurredOn] = useState(today);
   const [note, setNote] = useState('');
   const [billFreq, setBillFreq] = useState<BillFrequency>('monthly');
-  const [editingSuggestionId, setEditingSuggestionId] = useState<string | null>(null);
-  const markSmsAdded = useSmsTransactionsStore((s) => s.markAdded);
 
   // Goal / budget form state
   const [goalName, setGoalName] = useState('');
@@ -524,10 +520,6 @@ export function FinancePage() {
         });
         if (isBill && note.trim()) {
           setBillFrequency(note.trim(), billFreq, created.id);
-        }
-        if (editingSuggestionId) {
-          markSmsAdded(editingSuggestionId);
-          setEditingSuggestionId(null);
         }
         pushToast({
           title:
@@ -896,25 +888,6 @@ export function FinancePage() {
           </div>
         </Card>
       )}
-
-      {/* On-Device SMS Transaction Detection (Android + iPhone Paste/Shortcuts) */}
-      <SmsTransactionsCard
-        userId={userId}
-        currency={currency}
-        categories={categories}
-        onEditSuggestion={(preset) => {
-          setEditingTx(null);
-          setEditingSuggestionId(preset.suggestionId);
-          setTxType(preset.type);
-          setAmount(currency === 'JPY' ? String(preset.amountMinor) : String(preset.amountMinor / 100));
-          setCatId(preset.categoryId);
-          setGoalId('');
-          setOccurredOn(preset.occurredOn);
-          setNote(preset.note);
-          setBillFreq('monthly');
-          setTxOpen(true);
-        }}
-      />
 
       {/* Income & Monthly Cash Flow (synced via Dexie + Supabase transactions) */}
       <Card className="p-5 space-y-4">

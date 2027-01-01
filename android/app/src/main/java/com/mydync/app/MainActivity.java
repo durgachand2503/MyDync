@@ -26,7 +26,6 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import com.mydync.app.reminders.MyDyncReminderReceiver;
-import com.mydync.app.sms.SmsTransactionReceiver;
 import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
@@ -148,11 +147,6 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    private void requestSmsPermission() {
-        // SMS permissions removed from AndroidManifest so Play Protect allows clean APK installs;
-        // users can still parse bank/UPI messages via manual Paste SMS inside Finance.
-    }
-
     private void attachNativeBridge() {
         if (this.bridge == null || this.bridge.getWebView() == null) return;
         WebView webView = this.bridge.getWebView();
@@ -202,36 +196,6 @@ public class MainActivity extends BridgeActivity {
                     try { MyDyncWidgetProvider.updateAll(MainActivity.this); } catch (Throwable ignored) {}
                 });
             } catch (Throwable ignored) {}
-        }
-
-        @JavascriptInterface
-        public boolean getSmsPermissionStatus() {
-            return false;
-        }
-
-        @JavascriptInterface
-        public void requestSmsPermission() {
-            // No-op: READ_SMS / RECEIVE_SMS removed so sideloaded APKs pass Play Protect.
-        }
-
-        @JavascriptInterface
-        public void setSmsDetectionEnabled(boolean enabled) {
-            try {
-                getSharedPreferences(SmsTransactionReceiver.PREFS_NAME, MODE_PRIVATE)
-                    .edit()
-                    .putBoolean(SmsTransactionReceiver.KEY_ENABLED, false)
-                    .apply();
-            } catch (Throwable ignored) {}
-        }
-
-        @JavascriptInterface
-        public String drainSmsSuggestions() {
-            return "[]";
-        }
-
-        @JavascriptInterface
-        public String scanRecentBankSms() {
-            return "[]";
         }
 
         @JavascriptInterface

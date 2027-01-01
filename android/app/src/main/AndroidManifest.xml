@@ -64,8 +64,6 @@
                 <action android:name="com.mydync.app.ACTION_FIRE_REMINDER" />
             </intent-filter>
         </receiver>
-
-        <!-- Automatic background SMS receiver removed so Play Protect allows sideloading; manual Paste SMS stays available in Finance -->
     </application>
 
     <!-- Permissions -->
