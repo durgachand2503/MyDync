@@ -157,15 +157,15 @@ export function ThemeShowcaseModal() {
                 )}
               >
                 <div className="relative w-full">
-                  <MiniHomePreview theme={t} />
+                  <MiniHomePreview theme={t} animateCharacter={isActive || isPreviewing} />
                   <span
                     className={cn(
-                      'absolute top-2 right-2 inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9.5px] font-bold backdrop-blur-md border',
+                      'absolute top-2 right-2 inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9.5px] font-bold backdrop-blur-md border shadow-xs z-20',
                       isPreviewing || isActive
                         ? 'border-transparent'
                         : t.mode === 'light'
-                          ? 'bg-white/85 text-slate-800 border-black/10'
-                          : 'bg-black/55 text-white border-white/15',
+                          ? 'bg-white/95 text-slate-900 border-slate-900/15'
+                          : 'bg-black/70 text-white border-white/20',
                     )}
                     style={
                       isPreviewing || isActive

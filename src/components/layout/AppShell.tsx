@@ -613,7 +613,7 @@ export function AppShell() {
                   </div>
 
                   <Link
-                    to="/settings?tab=themes"
+                    to="/settings/themes"
                     onClick={() => setAudioOpen(false)}
                     className="flex items-center justify-between rounded-[12px] border border-[var(--border)] bg-[var(--surface-alt)]/50 px-3 py-2 text-xs font-semibold text-[var(--text)] hover:border-[var(--border-strong)] transition-colors"
                   >
@@ -680,7 +680,7 @@ export function AppShell() {
                     <Settings className="h-4 w-4 text-[var(--text-muted)]" /> Settings
                   </Link>
                   <Link
-                    to="/settings?tab=themes"
+                    to="/settings/themes"
                     onClick={() => setMenuOpen(false)}
                     className="flex items-center gap-2.5 rounded-[12px] px-3 py-2 text-sm hover:bg-[var(--surface-alt)]"
                   >
@@ -714,7 +714,7 @@ export function AppShell() {
       {/* Centered page content with smooth GPU route transition */}
       <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 md:px-6 pt-4 md:pt-7 pb-24 md:pb-14">
         <motion.div
-          key={location.pathname}
+          key={location.pathname.startsWith('/settings') ? '/settings' : location.pathname}
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}

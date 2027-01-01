@@ -20,7 +20,7 @@ Apple does **not** allow third-party iOS apps to read incoming SMS messages auto
 3. **Share Sheet:** Share any message text to your Shortcuts action targeting the URL above.
 
 ## 3. Native Widgets Wiring
-### Android (`android/app/src/main/java/com/mydync/app/glance/MyDyncGlanceWidgets.kt`)
+### Android (`android/app/src/glance/java/com/mydync/app/widgets/MyDyncGlanceWidgets.kt`)
 - Covers all **10 widget types** (`Today`, `Habits`, `Tasks`, `Focus`, `Water`, `Finance`, `Calendar`, `Diary`, `Mood`, `Character/Streak`) with `SizeMode.Responsive` (Small / Medium / Large).
 - **To enable Jetpack Glance in Android Studio / Gradle:**
   1. Add `id 'org.jetbrains.kotlin.android' version '2.0.21' apply false` to `android/build.gradle` and `apply plugin: 'org.jetbrains.kotlin.android'` + `compose true` to `android/app/build.gradle`.

@@ -16,7 +16,7 @@
 
 **Designed & Developed by [Gorantla Durga Chand](https://github.com/durgachand2503)**
 
-[Screenshots](#-screenshots) · [Features](#-features) · [19 Living Themes](#-19-living-themes--animated-mascots) · [Getting Started](#-getting-started) · [Deployment](#-deployment-vercel) · [Developer](#-developer)
+[Screenshots](#-screenshots) · [Features](#-features) · [18 Living Themes](#-18-living-themes--animated-mascots) · [Getting Started](#-getting-started) · [Deployment](#-deployment-vercel) · [Developer](#-developer)
 
 </div>
 
@@ -29,7 +29,7 @@
 - **Instant & Offline-First:** Every interaction writes directly to local **IndexedDB (Dexie)** so the app feels instantaneous even with zero internet.
 - **Cross-Device Sync:** Sign in with **Google** or **Email** to sync seamlessly across devices via **Supabase** with Last-Write-Wins conflict resolution and an automatic retry outbox.
 - **Zero-Friction Guest Mode:** Try everything immediately with **Continue as Guest** — and if you sign in later, your local guest data automatically migrates into your cloud account.
-- **19 Full-Site Living Themes:** Every theme transforms the entire app — colors, surfaces, typography, top logo, animated vector mascots, parallax hero scene, and matched offline Web Audio soundscape.
+- **18 Full-Site Living Themes:** Every theme transforms the entire app — colors, surfaces, typography, top logo, animated vector mascots, parallax hero scene, and matched offline Web Audio soundscape.
 
 ---
 
@@ -107,13 +107,13 @@
 
 ---
 
-### 19 Living Themes Gallery
+### 18 Living Themes Gallery
 
 **Theme Studio & Ambient Sound Studio**
-> Choose any of the 19 full-site themes and pair it with its default soundscape — or customize audio independently from 12 synthesized stereo ambient soundscapes.
+> Choose any of the 18 full-site themes and pair it with its default soundscape — or customize audio independently from synthesized stereo ambient soundscapes.
 
 <p align="center">
-  <img src="docs/screenshots/themes/theme-studio.jpg" alt="MyDync Theme Studio with 19 themes and Ambient Sound Studio" width="86%" />
+  <img src="docs/screenshots/themes/theme-studio.jpg" alt="MyDync Theme Studio with 18 themes and Ambient Sound Studio" width="86%" />
 </p>
 
 <table>
@@ -293,7 +293,7 @@
 
 ---
 
-## 🎨 19 Living Themes & Animated Mascots
+## 🎨 18 Living Themes & Animated Mascots
 
 Every theme transforms **colors, surfaces, typography, parallax header scenes, animated vector mascots, dynamic logo colors, and default ambient soundscape** across every page:
 
@@ -305,9 +305,8 @@ Every theme transforms **colors, surfaces, typography, parallax header scenes, a
 | **Aesthetic** | Observatory | Dark | OLED Night Telemetry | Deep Focus Noise |
 | **Aesthetic** | Atelier | Dark | Tactile Swiss Bento & Brass Glass | Rain on Window |
 | **Aesthetic** | Sakura | Dark | Twilight Plum & Rose Quartz | Temple Chimes |
-| **Machines** | Formula 1 | Dark | Carbon Asphalt & Racing Crimson | Lo-fi Chill |
-| **Machines** | Supercars | Dark | Graphite Metallic & Sunset Turbo | Lo-fi Chill |
-| **Machines** | Moto & Bikes | Dark | Titanium Slate & Volt Lime | Deep Focus Noise |
+| **Machines** | Formula 1 | Dark | Carbon Asphalt & Racing Crimson | Fast Synthwave |
+| **Machines** | Moto & Bikes | Dark | Titanium Slate & Volt Lime | Open-Road Wind & Beat |
 | **Nature** | Wildflowers | Light | Blush Cream & Meadow Blooms | Felt Piano |
 | **Nature** | Botanical Garden | Light | Lush Emerald & Golden Sun | Pine Breeze |
 | **Animals** | Bamboo Panda | Light | Ink Charcoal & Fresh Bamboo | Pine Breeze |
@@ -410,7 +409,7 @@ src/
 │   ├── cards/        # BreatheWidget, DailyBriefingCard, WeeklyReportModal, WeeklyReviewModal
 │   ├── charts/       # BalanceRings, ProgressRing, GlassTooltip
 │   ├── layout/       # AppShell, CommandPalette, NotificationCenter, QuickAddModal
-│   ├── scene/        # LivingSceneBanner, ThemeBackdrop, ThemeCharacter (19), WorldScenes
+│   ├── scene/        # LivingSceneBanner, ThemeBackdrop, ThemeCharacter (18), WorldScenes
 │   ├── settings/     # ThemesSettingsTab, NotificationsSettingsTab
 │   └── ui/           # MyDyncLogo, PinGate, MoodFace, WaterFillBackground, primitives
 ├── db/               # Dexie schema, CRUD actions, default seeding, dedupe repair
@@ -421,7 +420,7 @@ src/
 ├── styles/           # tokens.css, globals.css, themeWorlds.css
 ├── sync/             # Outbox queue & LWW Supabase sync engine
 ├── tests/            # Vitest unit tests
-├── themes/           # 19 theme definitions & preference helpers
+├── themes/           # 18 theme definitions & preference helpers
 └── types/            # Domain TypeScript types
 supabase/
 ├── functions/        # Edge functions (ics-feed, delete-account, calendar-sync, send-push)

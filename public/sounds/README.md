@@ -1,6 +1,6 @@
 # Ambient Audio Loops (CC0 / Licensed Drop-In)
 
-By default, MyDync ships **19 distinct, click-free offline Web Audio synthesized soundscapes** — one matched to each theme — with 1.0-second equal-power crossfades and zero external dependencies.
+By default, MyDync ships **18 distinct, click-free offline Web Audio synthesized soundscapes** — one matched to each theme — with 1.0-second equal-power crossfades and zero external dependencies.
 
 To swap any theme's soundscape with a **real recorded or produced CC0 loop** (e.g. from Freesound CC0, Kenney Audio, or Pixabay):
 
@@ -21,7 +21,6 @@ To swap any theme's soundscape with a **real recorded or produced CC0 loop** (e.
 - `studio_rain` — Atelier
 - `garden_chimes` — Sakura
 - `fast_synthwave` — Formula 1
-- `night_synthwave` — Supercars
 - `open_road_beat` — Moto & Bikes
 - `meadow_birds_bees` — Wildflowers
 - `rain_on_leaves` — Botanical Garden

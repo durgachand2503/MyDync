@@ -747,7 +747,7 @@ export function CalendarPage({ embedded = false }: { embedded?: boolean }) {
             <Download className="h-3.5 w-3.5" /> Export
           </Button>
           <Link
-            to="/settings?tab=calendar"
+            to="/settings/calendar"
             className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-alt)] px-3 py-1.5 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)] min-h-[36px] whitespace-nowrap"
           >
             <Settings2 className="h-3.5 w-3.5" /> Feed

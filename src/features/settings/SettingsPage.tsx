@@ -1,27 +1,32 @@
-import { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
+  ArrowLeft,
   Bell,
   Calendar,
   Check,
+  ChevronRight,
   Copy,
   Database,
   Download,
+  Info,
   Lock,
   LogOut,
   Palette,
   Pencil,
   Plus,
   RefreshCw,
+  Search,
   Shield,
   SlidersHorizontal,
-  Sparkles,
   Tag,
   Target,
   Trash2,
   Upload,
+  Volume2,
+  X,
 } from 'lucide-react';
 import { useAuth } from '@/app/providers/AuthContext';
 import { useUserData } from '@/app/useUserData';
@@ -58,33 +63,148 @@ import type { TransactionCategory, TransactionType, WaterUnit } from '@/types';
 import { Button, Card, Input, Label, Modal, Select } from '@/components/ui/primitives';
 import { ProgressRing } from '@/components/ui/charts/ProgressRing';
 import { clearPinSession, hasConfiguredPin, PIN_HASH_KEY } from '@/components/ui/PinGate';
-import { ThemesSettingsTab } from '@/features/settings';
-import { NotificationsSettingsTab } from '@/features/settings';
-import { DevicePermissionsCard } from '@/features/settings';
+import { ThemesSettingsTab } from './ThemesSettingsTab';
+import { SoundsSettingsTab } from './SoundsSettingsTab';
+import { NotificationsSettingsTab } from './NotificationsSettingsTab';
+import { DevicePermissionsCard } from './DevicePermissionsCard';
 import { confirmAction } from '@/components/ui/ConfirmDialog';
-import { THEMES } from '@/features/themes';
-import { APP_VERSION } from '@/lib/version';
+import { AMBIENT_LABELS, THEMES, isValidAmbientKind } from '@/features/themes';
+import { useCalendarExtrasStore } from '@/features/calendar';
+import { APP_NAME, APP_TAGLINE, APP_VERSION } from '@/lib/version';
 
 type SettingsTab =
   | 'general'
   | 'themes'
+  | 'sounds'
   | 'goals'
   | 'categories'
   | 'calendar'
   | 'notifications'
   | 'security'
-  | 'data';
+  | 'data'
+  | 'about';
 
-const TABS: Array<{ key: SettingsTab; label: string; icon: typeof SlidersHorizontal }> = [
-  { key: 'general', label: 'General', icon: SlidersHorizontal },
-  { key: 'themes', label: 'Themes', icon: Palette },
-  { key: 'goals', label: 'Goals & Timer', icon: Target },
-  { key: 'categories', label: 'Categories', icon: Tag },
-  { key: 'calendar', label: 'Calendar', icon: Calendar },
-  { key: 'notifications', label: 'Notifications', icon: Bell },
-  { key: 'security', label: 'Security', icon: Lock },
-  { key: 'data', label: 'Data & Backup', icon: Database },
+const VALID_SECTIONS = new Set<SettingsTab>([
+  'general',
+  'themes',
+  'sounds',
+  'goals',
+  'categories',
+  'calendar',
+  'notifications',
+  'security',
+  'data',
+  'about',
+]);
+
+const SCROLL_KEY = 'mydync-settings-scroll';
+
+interface SettingsRowDef {
+  key: SettingsTab;
+  label: string;
+  keywords: string;
+  icon: typeof SlidersHorizontal;
+  iconBg: string;
+}
+
+const SETTINGS_GROUPS: Array<{ id: string; title: string; rows: SettingsRowDef[] }> = [
+  {
+    id: 'look',
+    title: 'Appearance & Sound',
+    rows: [
+      {
+        key: 'general',
+        label: 'General',
+        keywords: 'profile name currency units timezone week start dashboard widgets',
+        icon: SlidersHorizontal,
+        iconBg: '#4F46E5',
+      },
+      {
+        key: 'themes',
+        label: 'Themes',
+        keywords: 'theme world light dark color accent character wallpaper',
+        icon: Palette,
+        iconBg: '#EC4899',
+      },
+      {
+        key: 'sounds',
+        label: 'Sounds',
+        keywords: 'ambient audio music rain waves piano volume mute soundscape',
+        icon: Volume2,
+        iconBg: '#0EA5E9',
+      },
+    ],
+  },
+  {
+    id: 'planning',
+    title: 'Daily Sync & Planning',
+    rows: [
+      {
+        key: 'goals',
+        label: 'Goals & Timer',
+        keywords: 'water sleep study focus pomodoro break duration target',
+        icon: Target,
+        iconBg: '#10B981',
+      },
+      {
+        key: 'categories',
+        label: 'Categories',
+        keywords: 'finance expense savings subject tag label color',
+        icon: Tag,
+        iconBg: '#F59E0B',
+      },
+      {
+        key: 'calendar',
+        label: 'Calendar',
+        keywords: 'ics feed subscription sync google holiday region export',
+        icon: Calendar,
+        iconBg: '#3B82F6',
+      },
+      {
+        key: 'notifications',
+        label: 'Notifications',
+        keywords: 'alerts reminders quiet hours sleep permissions push live',
+        icon: Bell,
+        iconBg: '#F97316',
+      },
+    ],
+  },
+  {
+    id: 'privacy',
+    title: 'Privacy & Storage',
+    rows: [
+      {
+        key: 'security',
+        label: 'Security',
+        keywords: 'pin lock password reset sign out session',
+        icon: Lock,
+        iconBg: '#8B5CF6',
+      },
+      {
+        key: 'data',
+        label: 'Data & Backup',
+        keywords: 'sync export import json csv backup delete account outbox',
+        icon: Database,
+        iconBg: '#14B8A6',
+      },
+    ],
+  },
+  {
+    id: 'about',
+    title: 'App & Account',
+    rows: [
+      {
+        key: 'about',
+        label: 'About & Legal',
+        keywords: 'version privacy policy terms developer github license',
+        icon: Info,
+        iconBg: '#64748B',
+      },
+    ],
+  },
 ];
+
+const ALL_ROWS = SETTINGS_GROUPS.flatMap((g) => g.rows);
 
 const CATEGORY_COLORS = [
   '#F2A33A',
@@ -133,22 +253,71 @@ export function SettingsPage() {
   const {
     theme,
     themeWorld,
+    ambientOverride,
+    ambiencePlaying,
     dashboardWidgets,
     toggleDashboardWidget,
     resetDashboardWidgets,
-    setThemeShowcaseOpen,
     syncStatus,
     lastSyncedAt,
     lastSyncError,
     pushToast,
   } = useUIStore();
+  const holidayRegion = useCalendarExtrasStore((s) => s.holidayRegion);
   const timer = useTimerStore();
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const [settingsQuery, setSettingsQuery] = useState('');
+  const [hoveredRowKey, setHoveredRowKey] = useState<string | null>(null);
+  const [focusedRowKey, setFocusedRowKey] = useState<string | null>(null);
+  const restoreScrollRef = useRef(false);
 
-  const paramTab = searchParams.get('tab') as SettingsTab | null;
-  const activeTab: SettingsTab = TABS.some((t) => t.key === paramTab) ? (paramTab as SettingsTab) : 'general';
-  const setTab = (next: SettingsTab) => setSearchParams(next === 'general' ? {} : { tab: next }, { replace: true });
+  // Extract section from `/settings/:section` route
+  const rawSegment = location.pathname.replace(/^\/settings\/?/, '').split('/')[0] as SettingsTab | '';
+  const routeSection: SettingsTab | null =
+    rawSegment && VALID_SECTIONS.has(rawSegment as SettingsTab) ? (rawSegment as SettingsTab) : null;
+
+  // Redirect legacy `/settings?tab=<x>` URLs cleanly to `/settings/<x>`
+  useEffect(() => {
+    const legacyTab = searchParams.get('tab') as SettingsTab | null;
+    if (legacyTab && VALID_SECTIONS.has(legacyTab)) {
+      navigate(`/settings/${legacyTab}`, { replace: true });
+    }
+  }, [searchParams, navigate]);
+
+  // Restore scroll position when returning to the grouped Settings list on mobile
+  useEffect(() => {
+    if (routeSection !== null) {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      restoreScrollRef.current = true;
+      return;
+    }
+    if (restoreScrollRef.current) {
+      try {
+        const saved = Number(sessionStorage.getItem(SCROLL_KEY) || '0');
+        window.requestAnimationFrame(() => window.scrollTo({ top: saved, behavior: 'auto' }));
+      } catch {
+        // ignore storage errors
+      }
+      restoreScrollRef.current = false;
+    }
+  }, [routeSection]);
+
+  const activeTab: SettingsTab = routeSection ?? 'general';
+  const openSection = (next: SettingsTab) => {
+    if (routeSection === null) {
+      try {
+        sessionStorage.setItem(SCROLL_KEY, String(window.scrollY));
+      } catch {
+        // ignore
+      }
+    }
+    navigate(`/settings/${next}`);
+  };
+  const goBackToList = () => {
+    navigate('/settings');
+  };
 
   const outboxCount = useLiveQuery(() => db.outbox.count(), [], 0);
   const activeFeeds = useLiveQuery(
@@ -643,161 +812,386 @@ export function SettingsPage() {
 
   const lvl = levelFromXp(profile?.xp ?? 0);
   const currentWorldMeta = THEMES[themeWorld];
+  const effectiveAmbientLabel = !ambiencePlaying
+    ? 'Muted'
+    : ambientOverride !== 'auto' && isValidAmbientKind(ambientOverride)
+      ? AMBIENT_LABELS[ambientOverride]
+      : AMBIENT_LABELS[currentWorldMeta.ambientDefault];
+  const activeMeta = ALL_ROWS.find((r) => r.key === activeTab) ?? ALL_ROWS[0];
+
+  const rowValues: Record<SettingsTab, string> = {
+    general: `${currency} · ${units}`,
+    themes: currentWorldMeta.name,
+    sounds: effectiveAmbientLabel,
+    goals: `${waterGoal} ml · ${studyGoal}m`,
+    categories: `${categories.length + subjects.length}`,
+    calendar: activeFeeds.length > 0 ? `${activeFeeds.length} feed` : holidayRegion,
+    notifications: notifPerm === 'granted' ? 'On' : notifPerm === 'denied' ? 'Blocked' : 'Off',
+    security: pinConfigured ? 'PIN on' : 'PIN off',
+    data: outboxCount > 0 ? `${outboxCount} queued` : syncStatus === 'error' ? 'Needs sync' : 'Synced',
+    about: `v${APP_VERSION}`,
+  };
+
+  const normalizedQuery = settingsQuery.trim().toLowerCase();
+  const filteredGroups = useMemo(() => {
+    if (!normalizedQuery) return SETTINGS_GROUPS;
+    return SETTINGS_GROUPS.map((g) => ({
+      ...g,
+      rows: g.rows.filter(
+        (r) =>
+          r.label.toLowerCase().includes(normalizedQuery) ||
+          r.keywords.toLowerCase().includes(normalizedQuery) ||
+          rowValues[r.key].toLowerCase().includes(normalizedQuery),
+      ),
+    })).filter((g) => g.rows.length > 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [normalizedQuery, currency, units, currentWorldMeta.name, effectiveAmbientLabel, waterGoal, studyGoal, categories.length, subjects.length, activeFeeds.length, holidayRegion, notifPerm, pinConfigured, outboxCount, syncStatus]);
+
+  const handleConfirmSignOut = async () => {
+    const ok = await confirmAction({
+      title: 'Sign out of MyDync?',
+      description: isLocalPreview
+        ? 'Your Guest Mode data on this device will be cleared when signing out.'
+        : 'Your synced data stays safe in the cloud. Local cache will be cleared on this device.',
+      confirmLabel: 'Sign out',
+      variant: 'danger',
+    });
+    if (!ok) return;
+    await signOut();
+    navigate('/login');
+  };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-[1.9rem] sm:text-[2.2rem] font-bold tracking-tight leading-tight">
-            Settings
-          </h1>
-          <p className="text-sm text-[var(--text-muted)] mt-0.5">
-            Sculpt your MyDync world, goals, categories, privacy, and backups.
-          </p>
-        </div>
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.95 }}
-          onClick={() => setThemeShowcaseOpen(true)}
-          className="inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-2 text-xs font-semibold text-[var(--text)] hover:border-[var(--primary)] shadow-xs transition-colors cursor-pointer min-h-[38px]"
-        >
-          <Palette className="h-3.5 w-3.5 text-[var(--primary)]" />
-          Explore 19 Themes
-        </motion.button>
+    <div className="space-y-4">
+      {/* Main Header (shown on desktop always, and on mobile root list only) */}
+      <div className={routeSection ? 'hidden lg:block' : 'block'}>
+        <h1 className="font-display text-[1.9rem] sm:text-[2.1rem] font-bold tracking-tight leading-tight">
+          Settings
+        </h1>
       </div>
 
-      {/* Hero Profile Summary Card */}
-      <Card className="relative overflow-hidden p-5 sm:p-6">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-20 opacity-45"
-          style={{ background: currentWorldMeta.previewBg }}
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-20"
-          style={{
-            background: 'linear-gradient(180deg, transparent 0%, var(--surface) 100%)',
-          }}
-        />
-        <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center gap-5">
-          <div className="relative shrink-0">
-            <ProgressRing
-              value={lvl.progressPct}
-              max={100}
-              size={76}
-              strokeWidth={5}
-              color="var(--primary)"
-              gradientTo="var(--primary-end)"
-              label="Level progress"
-            >
-              <span className="font-display text-2xl font-extrabold text-[var(--text)]">
-                {(profile?.display_name || 'U').slice(0, 1).toUpperCase()}
-              </span>
-            </ProgressRing>
-          </div>
-
-          <div className="flex-1 min-w-0 space-y-2 w-full">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-display text-xl font-bold truncate">
-                {profile?.display_name || 'User'}
-              </h2>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-alt)] px-2.5 py-0.5 text-[11px] font-semibold">
-                <span
-                  className={`h-2 w-2 rounded-full ${
-                    isLocalPreview
-                      ? 'bg-[var(--text-muted)]/60'
-                      : syncStatus === 'syncing'
-                        ? 'bg-[var(--accent-wellness)] animate-pulse'
-                        : syncStatus === 'offline'
-                          ? 'bg-[var(--accent-finance)]'
-                          : 'bg-[var(--accent-habits)]'
-                  }`}
-                />
-                {isLocalPreview
-                  ? 'Local preview'
-                  : syncStatus === 'syncing'
-                    ? 'Syncing...'
-                    : syncStatus === 'offline'
-                      ? 'Offline'
-                      : 'Cloud synced'}
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--primary-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--primary)]">
-                <Sparkles className="h-3 w-3" /> {currentWorldMeta.name}
-              </span>
-              <span className="inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--surface-alt)]/70 px-2 py-0.5 text-[10px] font-bold font-num text-[var(--text-muted)]">
-                v{APP_VERSION}
-              </span>
-            </div>
-
-            <p className="text-xs text-[var(--text-muted)] truncate">{email ?? 'Offline account'}</p>
-
-            <div className="flex items-center gap-3 max-w-[380px] pt-0.5">
-              <span className="text-xs font-bold font-num whitespace-nowrap text-[var(--text)]">
-                Level {lvl.level}
-              </span>
-              <div className="flex-1 h-2 rounded-full bg-[var(--ring-track)] overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-[image:var(--grad-primary)] transition-all duration-500"
-                  style={{ width: `${lvl.progressPct}%` }}
-                />
-              </div>
-              <span className="text-[11px] text-[var(--text-muted)] font-num whitespace-nowrap">
-                {lvl.xpInLevel} / {lvl.xpNeeded} XP
-              </span>
-            </div>
-          </div>
-        </div>
-      </Card>
-
-      {/* Tabbed layout with animated active pill */}
-      <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-5 items-start">
-        <nav
-          aria-label="Settings sections"
-          className="isolate card-surface p-2 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible lg:sticky lg:top-24"
-        >
-          {TABS.map(({ key, label, icon: Icon }) => {
-            const active = activeTab === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setTab(key)}
-                className={`relative flex items-center gap-2.5 rounded-[14px] px-3.5 py-2.5 text-sm font-semibold whitespace-nowrap transition-colors min-h-[42px] cursor-pointer ${
-                  active
-                    ? 'text-[var(--primary)]'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="settings-tab-pill"
-                    transition={{ type: 'spring', stiffness: 440, damping: 32 }}
-                    className="absolute inset-0 -z-10 rounded-[14px] bg-[var(--primary-soft)] border border-[var(--primary)]/20"
-                  />
-                )}
-                <Icon className="h-4 w-4 shrink-0" />
-                <span>{label}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        {/* Active Tab Panel */}
-        <motion.div
-          key={activeTab}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2 }}
-          className="min-w-0 space-y-5"
-        >
-          {activeTab === 'themes' && (
-            <ThemesSettingsTab
-              accent={accent}
-              onPickAccent={(k) => void handleAccentQuickPick(k)}
+      {/* Responsive Split Layout: Mobile shows list OR sliding sub-page; Desktop shows list left + sub-page right */}
+      <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-5 items-start">
+        {/* LEFT COLUMN / MOBILE MAIN GROUPED LIST */}
+        <div className={`space-y-4 ${routeSection ? 'hidden lg:block lg:sticky lg:top-24' : 'block'}`}>
+          {/* Settings Search Bar */}
+          <div className="relative">
+            <Search className="h-4 w-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Input
+              value={settingsQuery}
+              onChange={(e) => setSettingsQuery(e.target.value)}
+              placeholder="Search settings..."
+              aria-label="Search settings"
+              className="pl-10 pr-9 h-11 rounded-full bg-[var(--surface)] border-[var(--border)]"
             />
+            {settingsQuery && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setSettingsQuery('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-full text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* Compact Profile Card */}
+          <Card className="p-4">
+            <div className="flex items-center gap-3.5">
+              <ProgressRing
+                value={lvl.progressPct}
+                max={100}
+                size={54}
+                strokeWidth={4}
+                color="var(--primary)"
+                gradientTo="var(--primary-end)"
+                label="Level progress"
+              >
+                <span className="font-display text-lg font-extrabold text-[var(--text)]">
+                  {(profile?.display_name || 'U').slice(0, 1).toUpperCase()}
+                </span>
+              </ProgressRing>
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <h2 className="font-display text-base font-bold truncate">
+                    {profile?.display_name || 'User'}
+                  </h2>
+                  <span className="shrink-0 rounded-full bg-[var(--primary-soft)] px-2 py-0.5 text-[10px] font-bold font-num text-[var(--primary)]">
+                    Lvl {lvl.level}
+                  </span>
+                </div>
+                {!isLocalPreview && (
+                  <p className="text-xs text-[var(--text-muted)] truncate">{email ?? 'Offline account'}</p>
+                )}
+                <p className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-muted)]">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      isLocalPreview
+                        ? 'bg-[var(--text-muted)]/60'
+                        : syncStatus === 'error'
+                          ? 'bg-[var(--danger)]'
+                          : syncStatus === 'syncing'
+                            ? 'bg-[var(--accent-wellness)] animate-pulse'
+                            : syncStatus === 'offline'
+                              ? 'bg-[var(--accent-finance)]'
+                              : 'bg-[var(--accent-habits)]'
+                    }`}
+                  />
+                  {isLocalPreview
+                    ? 'Guest mode (this device)'
+                    : syncStatus === 'error'
+                      ? 'Not synced'
+                      : syncStatus === 'syncing'
+                        ? 'Syncing...'
+                        : syncStatus === 'offline'
+                          ? 'Offline'
+                          : 'Cloud synced'}
+                </p>
+              </div>
+            </div>
+          </Card>
+
+          {/* Rounded OnePlus-Style Settings Groups */}
+          {filteredGroups.length === 0 ? (
+            <Card className="p-6 text-center text-xs text-[var(--text-muted)]">
+              No settings match &ldquo;{settingsQuery}&rdquo;.
+            </Card>
+          ) : (
+            <nav aria-label="Settings sections" className="space-y-4">
+              {filteredGroups.map((group) => {
+                const items =
+                  group.id === 'about'
+                    ? [
+                        ...group.rows.map((r) => ({ ...r, isSignOut: false as const })),
+                        {
+                          key: 'signout' as const,
+                          label: 'Sign out',
+                          keywords: 'sign out log out',
+                          icon: LogOut,
+                          iconBg: '',
+                          isSignOut: true as const,
+                        },
+                      ]
+                    : group.rows.map((r) => ({ ...r, isSignOut: false as const }));
+
+                return (
+                  <div
+                    key={group.id}
+                    className="rounded-[22px] border border-[var(--border)] bg-[var(--surface)] overflow-hidden shadow-[var(--shadow-card)]"
+                  >
+                    {items.map((item, idx) => {
+                      const Icon = item.icon;
+                      const isSelectedDesktop = !item.isSignOut && activeTab === item.key;
+                      const nextItem = idx < items.length - 1 ? items[idx + 1] : null;
+                      const hasBottomDivider = idx < items.length - 1;
+                      const isHighlightedPointer =
+                        hoveredRowKey === item.key || focusedRowKey === item.key;
+                      const nextHighlightedPointer =
+                        nextItem !== null &&
+                        (hoveredRowKey === nextItem.key || focusedRowKey === nextItem.key);
+                      const hideDividerAll = isHighlightedPointer || nextHighlightedPointer;
+                      const hideDividerDesktop =
+                        isSelectedDesktop ||
+                        (nextItem !== null && !nextItem.isSignOut && activeTab === nextItem.key);
+
+                      return (
+                        <button
+                          key={item.key}
+                          type="button"
+                          data-settings-row={item.key}
+                          onClick={() =>
+                            item.isSignOut ? void handleConfirmSignOut() : openSection(item.key)
+                          }
+                          onMouseEnter={() => setHoveredRowKey(item.key)}
+                          onMouseLeave={() =>
+                            setHoveredRowKey((cur) => (cur === item.key ? null : cur))
+                          }
+                          onFocus={() => setFocusedRowKey(item.key)}
+                          onBlur={() =>
+                            setFocusedRowKey((cur) => (cur === item.key ? null : cur))
+                          }
+                          aria-current={isSelectedDesktop ? 'page' : undefined}
+                          className={`settings-row relative w-full grid grid-cols-[32px_minmax(0,1fr)_16px] items-center gap-x-3.5 px-4 min-h-[54px] text-left cursor-pointer transition-colors duration-150 ${
+                            item.isSignOut ? 'settings-row--danger' : ''
+                          } ${isSelectedDesktop ? 'settings-row--selected' : ''} ${
+                            idx === 0 ? 'rounded-t-[21px]' : ''
+                          } ${idx === items.length - 1 ? 'rounded-b-[21px]' : ''}`}
+                        >
+                          {/* Slim left accent bar on desktop selected row */}
+                          {isSelectedDesktop && (
+                            <span
+                              aria-hidden="true"
+                              className="hidden lg:block absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-r-full bg-[var(--primary)] pointer-events-none"
+                            />
+                          )}
+
+                          {/* Fixed 32px icon column */}
+                          <span
+                            className={`flex h-8 w-8 items-center justify-center rounded-[10px] shrink-0 shadow-xs ${
+                              item.isSignOut
+                                ? 'bg-[var(--danger)]/15 text-[var(--danger)]'
+                                : 'text-white'
+                            }`}
+                            style={item.isSignOut ? undefined : { backgroundColor: item.iconBg }}
+                          >
+                            <Icon className="h-4 w-4" />
+                          </span>
+
+                          {/* Flexible label + right-aligned current value */}
+                          <span className="flex items-center justify-between gap-2 min-w-0">
+                            <span
+                              data-settings-label={item.key}
+                              className={`min-w-0 text-[15px] font-semibold leading-tight truncate ${
+                                item.isSignOut ? 'text-[var(--danger)]' : 'text-[var(--text)]'
+                              }`}
+                            >
+                              {item.label}
+                            </span>
+                            {!item.isSignOut && (
+                              <span
+                                data-settings-value={item.key}
+                                className="shrink-0 text-xs font-medium leading-tight text-[var(--text-muted)] truncate max-w-[116px] text-right font-num"
+                              >
+                                {rowValues[item.key]}
+                              </span>
+                            )}
+                          </span>
+
+                          {/* Fixed 16px chevron column */}
+                          <span className="flex h-4 w-4 items-center justify-center shrink-0">
+                            {!item.isSignOut && (
+                              <ChevronRight
+                                className={`h-4 w-4 shrink-0 transition-colors ${
+                                  isSelectedDesktop
+                                    ? 'text-[var(--text-muted)] lg:text-[var(--primary)]'
+                                    : 'text-[var(--text-muted)]'
+                                }`}
+                              />
+                            )}
+                          </span>
+
+                          {/* Zero-space inset bottom divider aligned exactly with label start (62px) and right padding (16px) */}
+                          {hasBottomDivider && (
+                            <span
+                              aria-hidden="true"
+                              data-settings-divider={item.key}
+                              className={`pointer-events-none absolute bottom-0 left-[62px] right-4 h-px bg-[var(--border)] transition-opacity duration-150 ${
+                                hideDividerAll ? 'opacity-0' : ''
+                              } ${hideDividerDesktop ? 'lg:opacity-0' : ''}`}
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </nav>
           )}
+        </div>
+
+        {/* RIGHT COLUMN / MOBILE SLIDING SUB-PAGE */}
+        <div className={routeSection ? 'block min-w-0' : 'hidden lg:block min-w-0'}>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0, x: 28 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="min-w-0 space-y-5"
+            >
+              {/* Sub-page header with back arrow on mobile */}
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  aria-label="Back to Settings"
+                  onClick={goBackToList}
+                  className="lg:hidden flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-alt)] cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </button>
+                <div className="min-w-0">
+                  <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight truncate">
+                    {activeMeta.label}
+                  </h2>
+                </div>
+              </div>
+
+              {activeTab === 'themes' && (
+                <ThemesSettingsTab
+                  accent={accent}
+                  onPickAccent={(k) => void handleAccentQuickPick(k)}
+                />
+              )}
+
+              {activeTab === 'sounds' && <SoundsSettingsTab />}
+
+              {activeTab === 'about' && (
+                <div className="space-y-4">
+                  <Card className="p-6 space-y-4">
+                    <div className="flex items-center gap-3.5">
+                      <span
+                        className="flex h-12 w-12 items-center justify-center rounded-[14px] text-white shadow-sm shrink-0"
+                        style={{ backgroundColor: currentWorldMeta.tokens.primary }}
+                      >
+                        <Info className="h-6 w-6" />
+                      </span>
+                      <div>
+                        <h3 className="font-display text-lg font-bold">
+                          {APP_NAME} · v{APP_VERSION}
+                        </h3>
+                        <p className="text-xs text-[var(--text-muted)]">
+                          {APP_TAGLINE} — offline-first, privacy-first life tracker.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="rounded-[14px] border border-[var(--border)] bg-[var(--surface-alt)]/45 p-3.5 text-xs text-[var(--text-muted)] space-y-1">
+                      <p>
+                        Developer: <strong className="text-[var(--text)]">Gorantla Durga Chand</strong>
+                      </p>
+                      <p>
+                        Active theme: <strong className="text-[var(--text)]">{currentWorldMeta.name}</strong> ({currentWorldMeta.mode})
+                      </p>
+                    </div>
+                  </Card>
+
+                  <div className="rounded-[22px] border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
+                    <Link
+                      to="/privacy"
+                      className="flex items-center justify-between px-4 py-3.5 min-h-[52px] text-sm font-semibold hover:bg-[var(--surface-alt)]/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--primary)]"
+                    >
+                      <span className="flex items-center gap-3">
+                        <Shield className="h-4 w-4 text-[var(--primary)]" /> Privacy Policy
+                      </span>
+                      <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
+                    </Link>
+                    <div className="h-px bg-[var(--border)] ml-11 mr-4" />
+                    <Link
+                      to="/terms"
+                      className="flex items-center justify-between px-4 py-3.5 min-h-[52px] text-sm font-semibold hover:bg-[var(--surface-alt)]/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--primary)]"
+                    >
+                      <span className="flex items-center gap-3">
+                        <Info className="h-4 w-4 text-[var(--accent-tasks)]" /> Terms of Service
+                      </span>
+                      <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
+                    </Link>
+                    <div className="h-px bg-[var(--border)] ml-11 mr-4" />
+                    <a
+                      href="https://github.com/durgachand2503/MyDync"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-between px-4 py-3.5 min-h-[52px] text-sm font-semibold hover:bg-[var(--surface-alt)]/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--primary)]"
+                    >
+                      <span className="flex items-center gap-3">
+                        <Database className="h-4 w-4 text-[var(--accent-habits)]" /> GitHub Repository
+                      </span>
+                      <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
+                    </a>
+                  </div>
+                </div>
+              )}
 
           {activeTab === 'general' && (
             <div className="space-y-5">
@@ -1840,7 +2234,9 @@ export function SettingsPage() {
               </Card>
             </div>
           )}
-        </motion.div>
+            </motion.div>
+          </AnimatePresence>
+        </div>
       </div>
 
       {/* Edit Finance Category Modal */}

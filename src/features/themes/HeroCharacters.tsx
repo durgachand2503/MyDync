@@ -1,7 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { resolveThemeWorld, type ThemeWorld } from '@/features/themes';
-import { ThemeCharacter } from './ThemeCharacter';
+import { resolveThemeWorld, type ThemeWorld } from './themes';
+import {
+  AtelierClockworkBirdCharacter,
+  BambooPandaCharacter,
+  GardenBeeCharacter,
+  NordicFoxCharacter,
+  ObservatoryOwlCharacter,
+  SanctuaryDeerCharacter,
+  SolsticeTurtleCharacter,
+  WildflowersButterflyCharacter,
+} from './charactersNature';
+import {
+  F1CarCharacter,
+  GoldenPuppyCharacter,
+  MotoBikeCharacter,
+  NocturneSentinelCharacter,
+  SavannaLionCubCharacter,
+  SunnyRoosterCharacter,
+  VanguardHeroCharacter,
+  VelvetCatCharacter,
+} from './charactersAction';
 import { cn } from '@/lib/utils';
 
 export type CharacterMood = 'idle' | 'tap' | 'celebrate';
@@ -41,180 +60,7 @@ function SleepyZzz({ x, y, color }: { x: number; y: number; color: string }) {
 }
 
 /**
- * 1. SUPERCARS — Articulated drifting metallic sports car
- *    - Idle: smooth drift bounce, spinning alloys, glowing headlight beam, drifting tire smoke
- *    - Tap / Celebrate: turbo flame burst, dramatic drift tilt, extra smoke plume & sparks
- *    - Night: sleepy dimmed lights + gentle Zzz
- */
-function SupercarCharacter({
-  animate,
-  mood,
-  sleepy,
-}: {
-  animate: boolean;
-  mood: CharacterMood;
-  sleepy: boolean;
-}) {
-  const boost = mood === 'celebrate' || mood === 'tap';
-  return (
-    <svg viewBox="0 0 260 165" className="w-full h-full overflow-visible drop-shadow-[0_18px_28px_rgba(0,0,0,0.45)]">
-      <defs>
-        <linearGradient id="sc-body" x1="25" y1="60" x2="225" y2="115" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FF8A4C" />
-          <stop offset="52%" stopColor="#FF5F1F" />
-          <stop offset="100%" stopColor="#C2410C" />
-        </linearGradient>
-        <linearGradient id="sc-glass" x1="80" y1="62" x2="170" y2="90" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.85" />
-          <stop offset="100%" stopColor="#0F172A" stopOpacity="0.95" />
-        </linearGradient>
-        <linearGradient id="sc-beam" x1="218" y1="92" x2="262" y2="108" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FEF08A" stopOpacity={sleepy ? 0.16 : 0.65} />
-          <stop offset="100%" stopColor="#FEF08A" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-
-      {/* Asphalt shadow beneath drifting coupe */}
-      <ellipse cx="132" cy="134" rx="92" ry="12" fill="rgba(0,0,0,0.42)" />
-
-      {/* Rear drift tire smoke plumes */}
-      {!sleepy && (
-        <g>
-          {[0, 1, 2].map((i) => (
-            <motion.circle
-              key={i}
-              cx={54 - i * 16}
-              cy={124 - i * 6}
-              r={10 + i * 5}
-              fill={boost ? 'rgba(255,237,213,0.48)' : 'rgba(226,232,240,0.28)'}
-              animate={
-                animate
-                  ? {
-                      x: boost ? [-2, -26 - i * 10] : [0, -14 - i * 6],
-                      y: [0, -10 - i * 4],
-                      scale: boost ? [0.9, 1.85] : [0.85, 1.45],
-                      opacity: boost ? [0.65, 0] : [0.38, 0],
-                    }
-                  : undefined
-              }
-              transition={{ duration: boost ? 0.75 : 1.5, delay: i * 0.25, repeat: Infinity, ease: 'easeOut' }}
-            />
-          ))}
-        </g>
-      )}
-
-      {/* Drifting car body group */}
-      <motion.g
-        style={{ originX: '132px', originY: '110px' }}
-        animate={
-          animate
-            ? boost
-              ? { rotate: [-4, -7, -2, -4], y: [0, -8, -1, 0], x: [0, 8, -2, 0] }
-              : sleepy
-                ? { y: [0, 1.5, 0], rotate: 0 }
-                : { y: [0, -2.5, 0], rotate: [-2.5, -1, -2.5] }
-            : { rotate: -2 }
-        }
-        transition={{
-          duration: boost ? 0.65 : sleepy ? 3.8 : 1.6,
-          repeat: boost ? 1 : Infinity,
-          ease: 'easeInOut',
-        }}
-      >
-        {/* Turbo exhaust flame on tap/celebrate */}
-        {boost && animate && (
-          <motion.polygon
-            points="32,102 4,96 14,106 2,112 34,114"
-            fill="#38BDF8"
-            initial={{ scaleX: 0.4, opacity: 0 }}
-            animate={{ scaleX: [0.6, 1.4, 0.85, 1.25], opacity: [0.4, 1, 0.7, 0] }}
-            transition={{ duration: 0.7, repeat: mood === 'celebrate' ? 2 : 0 }}
-            style={{ originX: '34px', originY: '108px' }}
-          />
-        )}
-
-        {/* Headlight glow cone */}
-        <polygon points="218,92 260,84 260,126 218,108" fill="url(#sc-beam)" />
-
-        {/* Carbon rear wing */}
-        <path d="M36 74 L58 74 L54 90 L38 90 Z" fill="#1E293B" />
-        <rect x="26" y="70" width="38" height="5" rx="2.5" fill="#F8FAFC" />
-
-        {/* Sculpted widebody chassis */}
-        <path
-          d="M32 108 L42 88 C62 82 78 62 114 60 L152 60 C176 62 190 78 214 86 C224 90 228 100 222 112 L198 118 L52 118 Z"
-          fill="url(#sc-body)"
-        />
-        {/* Metallic highlight crease */}
-        <path d="M52 94 Q130 82 212 96" stroke="#FED7AA" strokeWidth="2.5" strokeLinecap="round" fill="none" opacity="0.65" />
-
-        {/* Aerodynamic tinted canopy */}
-        <path
-          d="M84 82 C98 66 122 63 148 64 C166 65 178 74 188 83 Z"
-          fill="url(#sc-glass)"
-        />
-        <path d="M104 68 L138 66" stroke="#E0F2FE" strokeWidth="2" strokeLinecap="round" opacity="0.7" />
-
-        {/* Glowing side intake & rear LED tail strip */}
-        <path d="M112 100 L142 98 L138 108 L108 108 Z" fill="#0F172A" opacity="0.75" />
-        <rect x="31" y="92" width="12" height="5" rx="2.5" fill="#FF3B30" />
-        <ellipse cx="218" cy="96" rx="6" ry="3.5" fill={sleepy ? '#FDE68A' : '#FFFFFF'} />
-
-        {/* Rear & Front multi-spoke spinning wheels */}
-        {[72, 186].map((cx) => (
-          <g key={cx} transform={`translate(${cx} 118)`}>
-            <circle r="21" fill="#0F172A" stroke="#334155" strokeWidth="3.5" />
-            <circle r="13" fill="#1E293B" />
-            {/* Glowing orange brake caliper */}
-            <path d="M-8 -8 A12 12 0 0 1 8 -8" stroke="#FB923C" strokeWidth="3" fill="none" />
-            <motion.g
-              animate={animate && !sleepy ? { rotate: 360 } : undefined}
-              transition={{ duration: boost ? 0.25 : 0.75, repeat: Infinity, ease: 'linear' }}
-            >
-              {[0, 60, 120].map((deg) => (
-                <line
-                  key={deg}
-                  x1="-11"
-                  y1="0"
-                  x2="11"
-                  y2="0"
-                  stroke="#E2E8F0"
-                  strokeWidth="2.4"
-                  strokeLinecap="round"
-                  transform={`rotate(${deg})`}
-                />
-              ))}
-              <circle r="4" fill="#FF7A3D" />
-            </motion.g>
-          </g>
-        ))}
-      </motion.g>
-
-      {/* Celebration sparks */}
-      {mood === 'celebrate' && animate && (
-        <g>
-          {[0, 1, 2, 3, 4].map((i) => (
-            <motion.circle
-              key={i}
-              cx={95 + i * 26}
-              cy={58}
-              r="3.8"
-              fill={i % 2 === 0 ? '#FACC15' : '#38BDF8'}
-              initial={{ scale: 0, opacity: 1, y: 0 }}
-              animate={{ scale: [0, 1.3, 0], opacity: [1, 1, 0], y: -28 - (i % 3) * 14 }}
-              transition={{ duration: 0.9, delay: i * 0.08 }}
-            />
-          ))}
-        </g>
-      )}
-
-      {sleepy && animate && <SleepyZzz x={182} y={56} color="#FED7AA" />}
-    </svg>
-  );
-}
-
-/**
- * 2. SAKURA — Graceful articulated soaring crane
+ * 1. SAKURA — Graceful articulated soaring crane
  *    - Idle: smooth wing flaps, flowing tail plume, subtle altitude drift
  *    - Tap / Celebrate: triumphant soaring arc, rose-petal burst halo
  *    - Night: calm perched/drowsy tucked wing glide + sleepy Zzz
@@ -535,15 +381,49 @@ export function HeroCharacter({
   }, [staticMode]);
 
   const animate = !staticMode && !prefersReduced && inView && docVisible;
-  const isShowcase = key === 'cars' || key === 'sakura' || key === 'space';
 
-  if (!isShowcase) {
-    return (
-      <div ref={ref} className={cn('inline-flex items-center justify-center', className)} onClick={onTap}>
-        <ThemeCharacter world={key} size={size === 'preview' ? 120 : 128} staticMode={!animate} />
-      </div>
-    );
-  }
+  const renderCharacter = () => {
+    switch (key) {
+      case 'sakura':
+        return <SakuraCraneCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+      case 'space':
+        return <AstronautCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+      case 'sanctuary':
+        return <SanctuaryDeerCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+      case 'solstice':
+        return <SolsticeTurtleCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+      case 'nordic':
+        return <NordicFoxCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+      case 'observatory':
+        return <ObservatoryOwlCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+      case 'atelier':
+        return <AtelierClockworkBirdCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+      case 'f1':
+        return <F1CarCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+      case 'bikes':
+        return <MotoBikeCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+      case 'flowers':
+        return <WildflowersButterflyCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+      case 'garden':
+        return <GardenBeeCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+      case 'panda':
+        return <BambooPandaCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+      case 'dogs':
+        return <GoldenPuppyCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+      case 'cats':
+        return <VelvetCatCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+      case 'animals':
+        return <SavannaLionCubCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+      case 'farm':
+        return <SunnyRoosterCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+      case 'vanguard':
+        return <VanguardHeroCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+      case 'nocturne':
+        return <NocturneSentinelCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+      default:
+        return <ObservatoryOwlCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+    }
+  };
 
   return (
     <motion.div
@@ -557,12 +437,11 @@ export function HeroCharacter({
       className={cn(
         'relative flex items-center justify-center shrink-0 select-none',
         onTap && 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] rounded-[20px]',
+        size === 'preview' && 'scale-[0.95]',
         className,
       )}
     >
-      {key === 'cars' && <SupercarCharacter animate={animate} mood={mood} sleepy={sleepy} />}
-      {key === 'sakura' && <SakuraCraneCharacter animate={animate} mood={mood} sleepy={sleepy} />}
-      {key === 'space' && <AstronautCharacter animate={animate} mood={mood} sleepy={sleepy} />}
+      {renderCharacter()}
     </motion.div>
   );
 }

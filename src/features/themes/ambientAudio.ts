@@ -1,6 +1,6 @@
-// Studio-grade offline Web Audio ambient engine for all 19 MyDync themes.
+// Studio-grade offline Web Audio ambient engine for all 18 MyDync themes.
 // Features:
-//  - 19 distinct seamless loops (one matched to every theme)
+//  - 18 distinct seamless loops (one matched to every theme)
 //  - True 1.0-second click-free equal-power crossfade between sounds
 //  - Loop-edge crossfaded stereo noise buffers (zero seam clicks)
 //  - Drop-in support for CC0 recorded .ogg/.mp3 files in public/sounds/
@@ -15,7 +15,6 @@ export type AmbientKind =
   | 'studio_rain'
   | 'garden_chimes'
   | 'fast_synthwave'
-  | 'night_synthwave'
   | 'open_road_beat'
   | 'meadow_birds_bees'
   | 'rain_on_leaves'
@@ -61,7 +60,6 @@ export const AMBIENT_OPTIONS: AmbientOption[] = [
   { id: 'studio_rain', label: 'Studio Window Rain', short: 'Window', description: 'Muffled indoor rain on glass' },
   { id: 'garden_chimes', label: 'Garden Breeze & Chimes', short: 'Chimes', description: 'Airy breeze with light chimes' },
   { id: 'fast_synthwave', label: 'Fast Synthwave', short: 'Fast Synth', description: 'Energetic retro arpeggio pulse' },
-  { id: 'night_synthwave', label: 'Night-Drive Synthwave', short: 'Night Synth', description: 'Warm cruising analog chords' },
   { id: 'open_road_beat', label: 'Open-Road Wind & Beat', short: 'Road', description: 'Soft canyon wind with mellow beat' },
   { id: 'meadow_birds_bees', label: 'Meadow Birds & Bees', short: 'Meadow', description: 'Sunlit chirps and soft meadow hum' },
   { id: 'rain_on_leaves', label: 'Rain on Leaves', short: 'Leaves', description: 'Crisp rainfall over garden foliage' },
@@ -77,7 +75,7 @@ export const AMBIENT_OPTIONS: AmbientOption[] = [
 
 const LEGACY_AMBIENT_MAP: Partial<Record<AmbientKind, AmbientKind>> = {
   piano: 'purr_piano',
-  lofi: 'night_synthwave',
+  lofi: 'fast_synthwave',
   rain: 'studio_rain',
   waves: 'gentle_waves',
   ocean: 'gentle_waves',
@@ -103,7 +101,6 @@ export const AMBIENT_LABELS: Record<AmbientKind, string> = {
   studio_rain: 'Studio Window Rain',
   garden_chimes: 'Garden Breeze & Chimes',
   fast_synthwave: 'Fast Synthwave',
-  night_synthwave: 'Night-Drive Synthwave',
   open_road_beat: 'Open-Road Wind & Beat',
   meadow_birds_bees: 'Meadow Birds & Bees',
   rain_on_leaves: 'Rain on Leaves',
@@ -117,7 +114,7 @@ export const AMBIENT_LABELS: Record<AmbientKind, string> = {
   rainy_city_thunder: 'Rainy City & Thunder',
   // Legacy label compatibility
   piano: 'Purring & Felt Piano',
-  lofi: 'Night-Drive Synthwave',
+  lofi: 'Fast Synthwave',
   rain: 'Studio Window Rain',
   waves: 'Gentle Waves',
   ocean: 'Gentle Waves',
@@ -136,6 +133,8 @@ export const AMBIENT_LABELS: Record<AmbientKind, string> = {
 
 export function resolveAmbientKind(val: unknown): AmbientKind {
   if (typeof val !== 'string') return 'off';
+  // Migrate removed legacy synthwave preset cleanly to Formula 1's Fast Synthwave
+  if (val === 'night_synthwave') return 'fast_synthwave';
   if (val in LEGACY_AMBIENT_MAP) {
     return LEGACY_AMBIENT_MAP[val as AmbientKind] ?? 'off';
   }
@@ -656,29 +655,6 @@ class AmbientAudioEngine {
         };
         tick();
         ch.timers.push(window.setInterval(tick, stepMs));
-        break;
-      }
-
-      case 'night_synthwave': {
-        // 96 BPM lush nocturnal analog pad & bassline
-        const chords = [
-          [110, 220, 261.63, 329.63],
-          [87.31, 174.61, 220, 261.63],
-          [130.81, 261.63, 329.63, 392],
-          [98, 196, 246.94, 293.66],
-        ];
-        let bar = 0;
-        const playBar = () => {
-          if (this.active !== ch) return;
-          const c = chords[bar % chords.length];
-          this.triggerTone(ctx, ch, c[0], 2.5, 0.1, 'sawtooth', 0, 0.12, 0.35, 2.4);
-          c.slice(1).forEach((f, i) => {
-            this.triggerTone(ctx, ch, f, 2.8, 0.04, 'triangle', -0.4 + i * 0.4, 0.22, 0.65, 3.0);
-          });
-          bar += 1;
-        };
-        playBar();
-        ch.timers.push(window.setInterval(playBar, 2500));
         break;
       }
 

@@ -526,6 +526,26 @@ function ThemeAmbientOverlay({ world }: { world: ThemeWorld }) {
   return null;
 }
 
+export function ThemeSceneLayer({
+  world,
+  tod = 'afternoon',
+  tx = 0,
+  ty = 0,
+}: {
+  world: ThemeWorld;
+  tod?: TimeOfDay;
+  tx?: number;
+  ty?: number;
+}) {
+  if (world === 'sanctuary') return <SanctuaryScene tod={tod} tx={tx} ty={ty} />;
+  if (world === 'solstice') return <SolsticeScene tx={tx} ty={ty} />;
+  if (world === 'nordic') return <NordicScene tx={tx} ty={ty} />;
+  if (world === 'sakura') return <SakuraScene tx={tx} ty={ty} />;
+  if (world === 'atelier') return <AtelierScene tx={tx} ty={ty} />;
+  if (world === 'observatory') return <ObservatoryScene tx={tx} ty={ty} />;
+  return renderExtraWorldScene(world, tx, ty);
+}
+
 export function LivingSceneBanner({
   greeting,
   displayName,
@@ -567,16 +587,6 @@ export function LivingSceneBanner({
   const worldMeta = THEMES[themeWorld];
   const isLightWorld = worldMeta.mode === 'light';
 
-  const renderScene = (w: ThemeWorld) => {
-    if (w === 'sanctuary') return <SanctuaryScene tod={tod} tx={tilt.x} ty={tilt.y} />;
-    if (w === 'solstice') return <SolsticeScene tx={tilt.x} ty={tilt.y} />;
-    if (w === 'nordic') return <NordicScene tx={tilt.x} ty={tilt.y} />;
-    if (w === 'sakura') return <SakuraScene tx={tilt.x} ty={tilt.y} />;
-    if (w === 'atelier') return <AtelierScene tx={tilt.x} ty={tilt.y} />;
-    if (w === 'observatory') return <ObservatoryScene tx={tilt.x} ty={tilt.y} />;
-    return renderExtraWorldScene(w, tilt.x, tilt.y);
-  };
-
   return (
     <motion.section
       ref={containerRef}
@@ -592,7 +602,7 @@ export function LivingSceneBanner({
       style={{ boxShadow: 'var(--card-inset), var(--shadow-card)' }}
     >
       {/* Living layered parallax scene + subtle theme ambient motion */}
-      {renderScene(themeWorld)}
+      <ThemeSceneLayer world={themeWorld} tod={tod} tx={tilt.x} ty={tilt.y} />
       <ThemeAmbientOverlay world={themeWorld} />
 
       {/* Subtle readability veil — top-to-bottom on phones, left-to-right on desktop */}

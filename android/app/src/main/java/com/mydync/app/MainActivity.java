@@ -75,6 +75,7 @@ public class MainActivity extends BridgeActivity {
         }
 
         try { createNotificationChannels(); } catch (Throwable ignored) {}
+        try { ensureLauncherIcon(this); } catch (Throwable ignored) {}
         try { attachNativeBridge(); } catch (Throwable ignored) {}
         try { handleAuthDeepLink(getIntent()); } catch (Throwable ignored) {}
 
@@ -471,15 +472,15 @@ public class MainActivity extends BridgeActivity {
                 try {
                     PackageManager pm = getPackageManager();
                     String pkg = getPackageName();
-                    String[][] aliases = new String[][]{
-                        {"default", pkg + ".MainActivity"},
-                        {"cars", pkg + ".IconCars"},
-                        {"sakura", pkg + ".IconSakura"},
-                        {"space", pkg + ".IconSpace"},
-                    };
+                    String[][] aliases = getLauncherAliases(pkg);
+                    // Migrate removed legacy theme key cleanly to Formula 1
+                    String normalized = "cars".equals(iconKey) ? "f1" : iconKey;
                     String target = "default";
-                    if ("cars".equals(iconKey) || "sakura".equals(iconKey) || "space".equals(iconKey)) {
-                        target = iconKey;
+                    for (String[] entry : aliases) {
+                        if (entry[0].equals(normalized)) {
+                            target = normalized;
+                            break;
+                        }
                     }
                     for (String[] entry : aliases) {
                         int desired = entry[0].equals(target)
@@ -567,6 +568,66 @@ public class MainActivity extends BridgeActivity {
     public void onPause() {
         try { dispatchLifecycleEvent("mydync-app-pause"); } catch (Throwable ignored) {}
         super.onPause();
+    }
+
+    public static String[][] getLauncherAliases(String pkg) {
+        return new String[][]{
+            {"default", pkg + ".MainActivity"},
+            {"sanctuary", pkg + ".IconSanctuary"},
+            {"solstice", pkg + ".IconSolstice"},
+            {"nordic", pkg + ".IconNordic"},
+            {"observatory", pkg + ".IconObservatory"},
+            {"atelier", pkg + ".IconAtelier"},
+            {"sakura", pkg + ".IconSakura"},
+            {"f1", pkg + ".IconF1"},
+            {"bikes", pkg + ".IconBikes"},
+            {"flowers", pkg + ".IconFlowers"},
+            {"garden", pkg + ".IconGarden"},
+            {"panda", pkg + ".IconPanda"},
+            {"dogs", pkg + ".IconDogs"},
+            {"cats", pkg + ".IconCats"},
+            {"animals", pkg + ".IconAnimals"},
+            {"farm", pkg + ".IconFarm"},
+            {"space", pkg + ".IconSpace"},
+            {"vanguard", pkg + ".IconVanguard"},
+            {"nocturne", pkg + ".IconNocturne"},
+        };
+    }
+
+    /**
+     * Ensures the app always has an enabled launcher entry after an update.
+     * If a user previously had a removed launcher alias enabled, every remaining
+     * component is DISABLED after upgrade; immediately enable Formula 1 (.IconF1)
+     * so the app never disappears from the launcher.
+     */
+    public static void ensureLauncherIcon(android.content.Context context) {
+        if (context == null) return;
+        try {
+            PackageManager pm = context.getPackageManager();
+            String pkg = context.getPackageName();
+            String[][] aliases = getLauncherAliases(pkg);
+            boolean hasEnabled = false;
+            for (String[] entry : aliases) {
+                ComponentName cn = new ComponentName(pkg, entry[1]);
+                int state = pm.getComponentEnabledSetting(cn);
+                if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+                    hasEnabled = true;
+                    break;
+                }
+                if ("default".equals(entry[0]) && state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT) {
+                    hasEnabled = true;
+                    break;
+                }
+            }
+            if (!hasEnabled) {
+                ComponentName f1 = new ComponentName(pkg, pkg + ".IconF1");
+                pm.setComponentEnabledSetting(
+                    f1,
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                    PackageManager.DONT_KILL_APP
+                );
+            }
+        } catch (Throwable ignored) {}
     }
 
     @Override

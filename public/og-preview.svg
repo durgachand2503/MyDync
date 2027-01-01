@@ -34,7 +34,7 @@
     <rect x="0" y="0" width="168" height="44" rx="22" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.12)"/>
     <text x="84" y="28" text-anchor="middle">Offline-First PWA</text>
     <rect x="184" y="0" width="176" height="44" rx="22" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.12)"/>
-    <text x="272" y="28" text-anchor="middle">19 Living Themes</text>
+    <text x="272" y="28" text-anchor="middle">18 Living Themes</text>
     <rect x="376" y="0" width="178" height="44" rx="22" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.12)"/>
     <text x="465" y="28" text-anchor="middle">Encrypted Sync</text>
   </g>

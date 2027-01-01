@@ -58,64 +58,7 @@
   background-attachment: fixed;
 }
 
-/* 2. SUPERCARS — Graphite Metallic & Sunset Turbo */
-:root[data-world="cars"], .dark[data-world="cars"] {
-  color-scheme: dark;
-  --bg: #0c0f15;
-  --surface: rgba(21, 26, 36, 0.86);
-  --surface-alt: rgba(37, 45, 60, 0.7);
-  --glass: rgba(12, 16, 22, 0.84);
-  --glass-strong: rgba(21, 27, 38, 0.96);
-  --status-bar: #0c0f15;
-  --nav-bg: #10141c;
-  --text: #f1f5f9;
-  --text-muted: #99a8bd;
-  --border: rgba(255, 122, 61, 0.16);
-  --border-strong: rgba(255, 122, 61, 0.3);
-  --ring-track: rgba(255, 255, 255, 0.09);
-  --primary: #ff7a3d;
-  --primary-end: #ffa552;
-  --primary-foreground: #0c0f15;
-  --primary-soft: rgba(255, 122, 61, 0.18);
-  --danger: #fb7185;
-  --danger-soft: rgba(251, 113, 133, 0.17);
-  --accent-habits: #2dd4bf;
-  --accent-habits-end: #5eead4;
-  --accent-tasks: #ff7a3d;
-  --accent-tasks-end: #ffa552;
-  --accent-finance: #facc15;
-  --accent-finance-end: #fde047;
-  --accent-wellness: #60a5fa;
-  --accent-wellness-end: #93c5fd;
-  --accent-diary: #f472b6;
-  --accent-diary-end: #f9a8d4;
-  --chart-1: #ff7a3d;
-  --chart-2: #2dd4bf;
-  --chart-3: #facc15;
-  --chart-4: #60a5fa;
-  --chart-5: #f472b6;
-  --grad-primary: linear-gradient(135deg, #ff7a3d, #ffa552);
-  --grad-habits: linear-gradient(135deg, #0d9488, #2dd4bf);
-  --grad-tasks: linear-gradient(135deg, #ff7a3d, #ffa552);
-  --grad-finance: linear-gradient(135deg, #d97706, #facc15);
-  --grad-wellness: linear-gradient(135deg, #2563eb, #60a5fa);
-  --grad-diary: linear-gradient(135deg, #db2777, #f472b6);
-  --font-display-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
-  --font-num-family: "JetBrains Mono", "Inter", ui-monospace, monospace;
-  --radius-card: 18px;
-  --radius-button: 12px;
-  --shadow-card: 0 14px 36px -14px rgba(0, 0, 0, 0.8), inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
-  --shadow-popover: 0 24px 60px -12px rgba(0, 0, 0, 0.88);
-  --card-inset: inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
-}
-:root[data-world="cars"] body {
-  background-image:
-    radial-gradient(ellipse 65% 40% at 20% -10%, rgba(255, 122, 61, 0.16), transparent 65%),
-    radial-gradient(ellipse 50% 35% at 90% 5%, rgba(96, 165, 250, 0.1), transparent 65%);
-  background-attachment: fixed;
-}
-
-/* 3. MOTO & BIKES — Titanium Slate & Volt Lime */
+/* 2. MOTO & BIKES — Titanium Slate & Volt Lime */
 :root[data-world="bikes"], .dark[data-world="bikes"] {
   color-scheme: dark;
   --bg: #0a0e0f;

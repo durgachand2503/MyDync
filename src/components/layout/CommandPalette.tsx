@@ -35,7 +35,6 @@ export function CommandPalette() {
     openQuickAdd,
     ambiencePlaying,
     setAmbiencePlaying,
-    setThemeShowcaseOpen,
     pushToast,
   } = useUIStore();
   const { profile, habits, tasks, diaryEntries, transactions, categories } = useUserData();
@@ -81,10 +80,10 @@ export function CommandPalette() {
       },
       {
         id: 'a-theme',
-        label: 'Switch theme world (19 themes)',
+        label: 'Switch theme world (18 themes)',
         hint: 'Action',
         icon: Palette,
-        run: () => setThemeShowcaseOpen(true),
+        run: () => navigate('/settings/themes'),
       },
       { id: 'a-quick', label: 'Quick add...', hint: 'Action', icon: Plus, run: () => openQuickAdd('menu') },
     ];
@@ -101,10 +100,11 @@ export function CommandPalette() {
       { id: 'p-insights', label: 'Insights & Weekly Review', hint: 'Page', icon: BarChart3, run: () => navigate('/insights') },
       { id: 'p-ach', label: 'Achievements', hint: 'Page', icon: Trophy, run: () => navigate('/achievements') },
       { id: 'p-settings', label: 'Settings', hint: 'Page', icon: Settings, run: () => navigate('/settings') },
-      { id: 'p-st-themes', label: 'Settings: Themes & Sound', hint: 'Settings', icon: Palette, run: () => navigate('/settings?tab=themes') },
-      { id: 'p-st-notif', label: 'Settings: Notifications', hint: 'Settings', icon: Bell, run: () => navigate('/settings?tab=notifications') },
-      { id: 'p-st-goals', label: 'Settings: Goals & Timer', hint: 'Settings', icon: Settings, run: () => navigate('/settings?tab=goals') },
-      { id: 'p-st-data', label: 'Settings: Data & Backup', hint: 'Settings', icon: Settings, run: () => navigate('/settings?tab=data') },
+      { id: 'p-st-themes', label: 'Settings: Themes', hint: 'Settings', icon: Palette, run: () => navigate('/settings/themes') },
+      { id: 'p-st-sounds', label: 'Settings: Sounds', hint: 'Settings', icon: Volume2, run: () => navigate('/settings/sounds') },
+      { id: 'p-st-notif', label: 'Settings: Notifications', hint: 'Settings', icon: Bell, run: () => navigate('/settings/notifications') },
+      { id: 'p-st-goals', label: 'Settings: Goals & Timer', hint: 'Settings', icon: Settings, run: () => navigate('/settings/goals') },
+      { id: 'p-st-data', label: 'Settings: Data & Backup', hint: 'Settings', icon: Settings, run: () => navigate('/settings/data') },
     ];
 
     const habitItems = habits.map((h) => ({
@@ -160,7 +160,6 @@ export function CommandPalette() {
     navigate,
     openQuickAdd,
     setAmbiencePlaying,
-    setThemeShowcaseOpen,
     pushToast,
   ]);
 

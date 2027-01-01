@@ -38,6 +38,7 @@ public class MyDyncReminderReceiver extends BroadcastReceiver {
 
         if (Intent.ACTION_BOOT_COMPLETED.equals(action)
             || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
+            MainActivity.ensureLauncherIcon(context);
             rescheduleFromPrefs(context);
             return;
         }

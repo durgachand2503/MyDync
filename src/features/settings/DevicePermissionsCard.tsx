@@ -78,7 +78,7 @@ export function DevicePermissionsCard() {
           <h2 className="text-base font-semibold">Android app permissions</h2>
         </div>
         <Link
-          to="/settings?tab=notifications"
+          to="/settings/notifications"
           className="text-xs font-semibold text-[var(--primary)] hover:underline inline-flex items-center gap-1"
         >
           <Clock className="h-3.5 w-3.5" /> Sleep schedule

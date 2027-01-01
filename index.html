@@ -49,7 +49,6 @@
           atelier: ['#120F0C', 'dark'],
           sakura: ['#110C17', 'dark'],
           f1: ['#090A0C', 'dark'],
-          cars: ['#0C0F15', 'dark'],
           bikes: ['#0A0E0F', 'dark'],
           flowers: ['#FCF6F8', 'light'],
           garden: ['#F1F7F1', 'light'],
@@ -64,7 +63,7 @@
           marvel: ['#0C1018', 'dark'],
           dc: ['#090C11', 'dark']
         };
-        var ALIAS = { marvel: 'vanguard', dc: 'nocturne' };
+        var ALIAS = { marvel: 'vanguard', dc: 'nocturne', cars: 'f1' };
         try {
           var raw = localStorage.getItem('mydync-theme-world') || 'observatory';
           var id = ALIAS[raw] || raw;

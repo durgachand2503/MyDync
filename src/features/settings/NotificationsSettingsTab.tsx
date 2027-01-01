@@ -109,12 +109,12 @@ export function NotificationsSettingsTab({
       topic: 'system',
       title: 'Test notification',
       body: 'Your MyDync alerts, sound, and Notification Center are working smoothly.',
-      route: '/settings?tab=notifications',
+      route: '/settings/notifications',
     });
     const sentNative = await showLocalNotification(
       'MyDync',
       'Test notification — alerts are ready!',
-      { tag: 'mydync-test', route: '/settings?tab=notifications', bypassQuiet: true },
+      { tag: 'mydync-test', route: '/settings/notifications', bypassQuiet: true },
     );
     pushToast({
       title: sentNative ? 'Test alert sent (browser + inbox)' : 'Test alert added to inbox',

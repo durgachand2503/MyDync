@@ -11,7 +11,7 @@ interface ThemeCharacterProps {
 }
 
 /**
- * Single cohesive illustration system across all 19 MyDync themes:
+ * Single cohesive illustration system across all 18 MyDync themes:
  * Minimalist duotone geometric emblems framed in a uniform 120×120 grid,
  * using consistent stroke weights (2.5–3.5), balanced negative space, and
  * original symbols derived from each theme's shared color tokens.
@@ -112,17 +112,6 @@ export function ThemeCharacter({
             <path d="M28 80 L54 34 H72 L46 80 Z" fill={t.primary} opacity="0.88" />
             <path d="M58 80 L84 34 H96 L70 80 Z" fill={t.accentHabits} opacity="0.85" />
             <rect x="26" y="88" width="68" height="4" rx="2" fill={t.textMuted} opacity="0.45" />
-          </g>
-        );
-
-      case 'cars':
-        // Streamlined coupe silhouette arc
-        return (
-          <g>
-            <path d="M24 72 C34 50 54 40 78 44 L96 66" fill="none" stroke={t.primary} strokeWidth="3.5" strokeLinecap="round" />
-            <path d="M28 78 H92" stroke={t.primaryEnd} strokeWidth="3" strokeLinecap="round" opacity="0.7" />
-            <circle cx="40" cy="76" r="8" fill={t.bg} stroke={t.primary} strokeWidth="3.2" />
-            <circle cx="82" cy="76" r="8" fill={t.bg} stroke={t.accentWellness} strokeWidth="3.2" />
           </g>
         );
 

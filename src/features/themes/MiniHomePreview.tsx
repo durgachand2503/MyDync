@@ -1,139 +1,143 @@
 import type { ThemeDefinition } from '@/features/themes';
-import { ThemeCharacter } from '@/features/themes';
+import { HeroCharacter } from './HeroCharacters';
+import { ThemeSceneLayer } from './LivingSceneBanner';
 
 /**
- * Miniature faithful Home screen preview for a given MyDync theme.
- * Renders the theme's exact tokens: status bar, header, hero banner, stats bar,
- * Balance Rings card, and bottom navigation dock with centered Quick-Add button.
+ * Prominent scene + character preview card for each MyDync theme.
+ * Displays the theme's real layered SVG background scene with a large character
+ * on the right and a high-contrast left veil so light & dark themes stay sharp.
  */
-export function MiniHomePreview({ theme }: { theme: ThemeDefinition }) {
+export function MiniHomePreview({
+  theme,
+  animateCharacter = false,
+}: {
+  theme: ThemeDefinition;
+  animateCharacter?: boolean;
+}) {
   const t = theme.tokens;
   const isLight = theme.mode === 'light';
-  const mutedLine = isLight ? 'rgba(15,23,42,0.14)' : 'rgba(255,255,255,0.16)';
-  const strongLine = isLight ? 'rgba(15,23,42,0.56)' : 'rgba(255,255,255,0.72)';
+  const inkStrong = isLight ? t.text : '#F8FAFC';
+  const inkSubtle = isLight ? 'rgba(15, 23, 42, 0.68)' : 'rgba(248, 250, 252, 0.78)';
+  const chipBg = isLight ? 'rgba(255, 255, 255, 0.9)' : 'rgba(10, 12, 18, 0.62)';
+  const chipBorder = isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.18)';
+  const trackBg = isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.2)';
 
   return (
     <div
-      className="relative w-full aspect-[16/13] overflow-hidden flex flex-col justify-between p-2"
-      style={{ backgroundColor: t.bg, borderBottom: `1px solid ${t.border}` }}
+      className="relative w-full aspect-[16/10] overflow-hidden"
+      style={{
+        background: theme.previewBg,
+        borderBottom: `1px solid ${isLight ? 'rgba(15,23,42,0.1)' : t.border}`,
+      }}
       aria-hidden="true"
     >
-      {/* Mini Top Header */}
-      <div className="flex items-center justify-between gap-1 px-0.5 pb-1.5">
-        <div className="flex items-center gap-1">
-          <span
-            className="h-3 w-3 rounded-[4px] shrink-0"
-            style={{ background: 'linear-gradient(135deg, #1E1B4B, #4F46E5)' }}
-          />
-          <span className="h-1.5 w-8 rounded-full" style={{ backgroundColor: strongLine }} />
-        </div>
-        <div className="flex items-center gap-1">
-          <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: mutedLine }} />
-          <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: mutedLine }} />
-          <span
-            className="h-2.5 w-2.5 rounded-full"
-            style={{ background: `linear-gradient(135deg, ${t.primary}, ${t.primaryEnd})` }}
-          />
-        </div>
+      {/* Real layered background scene */}
+      <div className="absolute inset-0">
+        <ThemeSceneLayer world={theme.id} tod="afternoon" />
       </div>
 
-      {/* Mini Hero Living Banner */}
+      {/* Mode-aware readability scrim on the left so foreground UI stays high contrast */}
       <div
-        className="rounded-[10px] px-2 py-1.5 flex items-center justify-between gap-1.5 border"
+        className="pointer-events-none absolute inset-0"
         style={{
-          background: theme.previewBg,
-          borderColor: t.border,
+          background: isLight
+            ? 'linear-gradient(95deg, rgba(255,255,255,0.88) 0%, rgba(255,255,255,0.62) 42%, rgba(255,255,255,0.08) 78%, transparent 100%)'
+            : 'linear-gradient(95deg, rgba(8,10,16,0.82) 0%, rgba(8,10,16,0.48) 44%, rgba(8,10,16,0.06) 80%, transparent 100%)',
         }}
-      >
-        <div className="flex-1 min-w-0 space-y-1">
-          <div className="h-2 w-14 rounded-full" style={{ backgroundColor: strongLine }} />
-          <div className="h-1.5 w-10 rounded-full" style={{ backgroundColor: mutedLine }} />
-          {/* Unified mini stats strip */}
-          <div
-            className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 border"
+      />
+
+      {/* Subtle bottom vignette to anchor the mini dock & character */}
+      <div
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-10"
+        style={{
+          background: isLight
+            ? 'linear-gradient(180deg, transparent 0%, rgba(255,255,255,0.42) 100%)'
+            : 'linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.34) 100%)',
+        }}
+      />
+
+      {/* Prominent character stage on the right */}
+      <div className="pointer-events-none absolute right-0.5 bottom-0 w-[56%] h-[84%] sm:w-[62%] sm:h-[86%] flex items-end justify-end">
+        <HeroCharacter
+          world={theme.id}
+          size="preview"
+          staticMode={!animateCharacter}
+          className="w-full h-full drop-shadow-[0_8px_16px_rgba(0,0,0,0.22)]"
+        />
+      </div>
+
+      {/* Compact, high-contrast mini Home UI anchor on the left */}
+      <div className="relative z-10 h-full w-[48%] p-2 sm:p-2.5 flex flex-col justify-between">
+        {/* Mini brand mark (hide wordmark on narrow 2-column mobile cards for breathing room) */}
+        <div className="inline-flex items-center gap-1.5">
+          <span
+            className="h-4 w-4 rounded-[5px] shrink-0 shadow-xs flex items-center justify-center text-[8px] font-black"
             style={{
-              backgroundColor: isLight ? 'rgba(255,255,255,0.78)' : 'rgba(0,0,0,0.28)',
-              borderColor: t.border,
+              background: `linear-gradient(135deg, ${t.primary}, ${t.primaryEnd})`,
+              color: t.primaryForeground,
             }}
           >
-            <span className="h-1 w-1 rounded-full" style={{ backgroundColor: t.accentHabits }} />
-            <span className="h-1 w-3 rounded-full" style={{ backgroundColor: mutedLine }} />
-            <span className="h-1.5 w-px" style={{ backgroundColor: t.border }} />
-            <span className="h-1 w-1 rounded-full" style={{ backgroundColor: t.accentFinance }} />
-            <span className="h-1 w-3 rounded-full" style={{ backgroundColor: mutedLine }} />
+            M
+          </span>
+          <span
+            className="hidden sm:inline text-[10px] font-bold tracking-tight leading-none"
+            style={{ color: inkStrong }}
+          >
+            MyDync
+          </span>
+        </div>
+
+        {/* Mini greeting & progress bars */}
+        <div className="space-y-1.5">
+          <p
+            className="text-[10.5px] font-extrabold leading-none tracking-tight"
+            style={{ color: inkStrong }}
+          >
+            Today
+          </p>
+          <p
+            className="text-[8.5px] font-semibold leading-none"
+            style={{ color: inkSubtle }}
+          >
+            4 / 5 habits
+          </p>
+          <div
+            className="h-1.5 w-14 rounded-full overflow-hidden"
+            style={{ backgroundColor: trackBg }}
+          >
+            <div
+              className="h-full w-4/5 rounded-full"
+              style={{
+                background: `linear-gradient(90deg, ${t.accentHabits}, ${t.primary})`,
+              }}
+            />
           </div>
         </div>
-        <ThemeCharacter world={theme.id} size={32} staticMode />
-      </div>
 
-      {/* Mini Balance Rings + Bento Card */}
-      <div className="grid grid-cols-[1fr_1.1fr] gap-1.5 my-1.5 flex-1 min-h-0">
+        {/* Mini dock pill with theme primary quick-add chip */}
         <div
-          className="rounded-[9px] border p-1.5 flex items-center justify-center"
-          style={{ backgroundColor: t.surface, borderColor: t.border }}
+          className="inline-flex self-start items-center gap-1.5 rounded-full border px-1.5 py-0.5 backdrop-blur-sm"
+          style={{ backgroundColor: chipBg, borderColor: chipBorder }}
         >
-          <svg viewBox="0 0 36 36" className="h-9 w-9 -rotate-90">
-            <circle cx="18" cy="18" r="14" fill="none" stroke={mutedLine} strokeWidth="2.6" />
-            <circle
-              cx="18"
-              cy="18"
-              r="14"
-              fill="none"
-              stroke={t.accentHabits}
-              strokeWidth="2.6"
-              strokeDasharray="62 88"
-              strokeLinecap="round"
-            />
-            <circle cx="18" cy="18" r="9.5" fill="none" stroke={mutedLine} strokeWidth="2.4" />
-            <circle
-              cx="18"
-              cy="18"
-              r="9.5"
-              fill="none"
-              stroke={t.primary}
-              strokeWidth="2.4"
-              strokeDasharray="36 60"
-              strokeLinecap="round"
-            />
-          </svg>
-        </div>
-
-        <div
-          className="rounded-[9px] border p-1.5 flex flex-col justify-center gap-1"
-          style={{ backgroundColor: t.surface, borderColor: t.border }}
-        >
-          {t.charts.slice(0, 3).map((hex, i) => (
-            <div key={`${theme.id}-bar-${i}`} className="flex items-center gap-1">
-              <span className="h-1.5 w-1.5 rounded-full shrink-0" style={{ backgroundColor: hex }} />
+          <div className="flex items-center gap-0.5">
+            {t.charts.slice(0, 3).map((hex) => (
               <span
-                className="h-1.5 rounded-full flex-1"
-                style={{ backgroundColor: mutedLine }}
+                key={`${theme.id}-dot-${hex}`}
+                className="h-1.5 w-1.5 rounded-full"
+                style={{ backgroundColor: hex }}
               />
-            </div>
-          ))}
+            ))}
+          </div>
+          <span
+            className="h-3.5 w-3.5 rounded-full flex items-center justify-center text-[9px] font-bold leading-none"
+            style={{
+              background: `linear-gradient(135deg, ${t.primary}, ${t.primaryEnd})`,
+              color: t.primaryForeground,
+            }}
+          >
+            +
+          </span>
         </div>
-      </div>
-
-      {/* Mini Bottom Navigation Dock with centered Quick-Add */}
-      <div
-        className="rounded-full border px-2 py-1 flex items-center justify-between"
-        style={{ backgroundColor: t.navBg, borderColor: t.border }}
-      >
-        <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: t.primary }} />
-        <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: mutedLine }} />
-        <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: mutedLine }} />
-        <span
-          className="h-3.5 w-3.5 rounded-full flex items-center justify-center text-[8px] font-bold leading-none"
-          style={{
-            background: `linear-gradient(135deg, ${t.primary}, ${t.primaryEnd})`,
-            color: t.primaryForeground,
-          }}
-        >
-          +
-        </span>
-        <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: mutedLine }} />
-        <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: mutedLine }} />
-        <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: mutedLine }} />
       </div>
     </div>
   );

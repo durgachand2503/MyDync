@@ -182,7 +182,7 @@ export function NotificationCenter() {
                   </button>
                 )}
                 <Link
-                  to="/settings?tab=notifications"
+                  to="/settings/notifications"
                   onClick={() => setOpen(false)}
                   title="Notification settings"
                   aria-label="Notification settings"
@@ -317,7 +317,7 @@ export function NotificationCenter() {
             <div className="px-4 py-2.5 border-t border-[var(--border)] bg-[var(--surface-alt)]/35 flex items-center justify-between text-[11px]">
               <span className="text-[var(--text-muted)]">Quiet hours & schedule</span>
               <Link
-                to="/settings?tab=notifications"
+                to="/settings/notifications"
                 onClick={() => setOpen(false)}
                 className="font-semibold text-[var(--primary)] hover:underline"
               >

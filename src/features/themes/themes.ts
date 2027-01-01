@@ -9,7 +9,6 @@ export type ThemeWorld =
   | 'atelier'
   | 'sakura'
   | 'f1'
-  | 'cars'
   | 'bikes'
   | 'flowers'
   | 'garden'
@@ -69,10 +68,11 @@ export interface ThemeDefinition {
 const LEGACY_THEME_ALIASES: Record<string, ThemeWorld> = {
   marvel: 'vanguard',
   dc: 'nocturne',
+  cars: 'f1',
 };
 
 export const THEME_CATEGORIES: Array<{ key: ThemeCategory; label: string }> = [
-  { key: 'all', label: 'All (19)' },
+  { key: 'all', label: 'All (18)' },
   { key: 'aesthetic', label: 'Aesthetic' },
   { key: 'machines', label: 'Machines' },
   { key: 'nature', label: 'Nature' },
@@ -346,43 +346,6 @@ export const THEMES: Record<ThemeWorld, ThemeDefinition> = {
       charts: ['#FF453A', '#00D2BE', '#FFD60A', '#38BDF8', '#FF6482'],
       statusBar: '#090A0C',
       navBg: '#0E1014',
-    },
-  },
-  cars: {
-    id: 'cars',
-    name: 'Supercars',
-    category: 'machines',
-    tagline: 'Graphite & Sunset Turbo',
-    description: 'Sleek automotive cockpit in brushed gunmetal, xenon white, and warm amber boost accents.',
-    mode: 'dark',
-    themeColor: '#0C0F15',
-    fontSummary: 'Plus Jakarta + Mono',
-    motionSummary: 'Smooth aerodynamic sweep',
-    swatches: ['#0C0F15', '#FF7A3D', '#94A3B8', '#F1F5F9'],
-    previewBg: 'linear-gradient(140deg, #1A202C 0%, #0B0E14 55%, #331B12 100%)',
-    previewSurface: '#151A24',
-    previewAccent: '#FF7A3D',
-    ambientDefault: 'night_synthwave',
-    spring: { stiffness: 460, damping: 30 },
-    tokens: {
-      bg: '#0C0F15',
-      surface: '#151A24',
-      surfaceAlt: '#252D3C',
-      text: '#F1F5F9',
-      textMuted: '#99A8BD',
-      border: 'rgba(255, 122, 61, 0.16)',
-      primary: '#FF7A3D',
-      primaryEnd: '#FFA552',
-      primaryForeground: '#0C0F15',
-      danger: '#FB7185',
-      accentHabits: '#2DD4BF',
-      accentTasks: '#FF7A3D',
-      accentFinance: '#FACC15',
-      accentWellness: '#60A5FA',
-      accentDiary: '#F472B6',
-      charts: ['#FF7A3D', '#2DD4BF', '#FACC15', '#60A5FA', '#F472B6'],
-      statusBar: '#0C0F15',
-      navBg: '#10141C',
     },
   },
   bikes: {
@@ -808,7 +771,6 @@ export const THEME_LIST: ThemeDefinition[] = [
   THEMES.atelier,
   THEMES.sakura,
   THEMES.f1,
-  THEMES.cars,
   THEMES.bikes,
   THEMES.flowers,
   THEMES.garden,

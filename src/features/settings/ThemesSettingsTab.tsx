@@ -1,15 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Check, Moon, Palette, Pause, Play, Sun, Volume2, VolumeX, X } from 'lucide-react';
+import { Check, Moon, Palette, Sun, Volume2, X } from 'lucide-react';
 import { useUIStore } from '@/app/store';
 import { useUserData } from '@/app/useUserData';
 import { putAndQueue } from '@/db/actions';
-import {
-  AMBIENT_LABELS,
-  AMBIENT_OPTIONS,
-  isValidAmbientKind,
-  type AmbientKind,
-} from '@/features/themes';
+import { AMBIENT_LABELS } from '@/features/themes';
 import {
   THEME_CATEGORIES,
   THEME_LIST,
@@ -21,12 +17,12 @@ import {
   type ThemeWorld,
 } from '@/features/themes';
 import { Button, Card } from '@/components/ui/primitives';
-import { MiniHomePreview } from '@/features/themes';
+import { MiniHomePreview, ThemeSceneLayer } from '@/features/themes';
 import { HeroCharacter } from '@/features/themes';
 import { MyDyncLogo } from '@/components/ui/MyDyncLogo';
 import { cn } from '@/lib/utils';
 
-const SHOWCASE_IDS: ThemeWorld[] = ['cars', 'sakura', 'space'];
+const SHOWCASE_IDS: ThemeWorld[] = ['f1', 'sakura', 'space'];
 
 const ACCENT_OPTIONS = [
   { key: 'default', label: 'Theme default', swatch: null },
@@ -48,12 +44,8 @@ export function ThemesSettingsTab({
   const {
     themeWorld,
     setThemeWorld,
-    ambientOverride,
     setAmbientOverride,
-    ambientVolume,
-    setAmbientVolume,
     ambiencePlaying,
-    setAmbiencePlaying,
     pushToast,
   } = useUIStore();
   const { settings } = useUserData();
@@ -81,11 +73,6 @@ export function ThemesSettingsTab({
       return 0;
     });
   }, [category, themeWorld]);
-
-  const effectiveAmbient: AmbientKind =
-    ambientOverride !== 'auto' && isValidAmbientKind(ambientOverride)
-      ? ambientOverride
-      : activeWorld.ambientDefault;
 
   const handlePreviewWorld = (world: ThemeWorld) => {
     if (world === themeWorld) {
@@ -135,33 +122,11 @@ export function ThemesSettingsTab({
     });
   };
 
-  const handleSelectAmbient = async (value: string) => {
-    setAmbientOverride(value);
-    if (value === 'off') {
-      setAmbiencePlaying(false);
-    } else {
-      setAmbiencePlaying(true);
-    }
-    if (settings) {
-      await putAndQueue('user_settings', {
-        ...settings,
-        notification_prefs: withAmbientPref(settings.notification_prefs, value),
-      });
-    }
-    pushToast({
-      title:
-        value === 'auto'
-          ? `Ambient matched to ${activeWorld.name} (${AMBIENT_LABELS[activeWorld.ambientDefault]})`
-          : `Ambient sound set to ${AMBIENT_LABELS[value as AmbientKind] ?? value}`,
-      variant: 'success',
-    });
-  };
-
   const normalizedAccent = accent === 'theme' || !accent ? 'default' : accent;
 
   return (
     <div className={cn('space-y-5', previewWorld && 'pb-20 sm:pb-16')}>
-      {/* 0. Featured Animated Showcase: Supercars, Sakura & Deep Space */}
+      {/* 0. Featured Animated Showcase: Formula 1, Sakura & Deep Space */}
       <Card className="p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
@@ -169,17 +134,18 @@ export function ThemesSettingsTab({
               Featured Animated Showcase
             </h2>
             <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              Tap any character to react live. Preview and apply Supercars, Sakura, or Deep Space before the remaining 16 themes roll out.
+              All 18 themes feature animated characters, layered scenes, dynamic logos, and Android launcher icons. Tap any character to react live.
             </p>
           </div>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-alt)] px-3 py-1 text-[11px] font-semibold">
-            3 of 19 live
+            18 of 18 live
           </span>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {SHOWCASE_IDS.map((id) => {
             const w = THEMES[id];
+            const isLight = w.mode === 'light';
             const isActive = themeWorld === w.id;
             const isPreviewing = previewWorld === w.id;
             const soundLabel = AMBIENT_LABELS[w.ambientDefault];
@@ -195,17 +161,33 @@ export function ThemesSettingsTab({
                       : 'border-[var(--border)] hover:border-[var(--border-strong)]',
                 )}
               >
-                {/* Header row (icon + name + badge) ABOVE scene so animated characters never overlap text */}
+                {/* Real layered scene + animated character + contrast-safe header */}
                 <div
                   className="relative flex flex-col overflow-hidden"
                   style={{ background: w.previewBg }}
                 >
-                  <div className="flex items-center justify-between gap-2 px-3.5 pt-3 pb-1 z-10">
+                  <div className="pointer-events-none absolute inset-0">
+                    <ThemeSceneLayer world={w.id} tod="afternoon" />
+                  </div>
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      background: isLight
+                        ? 'linear-gradient(180deg, rgba(255,255,255,0.78) 0%, rgba(255,255,255,0.22) 52%, rgba(255,255,255,0.1) 100%)'
+                        : 'linear-gradient(180deg, rgba(8,10,16,0.68) 0%, rgba(8,10,16,0.2) 55%, rgba(8,10,16,0.28) 100%)',
+                    }}
+                  />
+                  <div className="relative flex items-center justify-between gap-2 px-3.5 pt-3 pb-1 z-10">
                     <div className="flex items-center gap-2 min-w-0">
                       <MyDyncLogo size={32} worldOverride={w.id} showGlow={false} />
                       <div className="leading-tight min-w-0">
-                        <p className="text-sm font-bold text-white drop-shadow-sm">{w.name}</p>
-                        <p className="text-[10px] text-white/75">{w.tagline}</p>
+                        <p className={cn('text-sm font-bold', isLight ? 'text-slate-900' : 'text-white drop-shadow-sm')}>
+                          {w.name}
+                        </p>
+                        <p className={cn('text-[10px]', isLight ? 'text-slate-700' : 'text-white/80')}>
+                          {w.tagline}
+                        </p>
                       </div>
                     </div>
                     <span
@@ -217,23 +199,29 @@ export function ThemesSettingsTab({
                               color: w.tokens.primaryForeground,
                               borderColor: 'transparent',
                             }
-                          : {
-                              backgroundColor: 'rgba(0,0,0,0.45)',
-                              color: '#FFFFFF',
-                              borderColor: 'rgba(255,255,255,0.2)',
-                            }
+                          : isLight
+                            ? {
+                                backgroundColor: 'rgba(255,255,255,0.92)',
+                                color: '#0F172A',
+                                borderColor: 'rgba(15,23,42,0.16)',
+                              }
+                            : {
+                                backgroundColor: 'rgba(0,0,0,0.62)',
+                                color: '#FFFFFF',
+                                borderColor: 'rgba(255,255,255,0.22)',
+                              }
                       }
                     >
-                      {isPreviewing ? 'Preview' : isActive ? 'Active' : 'Dark'}
+                      {isPreviewing ? 'Preview' : isActive ? 'Active' : isLight ? 'Light' : 'Dark'}
                     </span>
                   </div>
-                  <div className="h-[138px] w-full flex items-center justify-center overflow-hidden px-4 pb-2">
+                  <div className="relative z-10 h-[142px] w-full flex items-center justify-center overflow-hidden px-4 pb-2">
                     <HeroCharacter
                       world={w.id}
                       mood={isPreviewing ? 'celebrate' : 'idle'}
                       size="preview"
                       onTap={() => handlePreviewWorld(w.id)}
-                      className="w-[168px] h-[118px]"
+                      className="w-[184px] h-[126px]"
                     />
                   </div>
                 </div>
@@ -245,13 +233,12 @@ export function ThemesSettingsTab({
                       <Volume2 className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />
                       {soundLabel}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => void handleSelectAmbient(w.ambientDefault)}
+                    <Link
+                      to="/settings/sounds"
                       className="rounded-full border border-[var(--border)] bg-[var(--surface-alt)] px-2.5 py-1 text-[10.5px] font-semibold text-[var(--text)] hover:border-[var(--primary)] cursor-pointer whitespace-nowrap"
                     >
-                      Play sound
-                    </button>
+                      Sound settings
+                    </Link>
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -337,15 +324,15 @@ export function ThemesSettingsTab({
                 )}
               >
                 <div className="relative w-full">
-                  <MiniHomePreview theme={w} />
+                  <MiniHomePreview theme={w} animateCharacter={isActive || isPreviewing} />
                   <span
                     className={cn(
-                      'absolute top-2 right-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold backdrop-blur-md border',
+                      'absolute top-2 right-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold backdrop-blur-md border shadow-xs z-20',
                       isPreviewing || isActive
                         ? 'border-transparent'
                         : w.mode === 'light'
-                          ? 'bg-white/85 text-slate-800 border-black/10'
-                          : 'bg-black/55 text-white border-white/15',
+                          ? 'bg-white/95 text-slate-900 border-slate-900/15'
+                          : 'bg-black/70 text-white border-white/20',
                     )}
                     style={
                       isPreviewing || isActive
@@ -409,101 +396,7 @@ export function ThemesSettingsTab({
         </div>
       </Card>
 
-      {/* 2. Ambient Sound Studio (below Theme Studio) */}
-      <Card className="p-5 sm:p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-display text-lg font-bold flex items-center gap-2">
-              <Volume2 className="h-4.5 w-4.5 text-[var(--primary)]" />
-              Ambient Sound Studio
-            </h2>
-            <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              Choose any relaxing background sound independently — or let it match your active theme automatically.
-            </p>
-          </div>
-          <Button
-            size="sm"
-            variant={ambiencePlaying ? 'primary' : 'secondary'}
-            onClick={() => {
-              if (effectiveAmbient === 'off') {
-                void handleSelectAmbient('piano');
-              } else {
-                setAmbiencePlaying(!ambiencePlaying);
-              }
-            }}
-          >
-            {ambiencePlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-            {ambiencePlaying ? 'Stop sound' : 'Play preview'}
-          </Button>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[16px] border border-[var(--border)] bg-[var(--surface-alt)]/45 p-3.5">
-          <button
-            type="button"
-            onClick={() => void handleSelectAmbient('auto')}
-            className={cn(
-              'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer self-start',
-              ambientOverride === 'auto'
-                ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--text)]'
-                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]',
-            )}
-          >
-            {ambientOverride === 'auto' && <Check className="h-3.5 w-3.5 text-[var(--primary)]" />}
-            Auto-match {activeWorld.name} ({AMBIENT_LABELS[activeWorld.ambientDefault]})
-          </button>
-
-          <div className="flex items-center gap-2.5 min-w-[180px] sm:w-[230px]">
-            <VolumeX className="h-3.5 w-3.5 text-[var(--text-muted)] shrink-0" />
-            <input
-              type="range"
-              aria-label="Ambient volume"
-              min={0.04}
-              max={0.55}
-              step={0.02}
-              value={ambientVolume}
-              onChange={(e) => setAmbientVolume(Number(e.target.value))}
-              className="flex-1 accent-[var(--primary)]"
-            />
-            <span className="text-[11px] font-num text-[var(--text-muted)] w-8 text-right">
-              {Math.round((ambientVolume / 0.55) * 100)}%
-            </span>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2">
-          {AMBIENT_OPTIONS.map((opt) => {
-            const selected =
-              ambientOverride === opt.id ||
-              (ambientOverride === 'auto' && opt.id === activeWorld.ambientDefault);
-            return (
-              <motion.button
-                key={opt.id}
-                type="button"
-                whileTap={{ scale: 0.96 }}
-                onClick={() => void handleSelectAmbient(opt.id)}
-                className={cn(
-                  'rounded-[14px] border p-2.5 text-left transition-all cursor-pointer flex flex-col justify-between gap-1',
-                  selected
-                    ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--text)]'
-                    : 'border-[var(--border)] bg-[var(--surface-alt)]/35 hover:border-[var(--border-strong)] hover:bg-[var(--surface-alt)]/65',
-                )}
-              >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-xs font-bold">{opt.label}</span>
-                  {selected && (
-                    <span className="h-2 w-2 rounded-full bg-[var(--primary)] shrink-0" />
-                  )}
-                </div>
-                <span className="text-[10px] text-[var(--text-muted)] leading-snug">
-                  {opt.description}
-                </span>
-              </motion.button>
-            );
-          })}
-        </div>
-      </Card>
-
-      {/* 3. Universal Accent Override — follows whichever theme is active */}
+      {/* 2. Universal Accent Override — follows whichever theme is active */}
       <Card className="p-5 sm:p-6 space-y-3">
         <div>
           <h3 className="text-sm font-bold">Accent override</h3>

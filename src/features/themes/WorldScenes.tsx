@@ -1,7 +1,7 @@
 import type { ThemeWorld } from '@/features/themes';
 
 /**
- * Custom original geometric SVG parallax backgrounds for the 13 lifestyle & fandom themes.
+ * Custom original geometric SVG parallax backgrounds for the 12 lifestyle & fandom themes.
  * IMPORTANT: Never put CSS `style={{ transform }}` on the same `<g>` that has an SVG
  * `transform="translate(...)"` attribute — CSS overrides the SVG transform and moves it to (0,0)!
  * Every positioned layer uses an outer `<g style={shift(...)}>` wrapping an inner `<g transform="...">`.
@@ -44,43 +44,6 @@ export function renderExtraWorldScene(world: ThemeWorld, tx: number, ty: number)
                 ),
               )}
             </g>
-          </g>
-        </svg>
-      );
-
-    case 'cars':
-      return (
-        <svg viewBox="0 0 1200 260" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full pointer-events-none" aria-hidden="true">
-          <defs>
-            <linearGradient id="car-bg" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#0D1220" />
-              <stop offset="48%" stopColor="#1E1826" />
-              <stop offset="76%" stopColor="#4A2116" />
-              <stop offset="100%" stopColor="#0A0D14" />
-            </linearGradient>
-            <radialGradient id="car-sun" cx="72%" cy="62%" r="36%">
-              <stop offset="0%" stopColor="#FF9A4D" stopOpacity="0.6" />
-              <stop offset="50%" stopColor="#FF5F1F" stopOpacity="0.22" />
-              <stop offset="100%" stopColor="#0C0F15" stopOpacity="0" />
-            </radialGradient>
-            <linearGradient id="car-road" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#131823" />
-              <stop offset="100%" stopColor="#0B0E15" />
-            </linearGradient>
-          </defs>
-          <rect width="1200" height="260" fill="url(#car-bg)" />
-          <rect width="1200" height="260" fill="url(#car-sun)" />
-          {/* Distant sunset mountains */}
-          <path d="M0 185 L180 126 L340 162 L540 108 L740 160 L920 118 L1120 158 L1200 138 L1200 260 L0 260 Z" fill="#141926" opacity="0.82" style={shift(5, 2)} />
-          {/* Curved glowing highway asphalt */}
-          <path d="M0 206 Q460 166 1200 198 L1200 260 L0 260 Z" fill="url(#car-road)" />
-          <path d="M0 206 Q460 166 1200 198" stroke="#FF7A3D" strokeOpacity="0.65" strokeWidth="2.5" fill="none" />
-          <path d="M0 228 Q520 192 1200 224" stroke="#F8FAFC" strokeOpacity="0.22" strokeWidth="2" strokeDasharray="24 22" fill="none" style={shift(11, 3)} />
-          {/* Moving ambient speed streaks */}
-          <g stroke="#FFA552" strokeOpacity="0.35" strokeWidth="1.6" strokeLinecap="round" style={shift(14, 4)}>
-            <line x1="620" y1="146" x2="730" y2="146" />
-            <line x1="880" y1="132" x2="1040" y2="132" />
-            <line x1="740" y1="242" x2="900" y2="242" stroke="#38BDF8" strokeOpacity="0.3" />
           </g>
         </svg>
       );
