@@ -109,6 +109,8 @@ export function DashboardPage() {
   const { openQuickAdd, pushToast, themeWorld, dashboardWidgets, triggerCharacter } = useUIStore();
   const show = (k: keyof typeof dashboardWidgets) => dashboardWidgets[k] !== false;
   const [habitFilter, setHabitFilter] = useState<HabitFilter>('all');
+  const [optimisticHabits, setOptimisticHabits] = useState<Record<string, boolean>>({});
+  const [optimisticTasks, setOptimisticTasks] = useState<Record<string, boolean>>({});
 
   const today = todayLocal();
   const month = currentMonthStr();
@@ -294,23 +296,38 @@ export function DashboardPage() {
   const handleToggleHabit = async (habit: Habit) => {
     if (!userId) return;
     const existing = stats.todayLogByHabit.get(habit.id);
-    const done = existing?.status === 'done' || (existing?.count ?? 0) >= habit.target_count;
-    await upsertHabitLog({
-      userId,
-      habit,
-      logDate: today,
-      count: done ? 0 : habit.target_count,
-      status: done ? 'skipped' : 'done',
-    });
-    if (!done) {
+    const serverDone = existing?.status === 'done' || (existing?.count ?? 0) >= habit.target_count;
+    const done = optimisticHabits[habit.id] ?? serverDone;
+    const nextDone = !done;
+    // Flip UI immediately (0 ms optimistic update); roll back if Dexie fails
+    setOptimisticHabits((prev) => ({ ...prev, [habit.id]: nextDone }));
+    if (nextDone) {
       triggerCharacter('celebrate');
       pushToast({ title: `${habit.name} completed (+10 XP)`, variant: 'success' });
+    }
+    try {
+      await upsertHabitLog({
+        userId,
+        habit,
+        logDate: today,
+        count: nextDone ? habit.target_count : 0,
+        status: nextDone ? 'done' : 'skipped',
+      });
+    } catch {
+      pushToast({ title: 'Could not save habit change', variant: 'danger' });
+    } finally {
+      setOptimisticHabits((prev) => {
+        const copy = { ...prev };
+        delete copy[habit.id];
+        return copy;
+      });
     }
   };
 
   const visibleHabits = stats.scheduledToday.filter((h) => {
     const log = stats.todayLogByHabit.get(h.id);
-    const isDone = log?.status === 'done' || (log?.count ?? 0) >= h.target_count;
+    const serverDone = log?.status === 'done' || (log?.count ?? 0) >= h.target_count;
+    const isDone = optimisticHabits[h.id] ?? serverDone;
     if (habitFilter === 'todo') return !isDone;
     if (habitFilter === 'done') return isDone;
     return true;
@@ -498,12 +515,25 @@ export function DashboardPage() {
                         aria-label={`Mark ${task.title} complete`}
                         onClick={() => {
                           if (!userId) return;
-                          if (task.status !== 'done') triggerCharacter('celebrate');
-                          void toggleTaskComplete(userId, task);
+                          const curDone = optimisticTasks[task.id] ?? task.status === 'done';
+                          const nextDone = !curDone;
+                          setOptimisticTasks((prev) => ({ ...prev, [task.id]: nextDone }));
+                          if (nextDone) triggerCharacter('celebrate');
+                          void toggleTaskComplete(userId, task)
+                            .catch(() => {
+                              pushToast({ title: 'Could not update task', variant: 'danger' });
+                            })
+                            .finally(() => {
+                              setOptimisticTasks((prev) => {
+                                const copy = { ...prev };
+                                delete copy[task.id];
+                                return copy;
+                              });
+                            });
                         }}
                         className="text-[var(--text-muted)] hover:text-[var(--accent-tasks)] cursor-pointer shrink-0"
                       >
-                        {task.status === 'done' ? (
+                        {(optimisticTasks[task.id] ?? task.status === 'done') ? (
                           <CheckCircle2 className="h-4.5 w-4.5 text-[var(--accent-habits)]" />
                         ) : (
                           <Circle className="h-4.5 w-4.5" />
@@ -614,7 +644,8 @@ export function DashboardPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 {visibleHabits.slice(0, 8).map((h) => {
                   const log = stats.todayLogByHabit.get(h.id);
-                  const isDone = log?.status === 'done' || (log?.count ?? 0) >= h.target_count;
+                  const serverDone = log?.status === 'done' || (log?.count ?? 0) >= h.target_count;
+                  const isDone = optimisticHabits[h.id] ?? serverDone;
                   return (
                     <motion.button
                       key={h.id}

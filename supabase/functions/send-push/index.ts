@@ -85,7 +85,7 @@ Deno.serve(async (req) => {
   ]);
 
   const profileMap = new Map((profiles ?? []).map((p) => [p.id, p]));
-  let prepared = 0;
+  const candidates: Array<{ user_id: string; dedupe_key: string; channel: 'web_push' }> = [];
 
   for (const b of birthdays ?? []) {
     const profile = profileMap.get(b.user_id);
@@ -101,13 +101,21 @@ Deno.serve(async (req) => {
     const offsets: number[] = Array.isArray(b.remind_offsets) ? b.remind_offsets : [7, 1, 0];
     if (!offsets.includes(diff)) continue;
 
-    const dedupeKey = `bday-${b.id}-${targetDate.slice(0, 4)}-d${diff}`;
-    const { error: dupErr } = await admin
-      .from('reminder_deliveries')
-      .insert({ user_id: b.user_id, dedupe_key: dedupeKey, channel: 'web_push' });
+    candidates.push({
+      user_id: b.user_id,
+      dedupe_key: `bday-${b.id}-${targetDate.slice(0, 4)}-d${diff}`,
+      channel: 'web_push',
+    });
+  }
 
-    if (dupErr) continue; // Already sent — strictly skip duplicates!
-    prepared += 1;
+  // Single batched dedupe insert instead of 1 INSERT round-trip per birthday (eliminates N+1)
+  let prepared = 0;
+  if (candidates.length > 0) {
+    const { data: inserted } = await admin
+      .from('reminder_deliveries')
+      .upsert(candidates, { onConflict: 'user_id,dedupe_key', ignoreDuplicates: true })
+      .select('dedupe_key');
+    prepared = inserted?.length ?? 0;
   }
 
   return new Response(JSON.stringify({ checkedUsers: userIds.length, prepared }), {

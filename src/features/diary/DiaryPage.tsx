@@ -549,6 +549,8 @@ export function DiaryPage() {
                 <iframe
                   src={getYouTubeEmbedUrl(videoId)}
                   title={`Daily vlog for ${currentDate}`}
+                  loading="lazy"
+                  referrerPolicy="strict-origin-when-cross-origin"
                   className="h-full w-full"
                   allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                   allowFullScreen
@@ -868,6 +870,8 @@ export function DiaryPage() {
               <iframe
                 src={getYouTubeEmbedUrl(extractYouTubeVideoId(videoDraft)!)}
                 title="YouTube preview"
+                loading="lazy"
+                referrerPolicy="strict-origin-when-cross-origin"
                 className="h-full w-full"
                 allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen

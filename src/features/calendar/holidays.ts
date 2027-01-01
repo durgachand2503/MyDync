@@ -102,8 +102,12 @@ export function getRegionMeta(code: string): HolidayRegionOption {
   return HOLIDAY_REGIONS.find((r) => r.code === code) ?? HOLIDAY_REGIONS[0];
 }
 
+const HOLIDAY_MEM_TTL_MS = 24 * 60 * 60 * 1000;
+const holidayMemCache = new Map<string, { expiresAt: number; result: HolidayFetchResult }>();
+const holidayInflight = new Map<string, Promise<HolidayFetchResult>>();
+
 /**
- * Fetches holidays dynamically:
+ * Fetches holidays dynamically with in-memory TTL caching + in-flight deduplication:
  * 1. Tries Supabase Edge Function `public-holidays` (proxies & caches Google's maintained `.ics` feed).
  * 2. Falls back directly to Nager.Date public API for countries supported by it (US/GB/CA/AU etc.).
  * 3. Returns empty list with honest `source: 'unavailable'` when offline/blocked (never hardcodes dates!).
@@ -115,6 +119,36 @@ export async function fetchPublicHolidays(
   supabaseAnonKey?: string,
 ): Promise<HolidayFetchResult> {
   const region = getRegionMeta(regionCode);
+  const cacheKey = `${region.code}:${year}`;
+  const cached = holidayMemCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.result;
+  }
+  const existingPromise = holidayInflight.get(cacheKey);
+  if (existingPromise) {
+    return existingPromise;
+  }
+
+  const job = loadPublicHolidays(region, year, supabaseUrl, supabaseAnonKey).then((result) => {
+    holidayInflight.delete(cacheKey);
+    if (result.items.length > 0) {
+      holidayMemCache.set(cacheKey, {
+        expiresAt: Date.now() + HOLIDAY_MEM_TTL_MS,
+        result,
+      });
+    }
+    return result;
+  });
+  holidayInflight.set(cacheKey, job);
+  return job;
+}
+
+async function loadPublicHolidays(
+  region: HolidayRegionOption,
+  year: number,
+  supabaseUrl?: string,
+  supabaseAnonKey?: string,
+): Promise<HolidayFetchResult> {
   const fetchedAt = new Date().toISOString();
 
   // 1. Primary: Supabase Edge Function (parses Google's official public holiday .ics calendar)

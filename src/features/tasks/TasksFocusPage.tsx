@@ -56,6 +56,7 @@ import { useAuth } from '@/app/providers/AuthContext';
 import { useUserData } from '@/app/useUserData';
 import {
   addSubject,
+  bulkSoftDeleteAndQueue,
   createTask,
   logFocusSession,
   putAndQueue,
@@ -623,7 +624,7 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
       variant: 'danger',
     });
     if (!ok) return;
-    await Promise.all(done.map((t) => softDeleteAndQueue('tasks', t.id)));
+    await bulkSoftDeleteAndQueue('tasks', done.map((t) => t.id));
     pushToast({ title: `Cleared ${done.length} completed task${done.length === 1 ? '' : 's'}` });
   };
 

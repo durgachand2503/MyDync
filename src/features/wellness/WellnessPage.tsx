@@ -59,6 +59,7 @@ export function WellnessPage() {
   const waterGuard = useSubmitGuard();
   const sleepGuard = useSubmitGuard();
   const moodGuard = useSubmitGuard();
+  const [optimisticWaterDelta, setOptimisticWaterDelta] = useState(0);
 
   const todayWaterLogs = useMemo(
     () =>
@@ -67,7 +68,10 @@ export function WellnessPage() {
         .sort((a, b) => b.logged_at.localeCompare(a.logged_at)),
     [waterLogs, today],
   );
-  const totalWater = todayWaterLogs.reduce((a, b) => a + b.amount_ml, 0);
+  const totalWater = Math.max(
+    0,
+    todayWaterLogs.reduce((a, b) => a + b.amount_ml, 0) + optimisticWaterDelta,
+  );
 
   const sleepChart = useMemo(() => {
     const out = [];
@@ -116,8 +120,16 @@ export function WellnessPage() {
   const addWater = async (ml: number) => {
     if (!userId || ml <= 0) return;
     await waterGuard.run(async () => {
-      await logWater(userId, ml);
-      pushToast({ title: `+${formatWater(ml, unit)} logged`, variant: 'success' });
+      // Update progress ring & liquid wave immediately (0 ms optimistic feedback)
+      setOptimisticWaterDelta((d) => d + ml);
+      try {
+        await logWater(userId, ml);
+        pushToast({ title: `+${formatWater(ml, unit)} logged`, variant: 'success' });
+      } catch {
+        pushToast({ title: 'Could not log water', variant: 'danger' });
+      } finally {
+        setOptimisticWaterDelta((d) => d - ml);
+      }
     });
   };
 
@@ -125,8 +137,15 @@ export function WellnessPage() {
     const last = todayWaterLogs[0];
     if (!last) return;
     await waterGuard.run(async () => {
-      await softDeleteAndQueue('water_logs', last.id);
-      pushToast({ title: 'Removed last water entry' });
+      setOptimisticWaterDelta((d) => d - last.amount_ml);
+      try {
+        await softDeleteAndQueue('water_logs', last.id);
+        pushToast({ title: 'Removed last water entry' });
+      } catch {
+        pushToast({ title: 'Could not undo water entry', variant: 'danger' });
+      } finally {
+        setOptimisticWaterDelta((d) => d + last.amount_ml);
+      }
     });
   };
 

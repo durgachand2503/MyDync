@@ -5,7 +5,7 @@ import { useAuth } from '@/app/providers/AuthContext';
 import { useUserData } from '@/app/useUserData';
 import { db } from '@/db';
 import { DEFAULT_HABIT_TEMPLATES } from '@/db/seed';
-import { putAndQueue, unlockAchievementIfNew, upsertBudget } from '@/db/actions';
+import { bulkPutAndQueue, putAndQueue, unlockAchievementIfNew, upsertBudget } from '@/db/actions';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { currentMonthStr, todayLocal } from '@/lib/dates';
 import { parseMajorToMinor, uuid } from '@/lib/utils';
@@ -36,10 +36,8 @@ export function OnboardingPage() {
     const now = new Date().toISOString();
 
     if (!skip) {
-      let order = 0;
-      for (const tpl of DEFAULT_HABIT_TEMPLATES) {
-        if (!selected.includes(tpl.name)) continue;
-        await putAndQueue('habits', {
+      const habitRows = DEFAULT_HABIT_TEMPLATES.filter((tpl) => selected.includes(tpl.name)).map(
+        (tpl, idx) => ({
           id: uuid(),
           user_id: userId,
           name: tpl.name,
@@ -47,8 +45,8 @@ export function OnboardingPage() {
           icon: tpl.icon,
           color: tpl.color,
           routine: tpl.routine,
-          sort_order: order++,
-          schedule_type: 'daily',
+          sort_order: idx,
+          schedule_type: 'daily' as const,
           schedule_days: [0, 1, 2, 3, 4, 5, 6],
           times_per_week: null,
           interval_days: null,
@@ -64,9 +62,10 @@ export function OnboardingPage() {
           created_at: now,
           updated_at: now,
           deleted_at: null,
-        });
-      }
-      if (selected.length > 0) {
+        }),
+      );
+      if (habitRows.length > 0) {
+        await bulkPutAndQueue('habits', habitRows);
         await unlockAchievementIfNew(userId, 'first_habit');
       }
 
@@ -84,13 +83,14 @@ export function OnboardingPage() {
     }
 
     await db.profiles.put({ ...profile, onboarding_done: true, updated_at: now });
+    // Navigate immediately (optimistic UI); sync profile flag to Supabase in the background
     if (isSupabaseConfigured && supabase && !userId.startsWith('local-')) {
-      await supabase
+      void supabase
         .from('profiles')
         .update({ onboarding_done: true })
         .eq('id', userId);
     }
-    await refreshProfile();
+    void refreshProfile();
     setSaving(false);
     navigate('/');
   };

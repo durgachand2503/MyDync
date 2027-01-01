@@ -40,6 +40,7 @@ export function MyDyncLogo({
         alt={`MyDync — ${meta.name} icon`}
         width={size}
         height={size}
+        decoding="async"
         className="relative rounded-[28%] select-none pointer-events-none"
         draggable={false}
       />

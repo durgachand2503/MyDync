@@ -145,7 +145,7 @@ Deno.serve(async (req) => {
     status: 200,
     headers: {
       'Content-Type': 'text/calendar; charset=utf-8',
-      'Cache-Control': 'private, max-age=300',
+      'Cache-Control': 'private, max-age=300, stale-while-revalidate=300',
     },
   });
 });

@@ -89,6 +89,49 @@ export async function putAndQueue<T extends SyncMetadata>(
   return stamped;
 }
 
+export async function bulkPutAndQueue<T extends SyncMetadata>(
+  table: SyncTableName,
+  rows: T[],
+  operation: 'upsert' | 'delete' = 'upsert',
+): Promise<T[]> {
+  if (rows.length === 0) return [];
+  const now = new Date().toISOString();
+  const stamped: T[] = rows.map((row) => ({ ...row, updated_at: now }));
+
+  await db.transaction('rw', [tableRef<T>(table), db.outbox], async () => {
+    await tableRef<T>(table).bulkPut(stamped);
+    await db.outbox.bulkAdd(
+      stamped.map((row) => ({
+        operation,
+        table,
+        row_id: row.id,
+        payload: row as unknown as Record<string, unknown>,
+        attempt_count: 0,
+        created_at: now,
+      })),
+    );
+  });
+
+  notifyMutation();
+  return stamped;
+}
+
+export async function bulkSoftDeleteAndQueue<T extends SyncMetadata>(
+  table: SyncTableName,
+  ids: string[],
+): Promise<T[]> {
+  if (ids.length === 0) return [];
+  const existingRows = (await tableRef<T>(table).bulkGet(ids)).filter(Boolean) as T[];
+  if (existingRows.length === 0) return [];
+  const now = new Date().toISOString();
+  const deletedRows: T[] = existingRows.map((row) => ({
+    ...row,
+    deleted_at: now,
+    updated_at: now,
+  }));
+  return bulkPutAndQueue(table, deletedRows, 'delete');
+}
+
 export async function softDeleteAndQueue<T extends SyncMetadata>(
   table: SyncTableName,
   id: string,
@@ -546,12 +589,17 @@ export async function dedupeCategoriesAndSubjects(
 
   if (catRemap.size > 0) {
     const txRows = await db.transactions.where('user_id').equals(userId).toArray();
+    const txUpdates: Transaction[] = [];
     for (const tx of txRows) {
       if (!tx.deleted_at && tx.category_id && catRemap.has(tx.category_id)) {
-        await putAndQueue('transactions', { ...tx, category_id: catRemap.get(tx.category_id)! });
+        txUpdates.push({ ...tx, category_id: catRemap.get(tx.category_id)! });
       }
     }
+    if (txUpdates.length > 0) await bulkPutAndQueue('transactions', txUpdates);
+
     const biRows = await db.budget_items.where('user_id').equals(userId).toArray();
+    const biUpdates: BudgetItem[] = [];
+    const biDeletes: string[] = [];
     for (const bi of biRows) {
       if (!bi.deleted_at && catRemap.has(bi.category_id)) {
         const targetCatId = catRemap.get(bi.category_id)!;
@@ -563,16 +611,18 @@ export async function dedupeCategoriesAndSubjects(
             other.id !== bi.id,
         );
         if (alreadyExists) {
-          await softDeleteAndQueue('budget_items', bi.id);
+          biDeletes.push(bi.id);
         } else {
-          await putAndQueue('budget_items', { ...bi, category_id: targetCatId });
+          biUpdates.push({ ...bi, category_id: targetCatId });
         }
       }
     }
-    for (const dupId of catRemap.keys()) {
-      await softDeleteAndQueue('transaction_categories', dupId);
-      removedCategories += 1;
-    }
+    if (biUpdates.length > 0) await bulkPutAndQueue('budget_items', biUpdates);
+    if (biDeletes.length > 0) await bulkSoftDeleteAndQueue('budget_items', biDeletes);
+
+    const dupCatIds = Array.from(catRemap.keys());
+    await bulkSoftDeleteAndQueue('transaction_categories', dupCatIds);
+    removedCategories = dupCatIds.length;
   }
 
   // 2. Dedupe subjects
@@ -599,21 +649,26 @@ export async function dedupeCategoriesAndSubjects(
 
   if (subRemap.size > 0) {
     const taskRows = await db.tasks.where('user_id').equals(userId).toArray();
+    const taskUpdates: Task[] = [];
     for (const t of taskRows) {
       if (!t.deleted_at && t.subject_id && subRemap.has(t.subject_id)) {
-        await putAndQueue('tasks', { ...t, subject_id: subRemap.get(t.subject_id)! });
+        taskUpdates.push({ ...t, subject_id: subRemap.get(t.subject_id)! });
       }
     }
+    if (taskUpdates.length > 0) await bulkPutAndQueue('tasks', taskUpdates);
+
     const focusRows = await db.focus_sessions.where('user_id').equals(userId).toArray();
+    const focusUpdates: FocusSession[] = [];
     for (const f of focusRows) {
       if (!f.deleted_at && f.subject_id && subRemap.has(f.subject_id)) {
-        await putAndQueue('focus_sessions', { ...f, subject_id: subRemap.get(f.subject_id)! });
+        focusUpdates.push({ ...f, subject_id: subRemap.get(f.subject_id)! });
       }
     }
-    for (const dupId of subRemap.keys()) {
-      await softDeleteAndQueue('subjects', dupId);
-      removedSubjects += 1;
-    }
+    if (focusUpdates.length > 0) await bulkPutAndQueue('focus_sessions', focusUpdates);
+
+    const dupSubIds = Array.from(subRemap.keys());
+    await bulkSoftDeleteAndQueue('subjects', dupSubIds);
+    removedSubjects = dupSubIds.length;
   }
 
   return { removedCategories, removedSubjects };

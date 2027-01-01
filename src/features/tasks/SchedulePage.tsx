@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/app/providers/AuthContext';
 import { useUserData } from '@/app/useUserData';
-import { putAndQueue, toggleTaskComplete } from '@/db/actions';
+import { bulkPutAndQueue, putAndQueue, toggleTaskComplete } from '@/db/actions';
 import { useTimerStore, useUIStore } from '@/app/store';
 import {
   getBlocksForDate,
@@ -358,6 +358,7 @@ export function SchedulePage({ embedded = false }: { embedded?: boolean }) {
       ...dayBlocks.map((b) => [b.startMin, b.startMin + b.durationMin] as [number, number]),
       ...scheduledTasks.map((s) => [s.startMin, s.startMin + 45] as [number, number]),
     ];
+    const plannedUpdates = [];
     for (const task of targets) {
       while (cursor + 45 <= MAX_MIN) {
         const collides = busy.some(([s, e]) => cursor < e && cursor + 45 > s);
@@ -367,9 +368,9 @@ export function SchedulePage({ embedded = false }: { embedded?: boolean }) {
       if (cursor >= MAX_MIN) break;
       const h = Math.floor(cursor / 60);
       const m = cursor % 60;
-      await putAndQueue('tasks', {
+      plannedUpdates.push({
         ...task,
-        status: 'todo',
+        status: 'todo' as const,
         due_at: new Date(
           `${selectedDate}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`,
         ).toISOString(),
@@ -377,8 +378,11 @@ export function SchedulePage({ embedded = false }: { embedded?: boolean }) {
       busy.push([cursor, cursor + 45]);
       cursor += 60;
     }
+    if (plannedUpdates.length > 0) {
+      await bulkPutAndQueue('tasks', plannedUpdates);
+    }
     pushToast({
-      title: `Auto-planned ${targets.length} task${targets.length === 1 ? '' : 's'}`,
+      title: `Auto-planned ${plannedUpdates.length} task${plannedUpdates.length === 1 ? '' : 's'}`,
       variant: 'success',
     });
   };
