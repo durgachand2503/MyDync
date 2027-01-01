@@ -1,5 +1,5 @@
 import type { AmbientKind } from '@/features/themes';
-import { syncAndroidAppIconForTheme, updateWebFaviconForTheme } from '@/features/themes';
+import { syncAndroidAppIconForTheme } from '@/features/themes';
 
 export type ThemeWorld =
   | 'sanctuary'
@@ -900,8 +900,8 @@ export function applyThemeWorldToDom(world: ThemeWorld, tod: TimeOfDay = getTime
     metaTheme.setAttribute('content', theme.tokens.statusBar);
   }
 
-  updateWebFaviconForTheme(resolved);
-  syncAndroidAppIconForTheme(resolved);
+  // Keep the app's original favicon & launcher icon intact; only the in-app MyDyncLogo uses theme colors.
+  syncAndroidAppIconForTheme('observatory');
 
   const native = (
     window as unknown as {

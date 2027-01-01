@@ -1,27 +1,80 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { resolveThemeWorld, type ThemeWorld } from './themes';
-import {
-  AtelierClockworkBirdCharacter,
-  BambooPandaCharacter,
-  GardenBeeCharacter,
-  NordicFoxCharacter,
-  ObservatoryOwlCharacter,
-  SanctuaryDeerCharacter,
-  SolsticeTurtleCharacter,
-  WildflowersButterflyCharacter,
-} from './charactersNature';
-import {
-  F1CarCharacter,
-  GoldenPuppyCharacter,
-  MotoBikeCharacter,
-  NocturneSentinelCharacter,
-  SavannaLionCubCharacter,
-  SunnyRoosterCharacter,
-  VanguardHeroCharacter,
-  VelvetCatCharacter,
-} from './charactersAction';
 import { cn } from '@/lib/utils';
+
+// Code-split character packs so only the active theme's SVG artwork downloads on boot
+const LazyNature = lazy(() =>
+  import('./charactersNature').then((m) => ({
+    default: ({
+      world,
+      animate,
+      mood,
+      sleepy,
+    }: {
+      world: ThemeWorld;
+      animate: boolean;
+      mood: CharacterMood;
+      sleepy: boolean;
+    }) => {
+      switch (world) {
+        case 'sanctuary':
+          return <m.SanctuaryDeerCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+        case 'solstice':
+          return <m.SolsticeTurtleCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+        case 'nordic':
+          return <m.NordicFoxCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+        case 'atelier':
+          return <m.AtelierClockworkBirdCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+        case 'flowers':
+          return <m.WildflowersButterflyCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+        case 'garden':
+          return <m.GardenBeeCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+        case 'panda':
+          return <m.BambooPandaCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+        case 'observatory':
+        default:
+          return <m.ObservatoryOwlCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+      }
+    },
+  })),
+);
+
+const LazyAction = lazy(() =>
+  import('./charactersAction').then((m) => ({
+    default: ({
+      world,
+      animate,
+      mood,
+      sleepy,
+    }: {
+      world: ThemeWorld;
+      animate: boolean;
+      mood: CharacterMood;
+      sleepy: boolean;
+    }) => {
+      switch (world) {
+        case 'f1':
+          return <m.F1CarCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+        case 'bikes':
+          return <m.MotoBikeCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+        case 'dogs':
+          return <m.GoldenPuppyCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+        case 'cats':
+          return <m.VelvetCatCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+        case 'animals':
+          return <m.SavannaLionCubCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+        case 'farm':
+          return <m.SunnyRoosterCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+        case 'vanguard':
+          return <m.VanguardHeroCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+        case 'nocturne':
+        default:
+          return <m.NocturneSentinelCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+      }
+    },
+  })),
+);
 
 export type CharacterMood = 'idle' | 'tap' | 'celebrate';
 
@@ -383,46 +436,30 @@ export function HeroCharacter({
   const animate = !staticMode && !prefersReduced && inView && docVisible;
 
   const renderCharacter = () => {
-    switch (key) {
-      case 'sakura':
-        return <SakuraCraneCharacter animate={animate} mood={mood} sleepy={sleepy} />;
-      case 'space':
-        return <AstronautCharacter animate={animate} mood={mood} sleepy={sleepy} />;
-      case 'sanctuary':
-        return <SanctuaryDeerCharacter animate={animate} mood={mood} sleepy={sleepy} />;
-      case 'solstice':
-        return <SolsticeTurtleCharacter animate={animate} mood={mood} sleepy={sleepy} />;
-      case 'nordic':
-        return <NordicFoxCharacter animate={animate} mood={mood} sleepy={sleepy} />;
-      case 'observatory':
-        return <ObservatoryOwlCharacter animate={animate} mood={mood} sleepy={sleepy} />;
-      case 'atelier':
-        return <AtelierClockworkBirdCharacter animate={animate} mood={mood} sleepy={sleepy} />;
-      case 'f1':
-        return <F1CarCharacter animate={animate} mood={mood} sleepy={sleepy} />;
-      case 'bikes':
-        return <MotoBikeCharacter animate={animate} mood={mood} sleepy={sleepy} />;
-      case 'flowers':
-        return <WildflowersButterflyCharacter animate={animate} mood={mood} sleepy={sleepy} />;
-      case 'garden':
-        return <GardenBeeCharacter animate={animate} mood={mood} sleepy={sleepy} />;
-      case 'panda':
-        return <BambooPandaCharacter animate={animate} mood={mood} sleepy={sleepy} />;
-      case 'dogs':
-        return <GoldenPuppyCharacter animate={animate} mood={mood} sleepy={sleepy} />;
-      case 'cats':
-        return <VelvetCatCharacter animate={animate} mood={mood} sleepy={sleepy} />;
-      case 'animals':
-        return <SavannaLionCubCharacter animate={animate} mood={mood} sleepy={sleepy} />;
-      case 'farm':
-        return <SunnyRoosterCharacter animate={animate} mood={mood} sleepy={sleepy} />;
-      case 'vanguard':
-        return <VanguardHeroCharacter animate={animate} mood={mood} sleepy={sleepy} />;
-      case 'nocturne':
-        return <NocturneSentinelCharacter animate={animate} mood={mood} sleepy={sleepy} />;
-      default:
-        return <ObservatoryOwlCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+    if (key === 'sakura') {
+      return <SakuraCraneCharacter animate={animate} mood={mood} sleepy={sleepy} />;
     }
+    if (key === 'space') {
+      return <AstronautCharacter animate={animate} mood={mood} sleepy={sleepy} />;
+    }
+    const isAction =
+      key === 'f1' ||
+      key === 'bikes' ||
+      key === 'dogs' ||
+      key === 'cats' ||
+      key === 'animals' ||
+      key === 'farm' ||
+      key === 'vanguard' ||
+      key === 'nocturne';
+    return (
+      <Suspense fallback={null}>
+        {isAction ? (
+          <LazyAction world={key} animate={animate} mood={mood} sleepy={sleepy} />
+        ) : (
+          <LazyNature world={key} animate={animate} mood={mood} sleepy={sleepy} />
+        )}
+      </Suspense>
+    );
   };
 
   return (

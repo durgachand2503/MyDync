@@ -58,6 +58,8 @@ import {
   sha256Hex,
   uuid,
 } from '@/lib/utils';
+import { parseBackupJson } from '@/lib/backupParser';
+import { validateBackupTableRows } from '@/lib/validation';
 import { buildFullIcsExport } from '@/features/calendar';
 import type { TransactionCategory, TransactionType, WaterUnit } from '@/types';
 import { Button, Card, Input, Label, Modal, Select } from '@/components/ui/primitives';
@@ -727,14 +729,10 @@ export function SettingsPage() {
     }
     try {
       const text = await file.text();
-      const parsed = JSON.parse(text) as Record<string, unknown[]>;
-      const counts = db.tables
+      const tableNames = db.tables
         .filter((t) => t.name !== 'outbox' && t.name !== 'sync_meta')
-        .map((t) => ({
-          table: t.name,
-          count: Array.isArray(parsed[t.name]) ? parsed[t.name].length : 0,
-        }))
-        .filter((c) => c.count > 0);
+        .map((t) => t.name);
+      const { parsed, counts } = await parseBackupJson(text, tableNames);
       if (counts.length === 0) {
         pushToast({ title: 'No restorable records found in this JSON file.', variant: 'danger' });
         return;
@@ -754,20 +752,22 @@ export function SettingsPage() {
       const { parsed } = pendingImport;
       const syncable = new Set<string>(SYNC_TABLES);
       const now = new Date().toISOString();
+      let totalSkipped = 0;
       for (const table of db.tables) {
         if (table.name === 'outbox' || table.name === 'sync_meta') continue;
         const rows = parsed[table.name];
         if (Array.isArray(rows) && rows.length > 0) {
+          const { valid, skipped } = validateBackupTableRows(table.name, rows);
+          totalSkipped += skipped;
+          if (valid.length === 0) continue;
           // Force ownership to the current signed-in user so imported files cannot inject foreign user_id values.
-          const sanitized = rows
-            .filter((r): r is Record<string, unknown> => Boolean(r && typeof r === 'object' && !Array.isArray(r)))
-            .map((r) =>
-              userId && table.name !== 'profiles' && table.name !== 'achievements'
-                ? { ...r, user_id: userId }
-                : userId && table.name === 'profiles'
-                  ? { ...r, id: userId }
-                  : r,
-            );
+          const sanitized = valid.map((r) =>
+            userId && table.name !== 'profiles' && table.name !== 'achievements'
+              ? { ...r, user_id: userId }
+              : userId && table.name === 'profiles'
+                ? { ...r, id: userId }
+                : r,
+          );
           await table.bulkPut(sanitized as never[]);
           if (syncable.has(table.name) && userId && !isLocalPreview) {
             await db.outbox.bulkAdd(
@@ -787,7 +787,12 @@ export function SettingsPage() {
         void runSyncNow(userId, { fullRepair: true });
       }
       setPendingImport(null);
-      pushToast({ title: 'Backup imported and queued to sync', variant: 'success' });
+      pushToast({
+        title: 'Backup imported and queued to sync',
+        description:
+          totalSkipped > 0 ? `Skipped ${totalSkipped} invalid record(s).` : undefined,
+        variant: 'success',
+      });
     } catch {
       pushToast({ title: 'Import failed — please verify your backup file.', variant: 'danger' });
     }
@@ -848,12 +853,16 @@ export function SettingsPage() {
   }, [normalizedQuery, currency, units, currentWorldMeta.name, effectiveAmbientLabel, waterGoal, studyGoal, categories.length, subjects.length, activeFeeds.length, holidayRegion, notifPerm, pinConfigured, outboxCount, syncStatus]);
 
   const handleConfirmSignOut = async () => {
+    const unsynced = isLocalPreview ? 0 : await db.outbox.count();
     const ok = await confirmAction({
-      title: 'Sign out of MyDync?',
-      description: isLocalPreview
-        ? 'Your Guest Mode data on this device will be cleared when signing out.'
-        : 'Your synced data stays safe in the cloud. Local cache will be cleared on this device.',
-      confirmLabel: 'Sign out',
+      title: unsynced > 0 ? 'Unsynced changes on this device' : 'Sign out of MyDync?',
+      description:
+        unsynced > 0
+          ? `You have ${unsynced} unsynced change${unsynced === 1 ? '' : 's'}. Signing out now will permanently remove them from this device.`
+          : isLocalPreview
+            ? 'Your Guest Mode data on this device will be cleared when signing out.'
+            : 'Your synced data stays safe in the cloud. Local cache will be cleared on this device.',
+      confirmLabel: unsynced > 0 ? 'Sign out anyway' : 'Sign out',
       variant: 'danger',
     });
     if (!ok) return;

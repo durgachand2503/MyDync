@@ -467,32 +467,8 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public void setAppIcon(String iconKey) {
-            if (iconKey == null) return;
-            runOnUiThread(() -> {
-                try {
-                    PackageManager pm = getPackageManager();
-                    String pkg = getPackageName();
-                    String[][] aliases = getLauncherAliases(pkg);
-                    // Migrate removed legacy theme key cleanly to Formula 1
-                    String normalized = "cars".equals(iconKey) ? "f1" : iconKey;
-                    String target = "default";
-                    for (String[] entry : aliases) {
-                        if (entry[0].equals(normalized)) {
-                            target = normalized;
-                            break;
-                        }
-                    }
-                    for (String[] entry : aliases) {
-                        int desired = entry[0].equals(target)
-                            ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                            : PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
-                        ComponentName cn = new ComponentName(pkg, entry[1]);
-                        if (pm.getComponentEnabledSetting(cn) != desired) {
-                            pm.setComponentEnabledSetting(cn, desired, PackageManager.DONT_KILL_APP);
-                        }
-                    }
-                } catch (Throwable ignored) {}
-            });
+            // Keep the original MyDync launcher icon at all times; theme logos live inside the app only.
+            runOnUiThread(() -> ensureLauncherIcon(MainActivity.this));
         }
 
         @JavascriptInterface
@@ -570,59 +546,20 @@ public class MainActivity extends BridgeActivity {
         super.onPause();
     }
 
-    public static String[][] getLauncherAliases(String pkg) {
-        return new String[][]{
-            {"default", pkg + ".MainActivity"},
-            {"sanctuary", pkg + ".IconSanctuary"},
-            {"solstice", pkg + ".IconSolstice"},
-            {"nordic", pkg + ".IconNordic"},
-            {"observatory", pkg + ".IconObservatory"},
-            {"atelier", pkg + ".IconAtelier"},
-            {"sakura", pkg + ".IconSakura"},
-            {"f1", pkg + ".IconF1"},
-            {"bikes", pkg + ".IconBikes"},
-            {"flowers", pkg + ".IconFlowers"},
-            {"garden", pkg + ".IconGarden"},
-            {"panda", pkg + ".IconPanda"},
-            {"dogs", pkg + ".IconDogs"},
-            {"cats", pkg + ".IconCats"},
-            {"animals", pkg + ".IconAnimals"},
-            {"farm", pkg + ".IconFarm"},
-            {"space", pkg + ".IconSpace"},
-            {"vanguard", pkg + ".IconVanguard"},
-            {"nocturne", pkg + ".IconNocturne"},
-        };
-    }
-
     /**
-     * Ensures the app always has an enabled launcher entry after an update.
-     * If a user previously had a removed launcher alias enabled, every remaining
-     * component is DISABLED after upgrade; immediately enable Formula 1 (.IconF1)
-     * so the app never disappears from the launcher.
+     * Always keeps the original .MainActivity launcher entry enabled.
+     * If a user previously had a theme launcher alias enabled before this update,
+     * re-enables .MainActivity immediately so the app never disappears from the launcher.
      */
     public static void ensureLauncherIcon(android.content.Context context) {
         if (context == null) return;
         try {
             PackageManager pm = context.getPackageManager();
             String pkg = context.getPackageName();
-            String[][] aliases = getLauncherAliases(pkg);
-            boolean hasEnabled = false;
-            for (String[] entry : aliases) {
-                ComponentName cn = new ComponentName(pkg, entry[1]);
-                int state = pm.getComponentEnabledSetting(cn);
-                if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
-                    hasEnabled = true;
-                    break;
-                }
-                if ("default".equals(entry[0]) && state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT) {
-                    hasEnabled = true;
-                    break;
-                }
-            }
-            if (!hasEnabled) {
-                ComponentName f1 = new ComponentName(pkg, pkg + ".IconF1");
+            ComponentName main = new ComponentName(pkg, pkg + ".MainActivity");
+            if (pm.getComponentEnabledSetting(main) != PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
                 pm.setComponentEnabledSetting(
-                    f1,
+                    main,
                     PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
                     PackageManager.DONT_KILL_APP
                 );

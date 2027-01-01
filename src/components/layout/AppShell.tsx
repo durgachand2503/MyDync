@@ -17,12 +17,13 @@ import {
   Search,
   LogOut,
   Palette,
+  RefreshCw,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { useAuth } from '@/app/providers/AuthContext';
 import { useUIStore, useTimerStore } from '@/app/store';
-import { runSyncNow } from '@/sync/engine';
+import { getUnsyncedCount, runSyncNow } from '@/sync/engine';
 import { formatTimerSec } from '@/lib/dates';
 import {
   cancelNativeFocusAlarm,
@@ -48,7 +49,7 @@ import { QuickAddModal } from './QuickAddModal';
 import { CommandPalette } from './CommandPalette';
 import { NotificationCenter } from './NotificationCenter';
 import { SleepTimeBanner } from './SleepTimeBanner';
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { ConfirmDialog, confirmAction } from '@/components/ui/ConfirmDialog';
 import { ToastHost } from './ToastHost';
 import { PwaUpdateBanner } from './PwaUpdateBanner';
 import { PwaInstallBanner } from './PwaInstallBanner';
@@ -82,6 +83,7 @@ export function AppShell() {
     setAmbiencePlaying,
     syncStatus,
     lastSyncError,
+    lastSyncedAt,
     pendingOutboxCount,
     openQuickAdd,
     setCommandOpen,
@@ -90,9 +92,11 @@ export function AppShell() {
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [syncOpen, setSyncOpen] = useState(false);
   const [audioOpen, setAudioOpen] = useState(false);
   const [audioTop, setAudioTop] = useState(64);
   const audioRef = useRef<HTMLDivElement | null>(null);
+  const syncRef = useRef<HTMLDivElement | null>(null);
   const currentWorld = THEMES[themeWorld];
   const searchShortcut = getSearchShortcutLabel();
 
@@ -104,16 +108,22 @@ export function AppShell() {
       : currentWorld.ambientDefault;
 
   useEffect(() => {
-    if (!audioOpen) return;
+    if (!audioOpen && !syncOpen) return;
     const hdr = document.getElementById('mydync-header');
     if (hdr) setAudioTop(Math.round(hdr.getBoundingClientRect().bottom + 8));
     const onOutside = (e: MouseEvent) => {
-      if (audioRef.current && !audioRef.current.contains(e.target as Node)) {
+      if (audioOpen && audioRef.current && !audioRef.current.contains(e.target as Node)) {
         setAudioOpen(false);
+      }
+      if (syncOpen && syncRef.current && !syncRef.current.contains(e.target as Node)) {
+        setSyncOpen(false);
       }
     };
     const onEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setAudioOpen(false);
+      if (e.key === 'Escape') {
+        setAudioOpen(false);
+        setSyncOpen(false);
+      }
     };
     document.addEventListener('mousedown', onOutside);
     document.addEventListener('keydown', onEsc);
@@ -121,7 +131,7 @@ export function AppShell() {
       document.removeEventListener('mousedown', onOutside);
       document.removeEventListener('keydown', onEsc);
     };
-  }, [audioOpen]);
+  }, [audioOpen, syncOpen]);
 
   // Seamlessly switch ambient soundscape or volume while audio is playing,
   // and unlock Web Audio automatically on the first user gesture (browser autoplay policy).
@@ -442,61 +452,143 @@ export function AppShell() {
               <Plus className="h-4.5 w-4.5" />
             </motion.button>
 
-            <button
-              type="button"
-              onClick={() => {
-                if (syncStatus === 'error' && lastSyncError) {
-                  pushToast({
-                    title: 'Not synced — retrying',
-                    description: lastSyncError,
-                    variant: 'danger',
-                    durationMs: 6000,
-                  });
-                }
-                void runSyncNow(userId);
-              }}
-              title={
-                isLocalPreview
-                  ? 'Local offline preview'
-                  : syncStatus === 'error'
-                    ? `Not synced: ${lastSyncError ?? 'tap to retry'}`
+            <div ref={syncRef} className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setSyncOpen((o) => !o);
+                  setAudioOpen(false);
+                }}
+                aria-expanded={syncOpen}
+                aria-label={
+                  syncStatus === 'error'
+                    ? 'Not synced — open sync status'
                     : syncStatus === 'offline'
-                      ? 'Offline — changes queued safely on this device'
+                      ? 'Offline — open sync status'
                       : syncStatus === 'syncing'
-                        ? 'Syncing…'
-                        : 'Synced — click to refresh'
-              }
-              aria-label={syncStatus === 'error' ? 'Not synced — tap to retry' : 'Sync status'}
-              className={cn(
-                'flex h-8 sm:h-9 items-center justify-center gap-1.5 rounded-full border transition-colors cursor-pointer',
-                syncStatus === 'error'
-                  ? 'border-[var(--danger)]/60 bg-[var(--danger-soft)] px-2.5 text-[11px] font-semibold text-[var(--danger)]'
-                  : 'w-8 sm:w-9 border-[var(--border)] bg-[var(--surface-alt)]/55 hover:border-[var(--border-strong)]',
-              )}
-            >
-              <span className="relative flex h-2.5 w-2.5 shrink-0">
-                {syncStatus === 'idle' && !isLocalPreview && pendingOutboxCount === 0 && (
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                        ? 'Syncing — open sync status'
+                        : 'Synced — open sync status'
+                }
+                className={cn(
+                  'flex h-8 sm:h-9 items-center justify-center gap-1.5 rounded-full border transition-colors cursor-pointer',
+                  syncStatus === 'error'
+                    ? 'border-[var(--danger)]/60 bg-[var(--danger-soft)] px-2.5 text-[11px] font-semibold text-[var(--danger)]'
+                    : syncStatus === 'offline'
+                      ? 'border-[var(--accent-finance)]/50 bg-[var(--surface-alt)]/75 px-2.5 text-[11px] font-semibold text-[var(--text)]'
+                      : 'w-8 sm:w-9 border-[var(--border)] bg-[var(--surface-alt)]/55 hover:border-[var(--border-strong)]',
                 )}
-                <span
-                  className={cn(
-                    'relative inline-flex rounded-full h-2.5 w-2.5',
-                    syncStatus === 'offline'
-                      ? 'bg-[var(--accent-finance)]'
-                      : syncStatus === 'error'
-                        ? 'bg-[var(--danger)]'
-                        : syncStatus === 'syncing'
-                          ? 'bg-[var(--accent-wellness)] animate-pulse'
-                          : isLocalPreview
-                            ? 'bg-[var(--text-muted)]/60'
-                            : 'bg-[var(--accent-habits)]',
+              >
+                <span className="relative flex h-2.5 w-2.5 shrink-0">
+                  {syncStatus === 'idle' && !isLocalPreview && pendingOutboxCount === 0 && (
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                   )}
-                />
-              </span>
-              {syncStatus === 'error' && (
-                <span className="whitespace-nowrap">Not synced</span>
+                  <span
+                    className={cn(
+                      'relative inline-flex rounded-full h-2.5 w-2.5',
+                      syncStatus === 'offline'
+                        ? 'bg-[var(--accent-finance)]'
+                        : syncStatus === 'error'
+                          ? 'bg-[var(--danger)]'
+                          : syncStatus === 'syncing'
+                            ? 'bg-[var(--accent-wellness)] animate-pulse'
+                            : isLocalPreview
+                              ? 'bg-[var(--text-muted)]/60'
+                              : 'bg-[var(--accent-habits)]',
+                    )}
+                  />
+                </span>
+                {syncStatus === 'error' && (
+                  <span className="whitespace-nowrap">Not synced</span>
+                )}
+                {syncStatus === 'offline' && (
+                  <span className="hidden sm:inline whitespace-nowrap">Offline</span>
+                )}
+              </button>
+
+              {syncOpen && (
+                <div
+                  style={{ top: typeof window !== 'undefined' && window.innerWidth < 640 ? `${audioTop}px` : undefined }}
+                  className="fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto sm:top-[calc(100%+12px)] sm:w-72 rounded-[20px] border border-[var(--border-strong)] bg-[var(--glass-strong)] backdrop-blur-2xl shadow-[var(--shadow-popover)] p-4 z-50 space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                        Sync Status
+                      </p>
+                      <p className="text-sm font-bold text-[var(--text)]">
+                        {isLocalPreview
+                          ? 'Local device only'
+                          : syncStatus === 'error'
+                            ? 'Not synced'
+                            : syncStatus === 'offline'
+                              ? 'Offline'
+                              : syncStatus === 'syncing'
+                                ? 'Syncing…'
+                                : pendingOutboxCount > 0
+                                  ? 'Syncing queue'
+                                  : 'Synced'}
+                      </p>
+                    </div>
+                    <span
+                      className={cn(
+                        'h-2.5 w-2.5 rounded-full shrink-0',
+                        syncStatus === 'error'
+                          ? 'bg-[var(--danger)]'
+                          : syncStatus === 'offline'
+                            ? 'bg-[var(--accent-finance)]'
+                            : syncStatus === 'syncing'
+                              ? 'bg-[var(--accent-wellness)] animate-pulse'
+                              : isLocalPreview
+                                ? 'bg-[var(--text-muted)]'
+                                : 'bg-[var(--accent-habits)]',
+                      )}
+                    />
+                  </div>
+
+                  <div className="text-xs text-[var(--text-muted)] space-y-1">
+                    {isLocalPreview ? (
+                      <p>Guest Mode saves everything locally on this device.</p>
+                    ) : (
+                      <>
+                        <p>
+                          Pending changes:{' '}
+                          <strong className="text-[var(--text)] font-num">{pendingOutboxCount}</strong>
+                        </p>
+                        {lastSyncedAt && (
+                          <p>
+                            Last synced:{' '}
+                            <strong className="text-[var(--text)] font-num">
+                              {new Date(lastSyncedAt).toLocaleTimeString([], {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </strong>
+                          </p>
+                        )}
+                        {syncStatus === 'offline' && (
+                          <p>Changes stay queued safely and retry when you reconnect.</p>
+                        )}
+                        {syncStatus === 'error' && lastSyncError && (
+                          <p className="text-[var(--danger)] break-words">{lastSyncError}</p>
+                        )}
+                      </>
+                    )}
+                  </div>
+
+                  {!isLocalPreview && (
+                    <button
+                      type="button"
+                      disabled={syncStatus === 'syncing'}
+                      onClick={() => void runSyncNow(userId)}
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[var(--primary)] px-3.5 py-2 text-xs font-semibold text-[var(--primary-foreground)] hover:brightness-105 disabled:opacity-60 transition-all cursor-pointer"
+                    >
+                      <RefreshCw className={cn('h-3.5 w-3.5', syncStatus === 'syncing' && 'animate-spin')} />
+                      {syncStatus === 'syncing' ? 'Syncing…' : 'Retry sync'}
+                    </button>
+                  )}
+                </div>
               )}
-            </button>
+            </div>
 
             <NotificationCenter />
 
@@ -691,7 +783,23 @@ export function AppShell() {
                     type="button"
                     onClick={() => {
                       setMenuOpen(false);
-                      void signOut().then(() => navigate('/login'));
+                      void (async () => {
+                        const unsynced = isLocalPreview ? 0 : await getUnsyncedCount();
+                        const ok = await confirmAction({
+                          title: unsynced > 0 ? 'Unsynced changes on this device' : 'Sign out of MyDync?',
+                          description:
+                            unsynced > 0
+                              ? `You have ${unsynced} unsynced change${unsynced === 1 ? '' : 's'}. Signing out now will permanently remove them from this device.`
+                              : isLocalPreview
+                                ? 'Your Guest Mode data on this device will be cleared when signing out.'
+                                : 'Your synced data stays safe in the cloud. Local cache will be cleared on this device.',
+                          confirmLabel: unsynced > 0 ? 'Sign out anyway' : 'Sign out',
+                          variant: 'danger',
+                        });
+                        if (!ok) return;
+                        await signOut();
+                        navigate('/login');
+                      })();
                     }}
                     className="w-full flex items-center gap-2.5 rounded-[12px] px-3 py-2 text-sm text-[var(--danger)] hover:bg-[var(--danger-soft)] mt-1 cursor-pointer"
                   >

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { motion } from 'framer-motion';
@@ -61,6 +61,7 @@ import {
 import { dayOfWeekFromDateStr, shiftDateStr, todayLocal } from '@/lib/dates';
 import { uuid } from '@/lib/utils';
 import type { Habit, HabitLog, HabitRoutine, HabitScheduleType, HabitType } from '@/types';
+import { useSubmitGuard } from '@/hooks/useSubmitGuard';
 import { Button, Card, Chip, Input, Label, Modal, Select, Textarea } from '@/components/ui/primitives';
 import { confirmAction } from '@/components/ui/ConfirmDialog';
 import { EmptyState, StreakBadge } from '@/features/home';
@@ -609,107 +610,119 @@ export function HabitsPage() {
     });
   };
 
+  const habitGuard = useSubmitGuard();
+  const busyHabitLogsRef = useRef(new Set<string>());
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userId || !name.trim()) return;
-    const payloadDays = scheduleType === 'weekdays' ? scheduleDays : [0, 1, 2, 3, 4, 5, 6];
-    const reminders = reminderTime ? [reminderTime] : [];
+    await habitGuard.run(async () => {
+      const payloadDays = scheduleType === 'weekdays' ? scheduleDays : [0, 1, 2, 3, 4, 5, 6];
+      const reminders = reminderTime ? [reminderTime] : [];
 
-    if (editingHabit) {
-      await putAndQueue('habits', {
-        ...editingHabit,
-        name: name.trim(),
-        type,
-        icon: type === 'quit' ? 'shield' : 'check-circle',
-        color,
-        routine,
-        schedule_type: scheduleType,
-        schedule_days: payloadDays,
-        times_per_week: scheduleType === 'times_per_week' ? Math.max(1, Math.min(7, Number(timesPerWeek) || 3)) : null,
-        interval_days: scheduleType === 'interval' ? Math.max(1, Number(intervalDays) || 2) : null,
-        target_count: Math.max(1, Number(targetCount) || 1),
-        unit: unit.trim(),
-        reminder_times: reminders,
-        calendar_reminder: calendarReminder,
-        notes: notes.trim(),
-      });
-      pushToast({ title: 'Habit updated', variant: 'success' });
-    } else {
-      const now = new Date().toISOString();
-      await putAndQueue('habits', {
-        id: uuid(),
-        user_id: userId,
-        name: name.trim(),
-        type,
-        icon: type === 'quit' ? 'shield' : 'check-circle',
-        color,
-        routine,
-        sort_order: habits.length,
-        schedule_type: scheduleType,
-        schedule_days: payloadDays,
-        times_per_week: scheduleType === 'times_per_week' ? Math.max(1, Math.min(7, Number(timesPerWeek) || 3)) : null,
-        interval_days: scheduleType === 'interval' ? Math.max(1, Number(intervalDays) || 2) : null,
-        target_count: Math.max(1, Number(targetCount) || 1),
-        unit: unit.trim(),
-        reminder_times: reminders,
-        calendar_reminder: calendarReminder,
-        notes: notes.trim(),
-        start_date: today,
-        archived_at: null,
-        current_streak: 0,
-        longest_streak: 0,
-        created_at: now,
-        updated_at: now,
-        deleted_at: null,
-      });
-      await unlockAchievementIfNew(userId, 'first_habit');
-      pushToast({ title: 'Habit created', variant: 'success' });
-    }
+      if (editingHabit) {
+        await putAndQueue('habits', {
+          ...editingHabit,
+          name: name.trim(),
+          type,
+          icon: type === 'quit' ? 'shield' : 'check-circle',
+          color,
+          routine,
+          schedule_type: scheduleType,
+          schedule_days: payloadDays,
+          times_per_week: scheduleType === 'times_per_week' ? Math.max(1, Math.min(7, Number(timesPerWeek) || 3)) : null,
+          interval_days: scheduleType === 'interval' ? Math.max(1, Number(intervalDays) || 2) : null,
+          target_count: Math.max(1, Number(targetCount) || 1),
+          unit: unit.trim(),
+          reminder_times: reminders,
+          calendar_reminder: calendarReminder,
+          notes: notes.trim(),
+        });
+        pushToast({ title: 'Habit updated', variant: 'success' });
+      } else {
+        const now = new Date().toISOString();
+        await putAndQueue('habits', {
+          id: uuid(),
+          user_id: userId,
+          name: name.trim(),
+          type,
+          icon: type === 'quit' ? 'shield' : 'check-circle',
+          color,
+          routine,
+          sort_order: habits.length,
+          schedule_type: scheduleType,
+          schedule_days: payloadDays,
+          times_per_week: scheduleType === 'times_per_week' ? Math.max(1, Math.min(7, Number(timesPerWeek) || 3)) : null,
+          interval_days: scheduleType === 'interval' ? Math.max(1, Number(intervalDays) || 2) : null,
+          target_count: Math.max(1, Number(targetCount) || 1),
+          unit: unit.trim(),
+          reminder_times: reminders,
+          calendar_reminder: calendarReminder,
+          notes: notes.trim(),
+          start_date: today,
+          archived_at: null,
+          current_streak: 0,
+          longest_streak: 0,
+          created_at: now,
+          updated_at: now,
+          deleted_at: null,
+        });
+        void unlockAchievementIfNew(userId, 'first_habit');
+        pushToast({ title: 'Habit created', variant: 'success' });
+      }
 
-    setEditingHabit(null);
-    setModalOpen(false);
+      setEditingHabit(null);
+      setModalOpen(false);
+    });
   };
 
   const handleToggleDate = async (habit: Habit, dateStr: string) => {
     if (!userId) return;
-    const existing = habitLogs.find((l) => l.habit_id === habit.id && l.log_date === dateStr);
+    const lockKey = `${habit.id}:${dateStr}`;
+    if (busyHabitLogsRef.current.has(lockKey)) return;
+    busyHabitLogsRef.current.add(lockKey);
+    try {
+      const existing = habitLogs.find((l) => l.habit_id === habit.id && l.log_date === dateStr);
 
-    if (habit.type === 'quit') {
-      const slipped = existing?.status === 'slipped';
-      if (slipped) {
+      if (habit.type === 'quit') {
+        const slipped = existing?.status === 'slipped';
+        if (slipped) {
+          await upsertHabitLog({
+            userId,
+            habit,
+            logDate: dateStr,
+            count: 1,
+            status: 'done',
+          });
+          pushToast({ title: `Marked clean for ${dateStr}` });
+        } else {
+          // Ask confirmation so a mis-click never wipes a long quit streak!
+          setSlipTarget({ habit, date: dateStr });
+        }
+        return;
+      }
+
+      if (habit.target_count > 1 && dateStr === today) {
+        const nextCount = (existing?.count ?? 0) >= habit.target_count ? 0 : (existing?.count ?? 0) + 1;
         await upsertHabitLog({
           userId,
           habit,
           logDate: dateStr,
-          count: 1,
-          status: 'done',
+          count: nextCount,
+          status: nextCount >= habit.target_count ? 'done' : 'skipped',
         });
-        pushToast({ title: `Marked clean for ${dateStr}` });
       } else {
-        // Ask confirmation so a mis-click never wipes a long quit streak!
-        setSlipTarget({ habit, date: dateStr });
+        const done = existing?.status === 'done' || (existing?.count ?? 0) >= habit.target_count;
+        await upsertHabitLog({
+          userId,
+          habit,
+          logDate: dateStr,
+          count: done ? 0 : habit.target_count,
+          status: done ? 'skipped' : 'done',
+        });
       }
-      return;
-    }
-
-    if (habit.target_count > 1 && dateStr === today) {
-      const nextCount = (existing?.count ?? 0) >= habit.target_count ? 0 : (existing?.count ?? 0) + 1;
-      await upsertHabitLog({
-        userId,
-        habit,
-        logDate: dateStr,
-        count: nextCount,
-        status: nextCount >= habit.target_count ? 'done' : 'skipped',
-      });
-    } else {
-      const done = existing?.status === 'done' || (existing?.count ?? 0) >= habit.target_count;
-      await upsertHabitLog({
-        userId,
-        habit,
-        logDate: dateStr,
-        count: done ? 0 : habit.target_count,
-        status: done ? 'skipped' : 'done',
-      });
+    } finally {
+      busyHabitLogsRef.current.delete(lockKey);
     }
   };
 
@@ -1281,8 +1294,8 @@ export function HabitsPage() {
 
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setModalOpen(false)}>Cancel</Button>
-            <Button type="submit" style={{ backgroundColor: color }}>
-              {editingHabit ? 'Save changes' : 'Create habit'}
+            <Button type="submit" disabled={habitGuard.saving} style={{ backgroundColor: color }}>
+              {habitGuard.saving ? 'Saving...' : editingHabit ? 'Save changes' : 'Create habit'}
             </Button>
           </div>
         </form>

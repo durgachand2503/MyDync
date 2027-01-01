@@ -84,6 +84,7 @@ import {
 import { ambientAudio, type AmbientKind } from '@/features/themes';
 import { downloadTextFile, uuid } from '@/lib/utils';
 import type { Task, TaskPriority, TaskStatus } from '@/types';
+import { useSubmitGuard } from '@/hooks/useSubmitGuard';
 import {
   Button,
   Card,
@@ -462,26 +463,32 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
     });
   }, [tasks, view, today, search, subjectFilter]);
 
+  const addTaskGuard = useSubmitGuard();
+  const editTaskGuard = useSubmitGuard();
+  const busyTaskIdsRef = useRef(new Set<string>());
+
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userId || !inlineTitle.trim()) return;
-    const parsed = parseNaturalTask(inlineTitle);
-    const chosenDate = dueDate || (dueTime ? today : '');
-    const finalDue =
-      parsed.dueAt ??
-      (chosenDate
-        ? new Date(`${chosenDate}T${dueTime || '18:00'}:00`).toISOString()
-        : null);
-    await createTask(userId, {
-      title: parsed.title,
-      priority: parsed.priority ?? priority,
-      status: view === 'inbox' && !finalDue ? 'inbox' : 'todo',
-      due_at: finalDue,
-      subject_id: subjectId || null,
+    await addTaskGuard.run(async () => {
+      const parsed = parseNaturalTask(inlineTitle);
+      const chosenDate = dueDate || (dueTime ? today : '');
+      const finalDue =
+        parsed.dueAt ??
+        (chosenDate
+          ? new Date(`${chosenDate}T${dueTime || '18:00'}:00`).toISOString()
+          : null);
+      await createTask(userId, {
+        title: parsed.title,
+        priority: parsed.priority ?? priority,
+        status: view === 'inbox' && !finalDue ? 'inbox' : 'todo',
+        due_at: finalDue,
+        subject_id: subjectId || null,
+      });
+      setInlineTitle('');
+      setDueDate('');
+      setDueTime('');
     });
-    setInlineTitle('');
-    setDueDate('');
-    setDueTime('');
   };
 
   const openEditTask = (task: Task) => {
@@ -510,21 +517,23 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingTask || !editTitle.trim()) return;
-    const dueAt = editDueDate
-      ? new Date(`${editDueDate}T${editDueTime || '18:00'}:00`).toISOString()
-      : null;
-    await putAndQueue('tasks', {
-      ...editingTask,
-      title: editTitle.trim(),
-      notes: serializeTaskNotes(editNoteText, editSubtasks, editRecurrence),
-      priority: editPriority,
-      status: editStatus,
-      completed_at: editStatus === 'done' ? editingTask.completed_at ?? new Date().toISOString() : null,
-      due_at: dueAt,
-      subject_id: editSubjectId || null,
+    await editTaskGuard.run(async () => {
+      const dueAt = editDueDate
+        ? new Date(`${editDueDate}T${editDueTime || '18:00'}:00`).toISOString()
+        : null;
+      await putAndQueue('tasks', {
+        ...editingTask,
+        title: editTitle.trim(),
+        notes: serializeTaskNotes(editNoteText, editSubtasks, editRecurrence),
+        priority: editPriority,
+        status: editStatus,
+        completed_at: editStatus === 'done' ? editingTask.completed_at ?? new Date().toISOString() : null,
+        due_at: dueAt,
+        subject_id: editSubjectId || null,
+      });
+      setEditingTask(null);
+      pushToast({ title: 'Task updated', variant: 'success' });
     });
-    setEditingTask(null);
-    pushToast({ title: 'Task updated', variant: 'success' });
   };
 
   const handleAddSubtask = () => {
@@ -556,28 +565,33 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
   };
 
   const handleToggleWithRecurrence = async (task: Task) => {
-    if (!userId) return;
-    const wasOpen = task.status !== 'done';
-    await toggleTaskComplete(userId, task);
-    if (wasOpen) {
-      const parsed = parseTaskNotes(task.notes);
-      if (parsed.recurrence !== 'none') {
-        const nextDue = getNextRecurrenceIso(task.due_at, parsed.recurrence);
-        const resetSubs = parsed.subtasks.map((s) => ({ ...s, done: false }));
-        await createTask(userId, {
-          title: task.title,
-          priority: task.priority,
-          status: 'todo',
-          due_at: nextDue,
-          subject_id: task.subject_id,
-          notes: serializeTaskNotes(parsed.text, resetSubs, parsed.recurrence),
-        });
-        pushToast({
-          title: `Next ${parsed.recurrence} task scheduled`,
-          description: task.title,
-          variant: 'success',
-        });
+    if (!userId || busyTaskIdsRef.current.has(task.id)) return;
+    busyTaskIdsRef.current.add(task.id);
+    try {
+      const wasOpen = task.status !== 'done';
+      await toggleTaskComplete(userId, task);
+      if (wasOpen) {
+        const parsed = parseTaskNotes(task.notes);
+        if (parsed.recurrence !== 'none') {
+          const nextDue = getNextRecurrenceIso(task.due_at, parsed.recurrence);
+          const resetSubs = parsed.subtasks.map((s) => ({ ...s, done: false }));
+          await createTask(userId, {
+            title: task.title,
+            priority: task.priority,
+            status: 'todo',
+            due_at: nextDue,
+            subject_id: task.subject_id,
+            notes: serializeTaskNotes(parsed.text, resetSubs, parsed.recurrence),
+          });
+          pushToast({
+            title: `Next ${parsed.recurrence} task scheduled`,
+            description: task.title,
+            variant: 'success',
+          });
+        }
       }
+    } finally {
+      busyTaskIdsRef.current.delete(task.id);
     }
   };
 
@@ -735,8 +749,8 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
               ))}
               <option value="__new__">+ New tag</option>
             </Select>
-            <Button type="submit" className="col-span-2 sm:col-span-1 w-full sm:w-auto h-10 justify-center">
-              <Plus className="h-4 w-4" /> Add
+            <Button type="submit" disabled={addTaskGuard.saving} className="col-span-2 sm:col-span-1 w-full sm:w-auto h-10 justify-center">
+              <Plus className="h-4 w-4" /> {addTaskGuard.saving ? 'Adding...' : 'Add'}
             </Button>
           </div>
         </form>
@@ -974,7 +988,9 @@ function TasksTab({ onOpenFocus }: { onOpenFocus: () => void }) {
 
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setEditingTask(null)}>Cancel</Button>
-            <Button type="submit">Save task</Button>
+            <Button type="submit" disabled={editTaskGuard.saving}>
+              {editTaskGuard.saving ? 'Saving...' : 'Save task'}
+            </Button>
           </div>
         </form>
       </Modal>

@@ -134,7 +134,7 @@ export function ThemesSettingsTab({
               Featured Animated Showcase
             </h2>
             <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              All 18 themes feature animated characters, layered scenes, dynamic logos, and Android launcher icons. Tap any character to react live.
+              All 18 themes feature animated characters, layered scenes, and matching in-app logos. Tap any character to react live.
             </p>
           </div>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-alt)] px-3 py-1 text-[11px] font-semibold">
@@ -303,7 +303,7 @@ export function ThemesSettingsTab({
 
         {/* Mini Home Screen preview cards — active theme pinned first, NO truncated names */}
         <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-          {visibleThemes.map((w) => {
+          {visibleThemes.map((w, idx) => {
             const isActive = themeWorld === w.id;
             const isPreviewing = previewWorld === w.id;
             return (
@@ -324,7 +324,11 @@ export function ThemesSettingsTab({
                 )}
               >
                 <div className="relative w-full">
-                  <MiniHomePreview theme={w} animateCharacter={isActive || isPreviewing} />
+                  <MiniHomePreview
+                    theme={w}
+                    eager={idx < 6}
+                    animateCharacter={isActive || isPreviewing}
+                  />
                   <span
                     className={cn(
                       'absolute top-2 right-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold backdrop-blur-md border shadow-xs z-20',

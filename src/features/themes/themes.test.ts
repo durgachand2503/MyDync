@@ -8,6 +8,7 @@ import {
   readThemeWorldFromPrefs,
   resolveAmbientKind,
   resolveThemeWorld,
+  updateWebFaviconForTheme,
 } from '@/features/themes';
 
 describe('Theme catalog (18 themes)', () => {
@@ -42,11 +43,21 @@ describe('Theme catalog (18 themes)', () => {
     }
   });
 
-  it('builds a valid SVG app icon for all 18 themes', () => {
+  it('builds a valid SVG in-app logo for all 18 themes', () => {
     for (const theme of THEME_LIST) {
       const svg = buildThemeIconSvg(theme.id);
       expect(svg).toContain('<svg');
       expect(svg).toContain('</svg>');
     }
+  });
+
+  it('keeps the original app favicon instead of replacing it with a theme icon', () => {
+    const link = document.createElement('link');
+    link.rel = 'icon';
+    link.href = 'data:image/svg+xml,<svg/>';
+    document.head.appendChild(link);
+    updateWebFaviconForTheme('f1');
+    expect(link.getAttribute('href')).toBe('/icons/favicon.svg');
+    link.remove();
   });
 });

@@ -101,7 +101,21 @@ export function PrivacyPage() {
           </section>
 
           <section className="space-y-1.5">
-            <h2 className="text-base font-semibold text-[var(--text)]">9. Contact &amp; data requests</h2>
+            <h2 className="text-base font-semibold text-[var(--text)]">9. Crash reporting &amp; diagnostics</h2>
+            <p>
+              When crash reporting (Sentry) is enabled for a build, unexpected app errors are sent
+              anonymously to help diagnose and fix crashes quickly. Before anything leaves your
+              device, we automatically scrub and strip all private fields — including{' '}
+              <strong>
+                diary entries, financial amounts and merchants, SMS text, email addresses,
+                authentication tokens, cookies, and PIN data
+              </strong>
+              . No advertising profiles or session recordings are collected.
+            </p>
+          </section>
+
+          <section className="space-y-1.5">
+            <h2 className="text-base font-semibold text-[var(--text)]">10. Contact &amp; data requests</h2>
             <p>
               For privacy inquiries, data access, or deletion assistance, reach out via{' '}
               <a

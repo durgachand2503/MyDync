@@ -114,6 +114,32 @@ export async function restoreSoftDeleted<T extends SyncMetadata>(
 // XP & Achievements helpers (Spec Section 11)
 // ---------------------------------------------------------------------------
 
+let backgroundQueue: Promise<void> = Promise.resolve();
+
+/**
+ * Runs secondary work (XP events, profile level updates, streak recalculation,
+ * achievement scans) strictly in the background after the primary Dexie save
+ * has already committed and returned to the UI.
+ * Jobs execute sequentially so rapid taps never race XP totals or streaks.
+ */
+function runInBackground(job: () => Promise<void>) {
+  backgroundQueue = backgroundQueue
+    .then(async () => {
+      try {
+        await job();
+      } catch (err) {
+        if (import.meta.env.DEV) {
+          console.warn('Background save follow-up failed:', err);
+        }
+      }
+    });
+}
+
+/** Awaits any queued background XP/streak/achievement jobs (useful in unit tests). */
+export function flushBackgroundJobs(): Promise<void> {
+  return backgroundQueue;
+}
+
 export async function awardXp(userId: string, source: string, points: number, refId?: string) {
   if (points <= 0) return;
   const now = new Date().toISOString();
@@ -136,7 +162,11 @@ export async function awardXp(userId: string, source: string, points: number, re
     const updated: Profile = { ...profile, xp: newXp, level, updated_at: now };
     await db.profiles.put(updated);
     if (isSupabaseConfigured && supabase && !userId.startsWith('local-')) {
-      void supabase.from('profiles').update({ xp: newXp, level }).eq('id', userId);
+      try {
+        void supabase.from('profiles').update({ xp: newXp, level }).eq('id', userId);
+      } catch {
+        // Offline / network errors are handled by pull/reconcile
+      }
     }
   }
 }
@@ -194,25 +224,28 @@ export async function upsertHabitLog(params: {
 
   await putAndQueue('habit_logs', row);
 
-  // Recalculate cached streak values on habit
-  const allLogs = await db.habit_logs.where('habit_id').equals(habit.id).toArray();
-  const { current, longest } = calculateHabitStreak(habit, allLogs, todayLocal());
-  if (current !== habit.current_streak || longest !== habit.longest_streak) {
-    await putAndQueue('habits', {
-      ...habit,
-      current_streak: current,
-      longest_streak: Math.max(habit.longest_streak, longest),
-    });
-  }
+  // Run streak recalculation, XP & achievement badges in the background so tap feels instant.
+  const wasDone = existing?.status === 'done';
+  runInBackground(async () => {
+    const freshHabit = (await db.habits.get(habit.id)) ?? habit;
+    const allLogs = await db.habit_logs.where('habit_id').equals(habit.id).toArray();
+    const { current, longest } = calculateHabitStreak(freshHabit, allLogs, todayLocal());
+    if (current !== freshHabit.current_streak || longest !== freshHabit.longest_streak) {
+      await putAndQueue('habits', {
+        ...freshHabit,
+        current_streak: current,
+        longest_streak: Math.max(freshHabit.longest_streak, longest),
+      });
+    }
 
-  // Award XP & check streak badges on completion
-  if (status === 'done' && existing?.status !== 'done') {
-    await awardXp(userId, 'habit_done', 10, habit.id);
-    if (current >= 7) await unlockAchievementIfNew(userId, 'streak_7');
-    if (current >= 30) await unlockAchievementIfNew(userId, 'streak_30');
-    if (current >= 100) await unlockAchievementIfNew(userId, 'streak_100');
-    if (current >= 365) await unlockAchievementIfNew(userId, 'streak_365');
-  }
+    if (status === 'done' && !wasDone) {
+      await awardXp(userId, 'habit_done', 10, habit.id);
+      if (current >= 7) await unlockAchievementIfNew(userId, 'streak_7');
+      if (current >= 30) await unlockAchievementIfNew(userId, 'streak_30');
+      if (current >= 100) await unlockAchievementIfNew(userId, 'streak_100');
+      if (current >= 365) await unlockAchievementIfNew(userId, 'streak_365');
+    }
+  });
 
   return row;
 }
@@ -224,7 +257,7 @@ export async function createTask(
   const now = new Date().toISOString();
   const count = await db.tasks.where('user_id').equals(userId).count();
   return putAndQueue('tasks', {
-    id: uuid(),
+    id: input.id ?? uuid(),
     user_id: userId,
     title: input.title.trim(),
     notes: input.notes ?? '',
@@ -251,7 +284,8 @@ export async function toggleTaskComplete(userId: string, task: Task): Promise<Ta
   };
   await putAndQueue('tasks', updated);
   if (completing && !task.completed_at) {
-    await awardXp(userId, 'task_done', task.priority === 'high' ? 8 : 5, task.id);
+    const pts = task.priority === 'high' ? 8 : 5;
+    runInBackground(() => awardXp(userId, 'task_done', pts, task.id));
   }
   return updated;
 }
@@ -269,17 +303,19 @@ export async function logFocusSession(
     updated_at: now,
     deleted_at: null,
   });
-  const mins = Math.min(60, Math.round(input.duration_sec / 60));
-  if (mins > 0) await awardXp(userId, 'focus', mins, row.id);
+  runInBackground(async () => {
+    const mins = Math.min(60, Math.round(input.duration_sec / 60));
+    if (mins > 0) await awardXp(userId, 'focus', mins, row.id);
 
-  const totalSec = (await db.focus_sessions.where('user_id').equals(userId).toArray())
-    .filter((s) => !s.deleted_at)
-    .reduce((a, b) => a + b.duration_sec, 0);
-  const totalHours = totalSec / 3600;
-  if (totalHours >= 10) await unlockAchievementIfNew(userId, 'study_10');
-  if (totalHours >= 50) await unlockAchievementIfNew(userId, 'study_50');
-  if (totalHours >= 100) await unlockAchievementIfNew(userId, 'study_100');
-  if (totalHours >= 500) await unlockAchievementIfNew(userId, 'study_500');
+    const totalSec = (await db.focus_sessions.where('user_id').equals(userId).toArray())
+      .filter((s) => !s.deleted_at)
+      .reduce((a, b) => a + b.duration_sec, 0);
+    const totalHours = totalSec / 3600;
+    if (totalHours >= 10) await unlockAchievementIfNew(userId, 'study_10');
+    if (totalHours >= 50) await unlockAchievementIfNew(userId, 'study_50');
+    if (totalHours >= 100) await unlockAchievementIfNew(userId, 'study_100');
+    if (totalHours >= 500) await unlockAchievementIfNew(userId, 'study_500');
+  });
 
   return row;
 }
@@ -314,7 +350,7 @@ export async function logSleep(
     updated_at: now,
     deleted_at: null,
   });
-  await awardXp(userId, 'sleep_logged', 5, row.id);
+  runInBackground(() => awardXp(userId, 'sleep_logged', 5, row.id));
   return row;
 }
 
@@ -331,7 +367,7 @@ export async function logMood(
     updated_at: now,
     deleted_at: null,
   });
-  await awardXp(userId, 'mood_checkin', 3, row.id);
+  runInBackground(() => awardXp(userId, 'mood_checkin', 3, row.id));
   return row;
 }
 
@@ -362,24 +398,27 @@ export async function upsertDiaryEntry(
 
   await putAndQueue('diary_entries', row);
   if (!existing && row.body_text.trim().length > 0) {
-    await awardXp(userId, 'diary_entry', 8, row.id);
-    const total = (await db.diary_entries.where('user_id').equals(userId).toArray()).filter(
-      (d) => !d.deleted_at && d.body_text.trim().length > 0,
-    ).length;
-    if (total >= 30) await unlockAchievementIfNew(userId, 'diary_30');
+    runInBackground(async () => {
+      await awardXp(userId, 'diary_entry', 8, row.id);
+      const total = (await db.diary_entries.where('user_id').equals(userId).toArray()).filter(
+        (d) => !d.deleted_at && d.body_text.trim().length > 0,
+      ).length;
+      if (total >= 30) await unlockAchievementIfNew(userId, 'diary_30');
+    });
   }
   return row;
 }
 
 export async function addTransaction(
   userId: string,
-  input: Omit<Transaction, keyof SyncMetadata>,
+  input: Omit<Transaction, keyof SyncMetadata> & { id?: string },
 ): Promise<Transaction> {
   const now = new Date().toISOString();
+  const { id, ...rest } = input;
   return putAndQueue('transactions', {
-    id: uuid(),
+    id: id ?? uuid(),
     user_id: userId,
-    ...input,
+    ...rest,
     created_at: now,
     updated_at: now,
     deleted_at: null,

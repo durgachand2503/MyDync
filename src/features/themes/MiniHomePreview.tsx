@@ -1,18 +1,21 @@
+import { memo, useEffect, useRef, useState } from 'react';
 import type { ThemeDefinition } from '@/features/themes';
 import { HeroCharacter } from './HeroCharacters';
 import { ThemeSceneLayer } from './LivingSceneBanner';
 
 /**
  * Prominent scene + character preview card for each MyDync theme.
- * Displays the theme's real layered SVG background scene with a large character
- * on the right and a high-contrast left veil so light & dark themes stay sharp.
+ * Defers mounting heavy off-screen SVG scenes via IntersectionObserver so opening
+ * Theme Studio stays snappy on mobile while keeping exact card geometry.
  */
-export function MiniHomePreview({
+function MiniHomePreviewBase({
   theme,
   animateCharacter = false,
+  eager = false,
 }: {
   theme: ThemeDefinition;
   animateCharacter?: boolean;
+  eager?: boolean;
 }) {
   const t = theme.tokens;
   const isLight = theme.mode === 'light';
@@ -22,8 +25,32 @@ export function MiniHomePreview({
   const chipBorder = isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.18)';
   const trackBg = isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.2)';
 
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [mounted, setMounted] = useState(eager);
+
+  useEffect(() => {
+    if (mounted) return;
+    const el = rootRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setMounted(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setMounted(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: '240px 0px' },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [mounted]);
+
   return (
     <div
+      ref={rootRef}
       className="relative w-full aspect-[16/10] overflow-hidden"
       style={{
         background: theme.previewBg,
@@ -31,10 +58,12 @@ export function MiniHomePreview({
       }}
       aria-hidden="true"
     >
-      {/* Real layered background scene */}
-      <div className="absolute inset-0">
-        <ThemeSceneLayer world={theme.id} tod="afternoon" />
-      </div>
+      {/* Real layered background scene (deferred while far off-screen) */}
+      {mounted && (
+        <div className="absolute inset-0">
+          <ThemeSceneLayer world={theme.id} tod="afternoon" />
+        </div>
+      )}
 
       {/* Mode-aware readability scrim on the left so foreground UI stays high contrast */}
       <div
@@ -56,15 +85,17 @@ export function MiniHomePreview({
         }}
       />
 
-      {/* Prominent character stage on the right */}
-      <div className="pointer-events-none absolute right-0.5 bottom-0 w-[56%] h-[84%] sm:w-[62%] sm:h-[86%] flex items-end justify-end">
-        <HeroCharacter
-          world={theme.id}
-          size="preview"
-          staticMode={!animateCharacter}
-          className="w-full h-full drop-shadow-[0_8px_16px_rgba(0,0,0,0.22)]"
-        />
-      </div>
+      {/* Prominent character stage on the right (deferred while far off-screen) */}
+      {mounted && (
+        <div className="pointer-events-none absolute right-0.5 bottom-0 w-[56%] h-[84%] sm:w-[62%] sm:h-[86%] flex items-end justify-end">
+          <HeroCharacter
+            world={theme.id}
+            size="preview"
+            staticMode={!animateCharacter}
+            className="w-full h-full drop-shadow-[0_8px_16px_rgba(0,0,0,0.22)]"
+          />
+        </div>
+      )}
 
       {/* Compact, high-contrast mini Home UI anchor on the left */}
       <div className="relative z-10 h-full w-[48%] p-2 sm:p-2.5 flex flex-col justify-between">
@@ -142,3 +173,5 @@ export function MiniHomePreview({
     </div>
   );
 }
+
+export const MiniHomePreview = memo(MiniHomePreviewBase);

@@ -49,6 +49,34 @@ const APPEND_ONLY_TABLES = new Set<SyncTableName>([
   'xp_events',
 ]);
 
+/** Explicit conflict-resolution policy for two-device edits. */
+export const SYNC_CONFLICT_RULES = {
+  pendingLocalMutation: 'local_wins',
+  naturalKeyTables: 'upsert_by_natural_key_then_server_canonical',
+  appendOnlyTables: 'server_canonical_when_synced',
+  mutableTables: 'server_authoritative_lww_updated_at',
+  deletions: 'explicit_soft_delete_via_outbox',
+} as const;
+
+const PULL_CONCURRENCY = 4;
+const SOFT_DELETE_PURGE_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const SOFT_DELETE_PURGE_KEY = 'last_soft_delete_purge';
+const FOCUS_PULL_COOLDOWN_MS = 10 * 1000;
+const POLL_INTERVAL_MS = 60 * 1000;
+
+/** Returns the number of local mutations waiting in the persistent outbox. */
+export async function getUnsyncedCount(): Promise<number> {
+  return db.outbox.count();
+}
+
+/** Pure exponential backoff calculator with bounded jitter (2s..30s). */
+export function computeBackoffDelay(attempt: number, randomFactor = Math.random()): number {
+  const clamped = Math.max(1, Math.min(attempt, 5));
+  const base = Math.min(30000, 2000 * 2 ** (clamped - 1));
+  const jitter = 0.85 + Math.max(0, Math.min(1, randomFactor)) * 0.3;
+  return Math.round(Math.min(30000, base * jitter));
+}
+
 /**
  * Pure LWW merge rule exported for Vitest unit tests (Spec Section 8 & 15).
  * Returns the winning row between local and server versions.
@@ -215,6 +243,7 @@ let rerunRequested = false;
 let debounceTimer: number | null = null;
 let retryTimer: number | null = null;
 let retryAttempt = 0;
+let lastSuccessfulSyncMs = 0;
 
 function clearRetryTimer() {
   if (retryTimer !== null) {
@@ -226,7 +255,7 @@ function clearRetryTimer() {
 function scheduleRetry(userId: string) {
   clearRetryTimer();
   retryAttempt = Math.min(retryAttempt + 1, 5);
-  const delayMs = Math.min(30000, 2000 * 2 ** retryAttempt);
+  const delayMs = computeBackoffDelay(retryAttempt);
   retryTimer = window.setTimeout(() => {
     retryTimer = null;
     void runSyncNow(userId);
@@ -297,8 +326,8 @@ export async function runSyncNow(
     pulled = pullRes.pulled;
     errors.push(...pullRes.errors);
 
-    // 4. Purge old soft deletes locally (never touches rows still queued in outbox)
-    await purgeOldSoftDeletes();
+    // 4. Purge old soft deletes at most once per 24h (never touches rows still queued in outbox)
+    await purgeOldSoftDeletesIfDue();
 
     const remainingOutbox = await db.outbox.count();
     ui.setPendingOutboxCount(remainingOutbox);
@@ -311,6 +340,7 @@ export async function runSyncNow(
     }
 
     retryAttempt = 0;
+    lastSuccessfulSyncMs = Date.now();
     ui.setSyncStatus('idle');
     ui.setLastSyncError(null);
     ui.setLastSyncedAt(new Date().toISOString());
@@ -437,17 +467,39 @@ async function pushOutbox(): Promise<{ pushed: number; errors: string[] }> {
     return (a.id ?? 0) - (b.id ?? 0);
   });
 
+  // Track pending keys once in memory instead of re-reading db.outbox after every row (fixes N+1 scan)
+  const pendingCounts = new Map<string, number>();
+  for (const e of deduped) {
+    const key = `${e.table}:${e.row_id}`;
+    pendingCounts.set(key, (pendingCounts.get(key) ?? 0) + 1);
+  }
+  const activePendingIds = new Set(pendingCounts.keys());
+
   let pushed = 0;
   const errors: string[] = [];
   for (const entry of deduped) {
-    const err = await pushSingleEntry(entry);
-    if (err) errors.push(err);
-    else pushed += 1;
+    const key = `${entry.table}:${entry.row_id}`;
+    const err = await pushSingleEntry(entry, activePendingIds);
+    if (err) {
+      errors.push(err);
+    } else {
+      pushed += 1;
+      const left = (pendingCounts.get(key) ?? 1) - 1;
+      if (left <= 0) {
+        pendingCounts.delete(key);
+        activePendingIds.delete(key);
+      } else {
+        pendingCounts.set(key, left);
+      }
+    }
   }
   return { pushed, errors };
 }
 
-async function pushSingleEntry(entry: OutboxEntry): Promise<string | null> {
+async function pushSingleEntry(
+  entry: OutboxEntry,
+  activePendingIds: Set<string>,
+): Promise<string | null> {
   if (!supabase || entry.id === undefined) return null;
   const conflictTarget = NATURAL_CONFLICT_KEYS[entry.table] ?? 'id';
   const payload = prepareUpsertPayload(entry.table, entry.payload);
@@ -476,15 +528,11 @@ async function pushSingleEntry(entry: OutboxEntry): Promise<string | null> {
   if (canonical) {
     const serverRow = canonical as SyncMetadata;
     const tbl = getTable(entry.table);
-    const pendingOutbox = await db.outbox.toArray();
-    const pendingIds = new Set(
-      pendingOutbox
-        .filter((e) => e.id !== entry.id)
-        .map((e) => `${e.table}:${e.row_id}`),
-    );
+    const otherPendingIds = new Set(activePendingIds);
+    otherPendingIds.delete(`${entry.table}:${entry.row_id}`);
     await db.transaction('rw', tbl, async () => {
       if (NATURAL_CONFLICT_KEYS[entry.table]) {
-        await dedupeLocalNaturalKey(entry.table, serverRow, pendingIds);
+        await dedupeLocalNaturalKey(entry.table, serverRow, otherPendingIds);
       }
       await tbl.put(serverRow);
     });
@@ -522,63 +570,77 @@ async function pullChanges(userId: string): Promise<{ pulled: number; errors: st
     errors.push(`profiles: ${err instanceof Error ? err.message : 'pull failed'}`);
   }
 
-  for (const table of SYNC_TABLES) {
-    try {
-      const cursorKey = `pull:${table}`;
-      const lastPull = (await db.sync_meta.get(cursorKey))?.value;
-      let query = supabase
-        .from(table)
-        .select('*')
-        .eq('user_id', userId)
-        .order('updated_at', { ascending: true });
-      if (lastPull) query = query.gte('updated_at', subtractOverlap(lastPull));
+  // Pull tables in small parallel batches to cut mobile 4G latency ~3-4x without overloading the API
+  for (let i = 0; i < SYNC_TABLES.length; i += PULL_CONCURRENCY) {
+    const batch = SYNC_TABLES.slice(i, i + PULL_CONCURRENCY);
+    await Promise.all(
+      batch.map(async (table) => {
+        if (!supabase) return;
+        try {
+          const cursorKey = `pull:${table}`;
+          const lastPull = (await db.sync_meta.get(cursorKey))?.value;
+          let query = supabase
+            .from(table)
+            .select('*')
+            .eq('user_id', userId)
+            .order('updated_at', { ascending: true });
+          if (lastPull) query = query.gte('updated_at', subtractOverlap(lastPull));
 
-      const { data, error } = await withTimeout(query, 20000, `Pull ${table}`);
-      if (error) {
-        errors.push(`${table}: ${error.message}`);
-        continue;
-      }
-      if (!data || data.length === 0) continue;
-
-      const tbl = getTable(table);
-      let maxUpdated = lastPull ?? '';
-
-      await db.transaction('rw', tbl, async () => {
-        for (const serverRow of data as SyncMetadata[]) {
-          if (NATURAL_CONFLICT_KEYS[table]) {
-            await dedupeLocalNaturalKey(table, serverRow, pendingIds);
+          const { data, error } = await withTimeout(query, 20000, `Pull ${table}`);
+          if (error) {
+            errors.push(`${table}: ${error.message}`);
+            return;
           }
+          if (!data || data.length === 0) return;
 
-          const localRow = await tbl.get(serverRow.id);
-          const { winner, row } = mergeServerRow({
-            table,
-            local: localRow,
-            server: serverRow,
-            hasPendingOutbox: pendingIds.has(`${table}:${serverRow.id}`),
+          const tbl = getTable(table);
+          let maxUpdated = lastPull ?? '';
+
+          await db.transaction('rw', tbl, async () => {
+            for (const serverRow of data as SyncMetadata[]) {
+              if (NATURAL_CONFLICT_KEYS[table]) {
+                await dedupeLocalNaturalKey(table, serverRow, pendingIds);
+              }
+
+              const localRow = await tbl.get(serverRow.id);
+              const { winner, row } = mergeServerRow({
+                table,
+                local: localRow,
+                server: serverRow,
+                hasPendingOutbox: pendingIds.has(`${table}:${serverRow.id}`),
+              });
+              if (winner === 'server') {
+                await tbl.put(row);
+                pulled += 1;
+              }
+              if (!maxUpdated || serverRow.updated_at > maxUpdated) {
+                maxUpdated = serverRow.updated_at;
+              }
+            }
           });
-          if (winner === 'server') {
-            await tbl.put(row);
-            pulled += 1;
-          }
-          if (!maxUpdated || serverRow.updated_at > maxUpdated) {
-            maxUpdated = serverRow.updated_at;
-          }
-        }
-      });
 
-      if (maxUpdated) {
-        await db.sync_meta.put({ key: cursorKey, value: maxUpdated });
-      }
-    } catch (err) {
-      errors.push(`${table}: ${err instanceof Error ? err.message : 'pull failed'}`);
-    }
+          if (maxUpdated) {
+            await db.sync_meta.put({ key: cursorKey, value: maxUpdated });
+          }
+        } catch (err) {
+          errors.push(`${table}: ${err instanceof Error ? err.message : 'pull failed'}`);
+        }
+      }),
+    );
   }
 
   return { pulled, errors };
 }
 
-/** Purge locally cached soft-deleted rows older than 30 days — NEVER touches pending outbox rows */
-async function purgeOldSoftDeletes(): Promise<void> {
+/** Purge locally cached soft-deleted rows older than 30 days at most once per 24h — NEVER touches pending outbox rows */
+async function purgeOldSoftDeletesIfDue(): Promise<void> {
+  const lastRun = (await db.sync_meta.get(SOFT_DELETE_PURGE_KEY))?.value;
+  if (lastRun) {
+    const elapsed = Date.now() - new Date(lastRun).getTime();
+    if (Number.isFinite(elapsed) && elapsed < SOFT_DELETE_PURGE_INTERVAL_MS) {
+      return;
+    }
+  }
   const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
   const pendingOutbox = await db.outbox.toArray();
   const pendingIds = new Set(pendingOutbox.map((e) => `${e.table}:${e.row_id}`));
@@ -591,6 +653,7 @@ async function purgeOldSoftDeletes(): Promise<void> {
       await tbl.bulkDelete(stale);
     }
   }
+  await db.sync_meta.put({ key: SOFT_DELETE_PURGE_KEY, value: new Date().toISOString() });
 }
 
 export function startSyncLifecycle(getUserId: () => string | null): () => void {
@@ -599,6 +662,14 @@ export function startSyncLifecycle(getUserId: () => string | null): () => void {
     debounceTimer = window.setTimeout(() => {
       void runSyncNow(getUserId());
     }, delay);
+  };
+
+  const syncIfStale = async () => {
+    if (!navigator.onLine) return;
+    const pending = await db.outbox.count();
+    if (pending > 0 || Date.now() - lastSuccessfulSyncMs > FOCUS_PULL_COOLDOWN_MS) {
+      void runSyncNow(getUserId());
+    }
   };
 
   const handleOnline = () => {
@@ -611,11 +682,11 @@ export function startSyncLifecycle(getUserId: () => string | null): () => void {
   };
   const handleVisibility = () => {
     if (document.visibilityState === 'visible') {
-      void runSyncNow(getUserId());
+      void syncIfStale();
     }
   };
   const handleFocus = () => {
-    void runSyncNow(getUserId());
+    void syncIfStale();
   };
 
   window.addEventListener('online', handleOnline);
@@ -640,12 +711,12 @@ export function startSyncLifecycle(getUserId: () => string | null): () => void {
       .subscribe();
   }
 
-  // Gentle fallback poll every 15s while visible (works even if Realtime isn't enabled on a table)
+  // Gentle fallback poll every 60s while visible (Realtime handles instant cross-device sync)
   const pollId = window.setInterval(() => {
     if (document.visibilityState === 'visible' && navigator.onLine) {
       void runSyncNow(getUserId());
     }
-  }, 15000);
+  }, POLL_INTERVAL_MS);
 
   // Initial sync kick
   scheduleSync(150);

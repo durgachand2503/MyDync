@@ -32,52 +32,6 @@
 
         </activity>
 
-        <!-- Dynamic per-theme launcher icon aliases (18 themes) -->
-        <activity-alias
-            android:name=".IconSakura"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@drawable/ic_launcher_sakura"
-            android:roundIcon="@drawable/ic_launcher_sakura"
-            android:label="@string/app_name"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".IconSpace"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@drawable/ic_launcher_space"
-            android:roundIcon="@drawable/ic_launcher_space"
-            android:label="@string/app_name"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias android:name=".IconSanctuary" android:enabled="false" android:exported="true" android:icon="@drawable/ic_launcher_sanctuary" android:roundIcon="@drawable/ic_launcher_sanctuary" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".IconSolstice" android:enabled="false" android:exported="true" android:icon="@drawable/ic_launcher_solstice" android:roundIcon="@drawable/ic_launcher_solstice" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".IconNordic" android:enabled="false" android:exported="true" android:icon="@drawable/ic_launcher_nordic" android:roundIcon="@drawable/ic_launcher_nordic" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".IconObservatory" android:enabled="false" android:exported="true" android:icon="@drawable/ic_launcher_observatory" android:roundIcon="@drawable/ic_launcher_observatory" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".IconAtelier" android:enabled="false" android:exported="true" android:icon="@drawable/ic_launcher_atelier" android:roundIcon="@drawable/ic_launcher_atelier" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".IconF1" android:enabled="false" android:exported="true" android:icon="@drawable/ic_launcher_f1" android:roundIcon="@drawable/ic_launcher_f1" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".IconBikes" android:enabled="false" android:exported="true" android:icon="@drawable/ic_launcher_bikes" android:roundIcon="@drawable/ic_launcher_bikes" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".IconFlowers" android:enabled="false" android:exported="true" android:icon="@drawable/ic_launcher_flowers" android:roundIcon="@drawable/ic_launcher_flowers" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".IconGarden" android:enabled="false" android:exported="true" android:icon="@drawable/ic_launcher_garden" android:roundIcon="@drawable/ic_launcher_garden" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".IconPanda" android:enabled="false" android:exported="true" android:icon="@drawable/ic_launcher_panda" android:roundIcon="@drawable/ic_launcher_panda" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".IconDogs" android:enabled="false" android:exported="true" android:icon="@drawable/ic_launcher_dogs" android:roundIcon="@drawable/ic_launcher_dogs" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".IconCats" android:enabled="false" android:exported="true" android:icon="@drawable/ic_launcher_cats" android:roundIcon="@drawable/ic_launcher_cats" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".IconAnimals" android:enabled="false" android:exported="true" android:icon="@drawable/ic_launcher_animals" android:roundIcon="@drawable/ic_launcher_animals" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".IconFarm" android:enabled="false" android:exported="true" android:icon="@drawable/ic_launcher_farm" android:roundIcon="@drawable/ic_launcher_farm" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".IconVanguard" android:enabled="false" android:exported="true" android:icon="@drawable/ic_launcher_vanguard" android:roundIcon="@drawable/ic_launcher_vanguard" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".IconNocturne" android:enabled="false" android:exported="true" android:icon="@drawable/ic_launcher_nocturne" android:roundIcon="@drawable/ic_launcher_nocturne" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

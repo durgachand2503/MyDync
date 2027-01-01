@@ -28,6 +28,7 @@ import { Button, Card, Chip, Input, Label, Modal } from '@/components/ui/primiti
 import { ProgressRing } from '@/components/ui/charts/ProgressRing';
 import { RatingPicker } from '@/features/home';
 import { confirmAction } from '@/components/ui/ConfirmDialog';
+import { useSubmitGuard } from '@/hooks/useSubmitGuard';
 
 const MOOD_TAGS = ['calm', 'stressed', 'motivated', 'tired', 'anxious', 'happy', 'focused', 'grateful'];
 const MOOD_EMOJIS = ['😞', '😕', '😐', '🙂', '😄'];
@@ -55,6 +56,9 @@ export function WellnessPage() {
   const [energy, setEnergy] = useState<1 | 2 | 3 | 4 | 5>(4);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [moodNote, setMoodNote] = useState('');
+  const waterGuard = useSubmitGuard();
+  const sleepGuard = useSubmitGuard();
+  const moodGuard = useSubmitGuard();
 
   const todayWaterLogs = useMemo(
     () =>
@@ -111,48 +115,56 @@ export function WellnessPage() {
 
   const addWater = async (ml: number) => {
     if (!userId || ml <= 0) return;
-    await logWater(userId, ml);
-    pushToast({ title: `+${formatWater(ml, unit)} logged`, variant: 'success' });
+    await waterGuard.run(async () => {
+      await logWater(userId, ml);
+      pushToast({ title: `+${formatWater(ml, unit)} logged`, variant: 'success' });
+    });
   };
 
   const undoLastWater = async () => {
     const last = todayWaterLogs[0];
     if (!last) return;
-    await softDeleteAndQueue('water_logs', last.id);
-    pushToast({ title: 'Removed last water entry' });
+    await waterGuard.run(async () => {
+      await softDeleteAndQueue('water_logs', last.id);
+      pushToast({ title: 'Removed last water entry' });
+    });
   };
 
   const handleSaveSleep = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userId) return;
-    const { bedtimeIso, wakeIso, durationMin } = resolveSleepWindow(today, bedtime, wakeTime);
-    await logSleep(userId, {
-      sleep_date: today,
-      bedtime_at: bedtimeIso,
-      wake_at: wakeIso,
-      duration_min: durationMin,
-      quality: sleepQuality,
-      note: sleepNote.trim(),
+    await sleepGuard.run(async () => {
+      const { bedtimeIso, wakeIso, durationMin } = resolveSleepWindow(today, bedtime, wakeTime);
+      await logSleep(userId, {
+        sleep_date: today,
+        bedtime_at: bedtimeIso,
+        wake_at: wakeIso,
+        duration_min: durationMin,
+        quality: sleepQuality,
+        note: sleepNote.trim(),
+      });
+      setSleepNote('');
+      setSleepOpen(false);
+      pushToast({ title: `Logged ${formatDurationMin(durationMin)} of sleep`, variant: 'success' });
     });
-    setSleepNote('');
-    setSleepOpen(false);
-    pushToast({ title: `Logged ${formatDurationMin(durationMin)} of sleep`, variant: 'success' });
   };
 
   const handleSaveMood = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userId) return;
-    await logMood(userId, {
-      logged_at: new Date().toISOString(),
-      mood,
-      energy,
-      tags: selectedTags,
-      note: moodNote.trim(),
+    await moodGuard.run(async () => {
+      await logMood(userId, {
+        logged_at: new Date().toISOString(),
+        mood,
+        energy,
+        tags: selectedTags,
+        note: moodNote.trim(),
+      });
+      setSelectedTags([]);
+      setMoodNote('');
+      setMoodOpen(false);
+      pushToast({ title: 'Mood check-in saved', variant: 'success' });
     });
-    setSelectedTags([]);
-    setMoodNote('');
-    setMoodOpen(false);
-    pushToast({ title: 'Mood check-in saved', variant: 'success' });
   };
 
   const toggleTag = (tag: string) => {
@@ -234,7 +246,9 @@ export function WellnessPage() {
                 onChange={(e) => setCustomWater(e.target.value)}
                 className="h-9 flex-1"
               />
-              <Button type="submit" size="sm">Add</Button>
+              <Button type="submit" size="sm" disabled={waterGuard.saving}>
+                {waterGuard.saving ? 'Saving...' : 'Add'}
+              </Button>
             </form>
           </div>
         </Card>
@@ -480,8 +494,8 @@ export function WellnessPage() {
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setSleepOpen(false)}>Cancel</Button>
-            <Button type="submit" style={{ backgroundColor: 'var(--accent-wellness)' }}>
-              Save sleep
+            <Button type="submit" disabled={sleepGuard.saving} style={{ backgroundColor: 'var(--accent-wellness)' }}>
+              {sleepGuard.saving ? 'Saving...' : 'Save sleep'}
             </Button>
           </div>
         </form>
@@ -534,8 +548,8 @@ export function WellnessPage() {
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setMoodOpen(false)}>Cancel</Button>
-            <Button type="submit" style={{ backgroundColor: 'var(--accent-wellness)' }}>
-              Save check-in
+            <Button type="submit" disabled={moodGuard.saving} style={{ backgroundColor: 'var(--accent-wellness)' }}>
+              {moodGuard.saving ? 'Saving...' : 'Save check-in'}
             </Button>
           </div>
         </form>

@@ -125,6 +125,7 @@ export function DiaryPage() {
   const [savedAt, setSavedAt] = useState<string | null>(null);
 
   const saveTimerRef = useRef<number | null>(null);
+  const saveChainRef = useRef<Promise<void>>(Promise.resolve());
   const selfSavedAtRef = useRef<string | null>(null);
   const latestRef = useRef<{
     date: string;
@@ -136,23 +137,27 @@ export function DiaryPage() {
     videoUrl: string;
   } | null>(null);
 
-  const persistNow = async (payload: NonNullable<typeof latestRef.current>) => {
-    if (!userId) return;
-    setSaveState('saving');
-    const bodyJson: Record<string, unknown> = {
-      ...payload.json,
-      ...(payload.videoUrl ? { videoUrl: payload.videoUrl } : {}),
-    };
-    const saved = await upsertDiaryEntry(userId, payload.date, {
-      title: payload.title,
-      body_json: bodyJson,
-      body_text: payload.text,
-      mood: payload.mood,
-      tags: payload.tags,
+  const persistNow = (payload: NonNullable<typeof latestRef.current>) => {
+    if (!userId) return Promise.resolve();
+    // Serialize writes so rapid auto-saves/blur flushes never race or duplicate a diary row
+    saveChainRef.current = saveChainRef.current.then(async () => {
+      setSaveState('saving');
+      const bodyJson: Record<string, unknown> = {
+        ...payload.json,
+        ...(payload.videoUrl ? { videoUrl: payload.videoUrl } : {}),
+      };
+      const saved = await upsertDiaryEntry(userId, payload.date, {
+        title: payload.title,
+        body_json: bodyJson,
+        body_text: payload.text,
+        mood: payload.mood,
+        tags: payload.tags,
+      });
+      selfSavedAtRef.current = saved.updated_at;
+      setSaveState('saved');
+      setSavedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
     });
-    selfSavedAtRef.current = saved.updated_at;
-    setSaveState('saved');
-    setSavedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    return saveChainRef.current;
   };
 
   const scheduleSave = (

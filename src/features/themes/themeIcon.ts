@@ -1,8 +1,8 @@
 import { THEMES, resolveThemeWorld, type ThemeWorld } from './themes';
 
 /**
- * Unique, theme-matched SVG app icons for ALL 18 MyDync themes.
- * Used for dynamic web favicons, in-app header logos, and theme previews.
+ * Unique, theme-matched SVG logos for ALL 18 MyDync themes.
+ * Used strictly INSIDE the app/website (header logo & theme previews) — never replaces the app icon.
  */
 export function buildThemeIconSvg(world: ThemeWorld): string {
   const key = resolveThemeWorld(world) ?? 'observatory';
@@ -150,28 +150,23 @@ export function buildThemeIconSvg(world: ThemeWorld): string {
   </svg>`;
 }
 
-export function updateWebFaviconForTheme(world: ThemeWorld) {
+/** Keeps the original MyDync favicon intact; theme-colored logos are rendered inside the app only. */
+export function updateWebFaviconForTheme(_world: ThemeWorld) {
   if (typeof document === 'undefined') return;
-  const svg = buildThemeIconSvg(world);
-  const uri = `data:image/svg+xml,${encodeURIComponent(svg)}`;
-  let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-  if (!link) {
-    link = document.createElement('link');
-    link.rel = 'icon';
+  const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+  if (link && link.getAttribute('href') !== '/icons/favicon.svg') {
     link.type = 'image/svg+xml';
-    document.head.appendChild(link);
+    link.href = '/icons/favicon.svg';
   }
-  link.type = 'image/svg+xml';
-  link.href = uri;
 }
 
-export function syncAndroidAppIconForTheme(world: ThemeWorld) {
+/** Always keeps the original Android launcher icon (.MainActivity) enabled. */
+export function syncAndroidAppIconForTheme(_world: ThemeWorld) {
   if (typeof window === 'undefined') return;
   const native = (
     window as unknown as {
       MyDyncNative?: { setAppIcon?: (iconKey: string) => void };
     }
   ).MyDyncNative;
-  const key = resolveThemeWorld(world) ?? 'default';
-  native?.setAppIcon?.(key);
+  native?.setAppIcon?.('default');
 }

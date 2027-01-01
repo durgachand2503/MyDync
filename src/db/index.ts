@@ -74,6 +74,32 @@ export class LifeTrackerDB extends Dexie {
       outbox: '++id, table, row_id, created_at',
       sync_meta: 'key',
     });
+
+    // v2: Additive compound indexes to eliminate full per-user table scans (zero data loss)
+    this.version(2).stores({
+      profiles: 'id, updated_at',
+      user_settings: 'id, user_id, updated_at',
+      habits: 'id, user_id, routine, sort_order, [user_id+routine], updated_at, deleted_at',
+      habit_logs: 'id, user_id, habit_id, log_date, [habit_id+log_date], [user_id+log_date], updated_at, deleted_at',
+      subjects: 'id, user_id, updated_at, deleted_at',
+      tasks: 'id, user_id, status, priority, due_at, subject_id, sort_order, [user_id+status], [user_id+due_at], updated_at, deleted_at',
+      focus_sessions: 'id, user_id, subject_id, task_id, habit_id, started_at, [user_id+started_at], updated_at, deleted_at',
+      transaction_categories: 'id, user_id, kind, updated_at, deleted_at',
+      savings_goals: 'id, user_id, updated_at, deleted_at',
+      transactions: 'id, user_id, type, category_id, goal_id, occurred_on, [user_id+occurred_on], [user_id+type], updated_at, deleted_at',
+      budgets: 'id, user_id, month, [user_id+month], updated_at, deleted_at',
+      budget_items: 'id, user_id, budget_id, category_id, [budget_id+category_id], updated_at, deleted_at',
+      water_logs: 'id, user_id, logged_at, [user_id+logged_at], updated_at, deleted_at',
+      sleep_logs: 'id, user_id, sleep_date, [user_id+sleep_date], updated_at, deleted_at',
+      mood_logs: 'id, user_id, logged_at, [user_id+logged_at], updated_at, deleted_at',
+      diary_entries: 'id, user_id, entry_date, [user_id+entry_date], updated_at, deleted_at',
+      achievements: 'key, category',
+      user_achievements: 'id, user_id, achievement_key, [user_id+achievement_key], updated_at',
+      xp_events: 'id, user_id, source, occurred_at, updated_at',
+      calendar_feeds: 'id, user_id, token_hash, updated_at',
+      outbox: '++id, table, row_id, [table+row_id], created_at',
+      sync_meta: 'key',
+    });
   }
 }
 

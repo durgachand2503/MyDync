@@ -53,6 +53,7 @@ import { checkBudgetAlert, expenseVsSavingsRatio } from '@/lib/analytics';
 import { currentMonthStr, diffDays, todayLocal } from '@/lib/dates';
 import { downloadTextFile, formatMoney, parseMajorToMinor } from '@/lib/utils';
 import type { SavingsGoal, Transaction, TransactionType } from '@/types';
+import { useSubmitGuard } from '@/hooks/useSubmitGuard';
 import { Button, Card, Input, Label, Modal, Select } from '@/components/ui/primitives';
 import { confirmAction } from '@/components/ui/ConfirmDialog';
 import { SmsTransactionsCard } from '@/features/finance';
@@ -358,28 +359,35 @@ export function FinancePage() {
     return { monthIncomes, totalIncomeMinor, netMinor, trueSavingsRatePct, bars };
   }, [transactions, selectedMonth, summary.spent, summary.saved, currency]);
 
+  const incomeGuard = useSubmitGuard();
+  const txGuard = useSubmitGuard();
+  const goalGuard = useSubmitGuard();
+  const budgetGuard = useSubmitGuard();
+
   const handleAddIncome = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userId) return;
     const minor = parseMajorToMinor(incAmount, currency);
     if (!incSource.trim() || minor <= 0) return;
-    const combinedNote = incNote.trim()
-      ? `${incSource.trim()} — ${incNote.trim()}`
-      : incSource.trim();
-    await addTransaction(userId, {
-      type: 'income',
-      amount_minor: minor,
-      category_id: null,
-      goal_id: null,
-      occurred_on: incDate || today,
-      note: combinedNote,
-      recurring_rule_id: null,
+    await incomeGuard.run(async () => {
+      const combinedNote = incNote.trim()
+        ? `${incSource.trim()} — ${incNote.trim()}`
+        : incSource.trim();
+      await addTransaction(userId, {
+        type: 'income',
+        amount_minor: minor,
+        category_id: null,
+        goal_id: null,
+        occurred_on: incDate || today,
+        note: combinedNote,
+        recurring_rule_id: null,
+      });
+      setIncSource('');
+      setIncAmount('');
+      setIncNote('');
+      setIncomeOpen(false);
+      pushToast({ title: 'Income logged & queued for sync', variant: 'success' });
     });
-    setIncSource('');
-    setIncAmount('');
-    setIncNote('');
-    setIncomeOpen(false);
-    pushToast({ title: 'Income logged & queued for sync', variant: 'success' });
   };
 
   const visibleTxs = useMemo(() => {
@@ -483,56 +491,58 @@ export function FinancePage() {
     const minor = parseMajorToMinor(amount, currency);
     if (minor <= 0) return;
 
-    const selectedCatName = categories.find((c) => c.id === catId)?.name;
-    const isBill = txType === 'expense' && isBillCategoryName(selectedCatName);
+    await txGuard.run(async () => {
+      const selectedCatName = categories.find((c) => c.id === catId)?.name;
+      const isBill = txType === 'expense' && isBillCategoryName(selectedCatName);
 
-    if (editingTx) {
-      await putAndQueue('transactions', {
-        ...editingTx,
-        type: txType,
-        amount_minor: minor,
-        category_id: txType === 'income' ? null : catId || null,
-        goal_id: txType === 'savings' && goalId ? goalId : null,
-        occurred_on: occurredOn,
-        note: note.trim(),
-      });
-      if (isBill && note.trim()) {
-        setBillFrequency(note.trim(), billFreq, editingTx.id);
+      if (editingTx) {
+        await putAndQueue('transactions', {
+          ...editingTx,
+          type: txType,
+          amount_minor: minor,
+          category_id: txType === 'income' ? null : catId || null,
+          goal_id: txType === 'savings' && goalId ? goalId : null,
+          occurred_on: occurredOn,
+          note: note.trim(),
+        });
+        if (isBill && note.trim()) {
+          setBillFrequency(note.trim(), billFreq, editingTx.id);
+        }
+        pushToast({
+          title: txType === 'income' ? 'Income updated' : 'Transaction updated',
+          variant: 'success',
+        });
+      } else {
+        const created = await addTransaction(userId, {
+          type: txType,
+          amount_minor: minor,
+          category_id: txType === 'income' ? null : catId || null,
+          goal_id: txType === 'savings' && goalId ? goalId : null,
+          occurred_on: occurredOn,
+          note: note.trim(),
+          recurring_rule_id: null,
+        });
+        if (isBill && note.trim()) {
+          setBillFrequency(note.trim(), billFreq, created.id);
+        }
+        if (editingSuggestionId) {
+          markSmsAdded(editingSuggestionId);
+          setEditingSuggestionId(null);
+        }
+        pushToast({
+          title:
+            txType === 'income'
+              ? 'Income logged & queued for sync'
+              : txType === 'savings'
+                ? 'Deposit saved'
+                : 'Expense logged',
+          variant: 'success',
+        });
       }
-      pushToast({
-        title: txType === 'income' ? 'Income updated' : 'Transaction updated',
-        variant: 'success',
-      });
-    } else {
-      const created = await addTransaction(userId, {
-        type: txType,
-        amount_minor: minor,
-        category_id: txType === 'income' ? null : catId || null,
-        goal_id: txType === 'savings' && goalId ? goalId : null,
-        occurred_on: occurredOn,
-        note: note.trim(),
-        recurring_rule_id: null,
-      });
-      if (isBill && note.trim()) {
-        setBillFrequency(note.trim(), billFreq, created.id);
-      }
-      if (editingSuggestionId) {
-        markSmsAdded(editingSuggestionId);
-        setEditingSuggestionId(null);
-      }
-      pushToast({
-        title:
-          txType === 'income'
-            ? 'Income logged & queued for sync'
-            : txType === 'savings'
-              ? 'Deposit saved'
-              : 'Expense logged',
-        variant: 'success',
-      });
-    }
 
-    setEditingTx(null);
-    setTxOpen(false);
+      setEditingTx(null);
+      setTxOpen(false);
+    });
   };
 
   const handleSaveGoal = async (e: React.FormEvent) => {
@@ -540,43 +550,47 @@ export function FinancePage() {
     if (!userId || !goalName.trim()) return;
     const minor = parseMajorToMinor(goalTarget, currency);
     if (minor <= 0) return;
-    if (editingGoal) {
-      await putAndQueue('savings_goals', {
-        ...editingGoal,
-        name: goalName.trim(),
-        target_minor: minor,
-        deadline: goalDeadline || null,
-      });
-      pushToast({ title: 'Savings goal updated', variant: 'success' });
-    } else {
-      await addSavingsGoal(userId, {
-        name: goalName.trim(),
-        target_minor: minor,
-        deadline: goalDeadline || null,
-      });
-      pushToast({ title: 'Savings goal added', variant: 'success' });
-    }
-    setEditingGoal(null);
-    setGoalOpen(false);
+    await goalGuard.run(async () => {
+      if (editingGoal) {
+        await putAndQueue('savings_goals', {
+          ...editingGoal,
+          name: goalName.trim(),
+          target_minor: minor,
+          deadline: goalDeadline || null,
+        });
+        pushToast({ title: 'Savings goal updated', variant: 'success' });
+      } else {
+        await addSavingsGoal(userId, {
+          name: goalName.trim(),
+          target_minor: minor,
+          deadline: goalDeadline || null,
+        });
+        pushToast({ title: 'Savings goal added', variant: 'success' });
+      }
+      setEditingGoal(null);
+      setGoalOpen(false);
+    });
   };
 
   const handleSaveBudget = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userId) return;
-    const minor = budgetInput.trim() ? parseMajorToMinor(budgetInput, currency) : 0;
-    const savedBudget = await upsertBudget(userId, selectedMonth, minor);
-    for (const cat of expenseCategories) {
-      const raw = catLimitsInput[cat.id]?.trim() ?? '';
-      const limitMinor = raw ? parseMajorToMinor(raw, currency) : 0;
-      const existing = budgetItems.find(
-        (bi) => bi.budget_id === savedBudget.id && bi.category_id === cat.id,
-      );
-      if (limitMinor > 0 || existing) {
-        await upsertBudgetItem(userId, savedBudget.id, cat.id, limitMinor);
+    await budgetGuard.run(async () => {
+      const minor = budgetInput.trim() ? parseMajorToMinor(budgetInput, currency) : 0;
+      const savedBudget = await upsertBudget(userId, selectedMonth, minor);
+      for (const cat of expenseCategories) {
+        const raw = catLimitsInput[cat.id]?.trim() ?? '';
+        const limitMinor = raw ? parseMajorToMinor(raw, currency) : 0;
+        const existing = budgetItems.find(
+          (bi) => bi.budget_id === savedBudget.id && bi.category_id === cat.id,
+        );
+        if (limitMinor > 0 || existing) {
+          await upsertBudgetItem(userId, savedBudget.id, cat.id, limitMinor);
+        }
       }
-    }
-    setBudgetOpen(false);
-    pushToast({ title: 'Monthly budget updated', variant: 'success' });
+      setBudgetOpen(false);
+      pushToast({ title: 'Monthly budget updated', variant: 'success' });
+    });
   };
 
   const exportCsv = () => {
@@ -1474,7 +1488,9 @@ export function FinancePage() {
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setTxOpen(false)}>Cancel</Button>
-            <Button type="submit" style={{ backgroundColor: 'var(--accent-finance)' }}>Save</Button>
+            <Button type="submit" disabled={txGuard.saving} style={{ backgroundColor: 'var(--accent-finance)' }}>
+              {txGuard.saving ? 'Saving...' : 'Save'}
+            </Button>
           </div>
         </form>
       </Modal>
@@ -1517,7 +1533,9 @@ export function FinancePage() {
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setGoalOpen(false)}>Cancel</Button>
-            <Button type="submit">{editingGoal ? 'Save changes' : 'Create goal'}</Button>
+            <Button type="submit" disabled={goalGuard.saving}>
+              {goalGuard.saving ? 'Saving...' : editingGoal ? 'Save changes' : 'Create goal'}
+            </Button>
           </div>
         </form>
       </Modal>
@@ -1569,7 +1587,9 @@ export function FinancePage() {
 
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setBudgetOpen(false)}>Cancel</Button>
-            <Button type="submit">Save budget</Button>
+            <Button type="submit" disabled={budgetGuard.saving}>
+              {budgetGuard.saving ? 'Saving...' : 'Save budget'}
+            </Button>
           </div>
         </form>
       </Modal>
@@ -1621,7 +1641,9 @@ export function FinancePage() {
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setIncomeOpen(false)}>Cancel</Button>
-            <Button type="submit">Save income</Button>
+            <Button type="submit" disabled={incomeGuard.saving}>
+              {incomeGuard.saving ? 'Saving...' : 'Save income'}
+            </Button>
           </div>
         </form>
       </Modal>
