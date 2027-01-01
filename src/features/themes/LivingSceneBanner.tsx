@@ -587,6 +587,21 @@ export function LivingSceneBanner({
   const worldMeta = THEMES[themeWorld];
   const isLightWorld = worldMeta.mode === 'light';
 
+  const statusLine =
+    tod === 'night'
+      ? habitPct >= 100
+        ? 'Every habit complete — wind down peacefully tonight.'
+        : 'Quiet hours ahead. Wrap up one gentle priority.'
+      : habitPct >= 100
+        ? streakDays >= 7
+          ? `All habits done · ${streakDays}-day streak going strong.`
+          : 'All habits done today — protect the momentum.'
+        : habitPct >= 60
+          ? 'Strong rhythm today — finish the last stretch.'
+          : habitPct > 0
+            ? 'You are underway. One more win keeps the pace.'
+            : 'Fresh canvas — start with your easiest win.';
+
   return (
     <motion.section
       ref={containerRef}
@@ -596,7 +611,7 @@ export function LivingSceneBanner({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
       className={cn(
-        'relative overflow-hidden border border-[var(--border)] px-5 py-6 sm:px-8 sm:py-8',
+        'relative overflow-hidden border border-[var(--border)] px-5 py-5 sm:px-8 sm:py-7',
         themeWorld === 'atelier' ? 'rounded-[18px]' : 'rounded-[28px]',
       )}
       style={{ boxShadow: 'var(--card-inset), var(--shadow-card)' }}
@@ -611,8 +626,8 @@ export function LivingSceneBanner({
         className="pointer-events-none absolute inset-0 sm:hidden"
         style={{
           background: isLightWorld
-            ? 'linear-gradient(180deg, rgba(255,255,255,0.58) 0%, rgba(255,255,255,0.34) 55%, rgba(255,255,255,0.16) 100%)'
-            : 'linear-gradient(180deg, rgba(10,10,14,0.54) 0%, rgba(10,10,14,0.3) 60%, rgba(10,10,14,0.2) 100%)',
+            ? 'linear-gradient(180deg, rgba(255,255,255,0.62) 0%, rgba(255,255,255,0.34) 58%, rgba(255,255,255,0.14) 100%)'
+            : 'linear-gradient(180deg, rgba(8,10,15,0.62) 0%, rgba(8,10,15,0.34) 60%, rgba(8,10,15,0.18) 100%)',
         }}
       />
       <div
@@ -620,103 +635,149 @@ export function LivingSceneBanner({
         className="pointer-events-none hidden sm:block absolute inset-0"
         style={{
           background: isLightWorld
-            ? 'linear-gradient(90deg, rgba(255,255,255,0.62) 0%, rgba(255,255,255,0.2) 58%, transparent 100%)'
-            : 'linear-gradient(90deg, rgba(10,10,14,0.5) 0%, rgba(10,10,14,0.16) 60%, transparent 100%)',
+            ? 'linear-gradient(90deg, rgba(255,255,255,0.68) 0%, rgba(255,255,255,0.28) 54%, transparent 100%)'
+            : 'linear-gradient(90deg, rgba(8,10,15,0.64) 0%, rgba(8,10,15,0.24) 54%, transparent 100%)',
         }}
       />
 
-      <div className="relative z-10 flex flex-col gap-4 sm:gap-5">
-        {/* Main Hero Content: Clean left column + lively animated ThemeCharacter on ALL devices */}
-        <div className="flex items-center justify-between gap-3 sm:gap-4">
-          <div className="max-w-xl space-y-2 sm:space-y-2.5 flex-1 min-w-0">
-            <h1
+      <div className="relative z-10 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 sm:gap-x-6 sm:gap-y-0">
+        {/* Balanced Left Column: live time/date eyebrow + greeting + momentum line */}
+        <div className="min-w-0 max-w-xl space-y-1.5 sm:space-y-2.5 sm:py-1">
+          {/* Live Time & Date eyebrow */}
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <span className="inline-flex items-baseline gap-1 font-display text-[15px] sm:text-[18px] font-bold font-num tracking-tight leading-none text-[var(--primary)]">
+              {timeMain}
+              <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider opacity-85">
+                {dayPeriod}
+              </span>
+            </span>
+            <span
               className={cn(
-                'font-display text-[1.42rem] min-[390px]:text-[1.6rem] sm:text-[2.45rem] font-bold tracking-tight leading-[1.08]',
-                isLightWorld ? 'text-[var(--text)]' : 'text-white',
+                'text-xs font-semibold',
+                isLightWorld ? 'text-[var(--text)]/35' : 'text-white/35',
+              )}
+              aria-hidden="true"
+            >
+              ·
+            </span>
+            <span
+              className={cn(
+                'text-xs sm:text-[13px] font-medium tracking-tight',
+                isLightWorld ? 'text-[var(--text)]/80' : 'text-white/80',
               )}
             >
-              {greeting}, {displayName || 'friend'}
-            </h1>
+              {dateLabel}
+            </span>
+          </div>
 
-            {/* Crisp, boxless Live Time & Date — legible on every screen width */}
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span
-                className={cn(
-                  'font-display text-lg sm:text-2xl font-bold font-num tracking-tight leading-none',
-                  isLightWorld ? 'text-[var(--primary)]' : 'text-white',
-                )}
-              >
-                {timeMain}
+          <h1
+            className={cn(
+              'font-display text-[1.48rem] min-[390px]:text-[1.68rem] sm:text-[2.6rem] font-bold tracking-[-0.025em] leading-[1.06]',
+              isLightWorld ? 'text-[var(--text)]' : 'text-white',
+            )}
+          >
+            {greeting}, {displayName || 'friend'}
+          </h1>
+
+          <p
+            className={cn(
+              'hidden sm:block text-[13.5px] font-medium leading-snug max-w-[440px]',
+              isLightWorld ? 'text-[var(--text)]/72' : 'text-white/70',
+            )}
+          >
+            {statusLine}
+          </p>
+
+          {/* Desktop stats pill tucked directly underneath so zero dead gap exists */}
+          <div className="hidden sm:block pt-2">
+            <div
+              className={cn(
+                'inline-flex items-center gap-3.5 rounded-full border px-4 py-2 text-xs font-semibold font-num backdrop-blur-md flex-nowrap',
+                isLightWorld
+                  ? 'border-[var(--border)] bg-white/82 text-[var(--text)] shadow-sm'
+                  : 'border-white/10 bg-white/[0.06] text-white/95',
+              )}
+            >
+              <span className="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5">
                 <span
-                  className={cn(
-                    'text-[11px] sm:text-xs font-bold uppercase tracking-wider ml-1',
-                    isLightWorld ? 'text-[var(--primary)]/80' : 'text-white/75',
-                  )}
-                >
-                  {dayPeriod}
-                </span>
+                  className="h-2 w-2 rounded-full shrink-0"
+                  style={{ backgroundColor: 'var(--primary)' }}
+                />
+                {habitPct}% habits
               </span>
               <span
-                className={cn(
-                  'hidden sm:inline text-sm font-semibold',
-                  isLightWorld ? 'text-[var(--text)]/40' : 'text-white/40',
-                )}
                 aria-hidden="true"
-              >
-                ·
+                className={cn('h-3 w-px shrink-0', isLightWorld ? 'bg-black/12' : 'bg-white/16')}
+              />
+              <span className="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5">
+                <Flame className="h-3.5 w-3.5 text-[var(--accent-finance)] shrink-0" />
+                {streakDays}d streak
               </span>
               <span
-                className={cn(
-                  'text-xs sm:text-[15px] font-semibold tracking-tight',
-                  isLightWorld ? 'text-[var(--text)]/88' : 'text-white/90',
-                )}
-              >
-                {dateLabel}
+                aria-hidden="true"
+                className={cn('h-3 w-px shrink-0', isLightWorld ? 'bg-black/12' : 'bg-white/16')}
+              />
+              <span className="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5">
+                <Zap className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />
+                Lvl {level} · {xp} XP
               </span>
             </div>
           </div>
-
-          {/* Large interactive animated character filling the right side of the banner */}
-          <div className="flex items-center justify-center sm:pr-1 lg:pr-4 shrink-0">
-            <HeroCharacter
-              world={themeWorld}
-              mood={characterAction}
-              sleepy={isSleepy}
-              onTap={() => triggerCharacter('tap')}
-              className="w-[126px] h-[98px] min-[390px]:w-[144px] min-[390px]:h-[112px] sm:w-[250px] sm:h-[175px]"
-            />
-          </div>
         </div>
 
-        {/* Single unified stats row — never wraps or clips even on 360px phones */}
-        <div
-          className={cn(
-            'inline-flex w-full sm:w-auto sm:self-start items-center justify-between sm:justify-start gap-1.5 min-[390px]:gap-2 sm:gap-3.5 rounded-full border px-2.5 min-[390px]:px-3 sm:px-4 py-2 text-[10px] min-[390px]:text-[11px] sm:text-xs font-semibold font-num tracking-tight sm:tracking-normal backdrop-blur-md flex-nowrap',
-            isLightWorld
-              ? 'border-[var(--border)] bg-white/80 text-[var(--text)]'
-              : 'border-white/12 bg-black/32 text-white',
-          )}
-        >
-          <span className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 min-[390px]:gap-1.5">
-            <span className="h-1.5 w-1.5 min-[390px]:h-2 min-[390px]:w-2 rounded-full shrink-0" style={{ backgroundColor: 'var(--accent-habits)' }} />
-            {habitPct}% habits
-          </span>
-          <span
-            aria-hidden="true"
-            className={cn('h-3 w-px shrink-0', isLightWorld ? 'bg-black/12' : 'bg-white/16')}
+        {/* Single mounted interactive animated character (prevents duplicate SVG IDs across breakpoints) */}
+        <div className="flex items-center justify-center sm:pr-2 lg:pr-6 shrink-0">
+          <HeroCharacter
+            world={themeWorld}
+            mood={characterAction}
+            sleepy={isSleepy}
+            onTap={() => triggerCharacter('tap')}
+            className="w-[120px] h-[94px] min-[390px]:w-[138px] min-[390px]:h-[108px] sm:w-[260px] sm:h-[182px] lg:w-[290px] lg:h-[196px]"
           />
-          <span className="shrink-0 whitespace-nowrap inline-flex items-center gap-1">
-            <Flame className="h-3 w-3 min-[390px]:h-3.5 min-[390px]:w-3.5 text-[var(--accent-finance)] shrink-0" />
-            {streakDays}d streak
-          </span>
-          <span
-            aria-hidden="true"
-            className={cn('h-3 w-px shrink-0', isLightWorld ? 'bg-black/12' : 'bg-white/16')}
-          />
-          <span className="shrink-0 whitespace-nowrap inline-flex items-center gap-1">
-            <Zap className="h-3 w-3 min-[390px]:h-3.5 min-[390px]:w-3.5 text-[var(--primary)] shrink-0" />
-            Lvl {level} · {xp} XP
-          </span>
+        </div>
+
+        {/* Mobile status line + full-width stats strip */}
+        <div className="col-span-2 sm:hidden space-y-2.5">
+          <p
+            className={cn(
+              'text-xs font-medium leading-snug',
+              isLightWorld ? 'text-[var(--text)]/72' : 'text-white/70',
+            )}
+          >
+            {statusLine}
+          </p>
+          <div
+            className={cn(
+              'inline-flex w-full items-center justify-between gap-1.5 min-[390px]:gap-2 rounded-full border px-2.5 min-[390px]:px-3 py-2 text-[10px] min-[390px]:text-[11px] font-semibold font-num tracking-tight backdrop-blur-md flex-nowrap',
+              isLightWorld
+                ? 'border-[var(--border)] bg-white/82 text-[var(--text)]'
+                : 'border-white/10 bg-white/[0.06] text-white/95',
+            )}
+          >
+            <span className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 min-[390px]:gap-1.5">
+              <span
+                className="h-1.5 w-1.5 min-[390px]:h-2 min-[390px]:w-2 rounded-full shrink-0"
+                style={{ backgroundColor: 'var(--primary)' }}
+              />
+              {habitPct}% habits
+            </span>
+            <span
+              aria-hidden="true"
+              className={cn('h-3 w-px shrink-0', isLightWorld ? 'bg-black/12' : 'bg-white/16')}
+            />
+            <span className="shrink-0 whitespace-nowrap inline-flex items-center gap-1">
+              <Flame className="h-3 w-3 min-[390px]:h-3.5 min-[390px]:w-3.5 text-[var(--accent-finance)] shrink-0" />
+              {streakDays}d streak
+            </span>
+            <span
+              aria-hidden="true"
+              className={cn('h-3 w-px shrink-0', isLightWorld ? 'bg-black/12' : 'bg-white/16')}
+            />
+            <span className="shrink-0 whitespace-nowrap inline-flex items-center gap-1">
+              <Zap className="h-3 w-3 min-[390px]:h-3.5 min-[390px]:w-3.5 text-[var(--primary)] shrink-0" />
+              Lvl {level} · {xp} XP
+            </span>
+          </div>
         </div>
       </div>
     </motion.section>

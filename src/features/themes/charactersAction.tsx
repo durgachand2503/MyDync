@@ -386,43 +386,62 @@ export function VanguardHeroCharacter({ animate, mood, sleepy }: AnimatedCharact
 export function NocturneSentinelCharacter({ animate, mood, sleepy }: AnimatedCharacterProps) {
   const excited = mood === 'tap' || mood === 'celebrate';
   return (
-    <svg viewBox="0 0 260 165" className="w-full h-full overflow-visible drop-shadow-[0_18px_30px_rgba(245,197,24,0.28)]">
-      {/* Amber rooftop beacon glow */}
+    <svg viewBox="0 0 260 165" className="w-full h-full overflow-visible drop-shadow-[0_18px_32px_rgba(245,197,24,0.3)]">
+      <defs>
+        <radialGradient id="nc-char-halo" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#F5C518" stopOpacity={sleepy ? '0.1' : '0.32'} />
+          <stop offset="65%" stopColor="#F5C518" stopOpacity={sleepy ? '0.02' : '0.08'} />
+          <stop offset="100%" stopColor="#F5C518" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id="nc-cape" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#1B2230" />
+          <stop offset="100%" stopColor="#0C1018" />
+        </linearGradient>
+      </defs>
+      {/* Soft radial lunar/beacon halo */}
       <motion.circle
         cx="132"
-        cy="76"
-        r="54"
-        fill="#F5C518"
-        opacity={sleepy ? 0.05 : 0.14}
-        animate={animate && !sleepy ? { scale: excited ? [1, 1.25, 1] : [0.96, 1.06, 0.96] } : undefined}
-        transition={{ duration: excited ? 0.5 : 3.2, repeat: Infinity }}
-        style={{ originX: '132px', originY: '76px' }}
+        cy="78"
+        r="70"
+        fill="url(#nc-char-halo)"
+        animate={animate && !sleepy ? { scale: excited ? [1, 1.18, 1] : [0.96, 1.05, 0.96] } : undefined}
+        transition={{ duration: excited ? 0.5 : 3.4, repeat: Infinity }}
+        style={{ originX: '132px', originY: '78px' }}
       />
       <motion.g
-        style={{ originX: '132px', originY: '100px' }}
+        style={{ originX: '132px', originY: '104px' }}
         animate={animate ? (excited ? { y: [0, -14, 0] } : { y: [0, -3, 0] }) : undefined}
-        transition={{ duration: excited ? 0.65 : 3.6, repeat: excited ? 1 : Infinity, ease: 'easeInOut' }}
+        transition={{ duration: excited ? 0.65 : 3.8, repeat: excited ? 1 : Infinity, ease: 'easeInOut' }}
       >
-        {/* Flowing cape wings */}
-        <path d="M132 58 L62 84 L82 132 L112 118 L132 134 L152 118 L182 132 L202 84 Z" fill="#121721" stroke="#F5C518" strokeOpacity="0.4" strokeWidth="1.8" />
-        {/* Original sentinel cowl silhouette */}
-        <path d="M114 48 L120 26 L128 42 H136 L144 26 L150 48 V66 H114 Z" fill="#1C2230" />
+        {/* Sculpted sweeping scalloped cape */}
+        <path
+          d="M132 54 C96 58, 66 76, 48 106 C68 100, 82 112, 86 130 C100 116, 114 116, 122 132 C127 124, 137 124, 142 132 C150 116, 164 116, 178 130 C182 112, 196 100, 216 106 C198 76, 168 58, 132 54 Z"
+          fill="url(#nc-cape)"
+          stroke="#F5C518"
+          strokeOpacity="0.48"
+          strokeWidth="1.6"
+        />
+        {/* Armored torso & shoulder mantle */}
+        <path d="M108 62 L132 54 L156 62 L150 108 L132 118 L114 108 Z" fill="#18202E" stroke="#F5C518" strokeOpacity="0.22" strokeWidth="1" />
+        {/* Cowl silhouette */}
+        <path d="M114 48 L119 20 L127 40 H137 L145 20 L150 48 C150 60, 142 66, 132 66 C122 66, 114 60, 114 48 Z" fill="#20293A" stroke="#F5C518" strokeOpacity="0.32" strokeWidth="1" />
         {/* Glowing amber visor slits */}
         {sleepy ? (
-          <g stroke="#F5C518" strokeWidth="2.2" opacity="0.4">
-            <line x1="120" y1="53" x2="128" y2="53" />
-            <line x1="136" y1="53" x2="144" y2="53" />
+          <g stroke="#F5C518" strokeWidth="2.2" strokeLinecap="round" opacity="0.45">
+            <line x1="120" y1="51" x2="128" y2="51" />
+            <line x1="136" y1="51" x2="144" y2="51" />
           </g>
         ) : (
           <g fill="#F5C518">
-            <polygon points="118,50 129,54 119,56" />
-            <polygon points="146,50 135,54 145,56" />
+            <polygon points="118,47 129,51.5 119,53.5" />
+            <polygon points="146,47 135,51.5 145,53.5" />
           </g>
         )}
-        {/* Gold chest chevron emblem */}
-        <polygon points="132,78 148,88 132,102 116,88" fill="#F5C518" />
+        {/* Chamfered gold crest emblem */}
+        <polygon points="132,76 146,85 132,98 118,85" fill="#F5C518" />
+        <polygon points="132,80 140,85 132,93 124,85" fill="#18202E" opacity="0.3" />
       </motion.g>
-      {sleepy && animate && <SleepyZzz x={166} y={40} color="#F5C518" />}
+      {sleepy && animate && <SleepyZzz x={168} y={40} color="#F5C518" />}
     </svg>
   );
 }

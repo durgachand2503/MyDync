@@ -322,24 +322,53 @@ export function renderExtraWorldScene(world: ThemeWorld, tx: number, ty: number)
         <svg viewBox="0 0 1200 260" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full pointer-events-none" aria-hidden="true">
           <defs>
             <linearGradient id="nc-bg" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#141A24" />
-              <stop offset="56%" stopColor="#090C11" />
-              <stop offset="100%" stopColor="#2A230E" />
+              <stop offset="0%" stopColor="#141A26" />
+              <stop offset="52%" stopColor="#080B10" />
+              <stop offset="100%" stopColor="#261F0B" />
             </linearGradient>
-            <radialGradient id="nc-spot" cx="72%" cy="38%" r="36%">
-              <stop offset="0%" stopColor="#F5C518" stopOpacity="0.34" />
-              <stop offset="65%" stopColor="#F5C518" stopOpacity="0.06" />
-              <stop offset="100%" stopColor="#090C11" stopOpacity="0" />
+            <radialGradient id="nc-spot" cx="78%" cy="38%" r="42%">
+              <stop offset="0%" stopColor="#F5C518" stopOpacity="0.3" />
+              <stop offset="55%" stopColor="#F5C518" stopOpacity="0.07" />
+              <stop offset="100%" stopColor="#080B10" stopOpacity="0" />
             </radialGradient>
+            <linearGradient id="nc-beam" x1="0.5" y1="1" x2="0.5" y2="0">
+              <stop offset="0%" stopColor="#F5C518" stopOpacity="0.16" />
+              <stop offset="100%" stopColor="#F5C518" stopOpacity="0" />
+            </linearGradient>
           </defs>
           <rect width="1200" height="260" fill="url(#nc-bg)" />
           <rect width="1200" height="260" fill="url(#nc-spot)" />
+          {/* Diagonal rooftop beacon beam */}
+          <polygon points="940,260 1010,260 1120,-10 780,-10" fill="url(#nc-beam)" opacity="0.72" style={shift(-6, -2)} />
+          {/* Distant hazy spires */}
           <path
-            d="M480 260 V198 H566 V164 H610 V210 H650 V142 H692 V202 H732 V176 H774 V212 H822 V154 H866 V196 H912 V136 H960 V190 H1004 V170 H1048 V208 H1096 V160 H1148 V220 H1200 V260 Z"
-            fill="#121721"
-            opacity="0.92"
-            style={shift(10, 2)}
+            d="M420 260 V192 H472 V148 H482 V112 L494 148 H520 V184 H568 V138 H618 V176 H666 V122 H692 V102 H704 V122 H724 V168 H782 V144 H828 V192 H874 V118 H906 V92 L916 118 H938 V172 H990 V132 H1040 V184 H1088 V142 H1140 V198 H1200 V260 Z"
+            fill="#0F141E"
+            opacity="0.78"
+            style={shift(5, 1)}
           />
+          {/* Foreground skyline */}
+          <path
+            d="M520 260 V212 H578 V178 H624 V216 H668 V158 H716 V206 H760 V184 H804 V218 H848 V164 H894 V200 H946 V152 H992 V198 H1040 V176 H1084 V212 H1132 V168 H1176 V222 H1200 V260 Z"
+            fill="#141B27"
+            opacity="0.96"
+            style={shift(11, 2)}
+          />
+          {/* Subtle glowing apartment/office windows */}
+          <g fill="#F5C518" opacity="0.28" style={shift(11, 2)}>
+            <rect x="680" y="172" width="5" height="6" rx="1" />
+            <rect x="692" y="172" width="5" height="6" rx="1" />
+            <rect x="680" y="186" width="5" height="6" rx="1" />
+            <rect x="702" y="198" width="5" height="6" rx="1" />
+            <rect x="862" y="178" width="5" height="6" rx="1" />
+            <rect x="876" y="190" width="5" height="6" rx="1" />
+            <rect x="958" y="166" width="6" height="6" rx="1" />
+            <rect x="972" y="166" width="6" height="6" rx="1" />
+            <rect x="958" y="182" width="6" height="6" rx="1" />
+            <rect x="972" y="198" width="6" height="6" rx="1" />
+            <rect x="1144" y="182" width="5" height="6" rx="1" />
+            <rect x="1156" y="194" width="5" height="6" rx="1" />
+          </g>
         </svg>
       );
 
