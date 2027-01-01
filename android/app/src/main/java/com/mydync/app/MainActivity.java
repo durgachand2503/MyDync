@@ -37,7 +37,6 @@ public class MainActivity extends BridgeActivity {
     private static final int REQ_POST_NOTIFICATIONS = 1001;
     private static final int REQ_CALENDAR = 1002;
     private static final int REQ_LOCATION = 1003;
-    private static final int REQ_SMS = 1004;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -150,16 +149,8 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void requestSmsPermission() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECEIVE_SMS)
-            != PackageManager.PERMISSION_GRANTED
-            || ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS)
-            != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(
-                this,
-                new String[]{Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS},
-                REQ_SMS
-            );
-        }
+        // SMS permissions removed from AndroidManifest so Play Protect allows clean APK installs;
+        // users can still parse bank/UPI messages via manual Paste SMS inside Finance.
     }
 
     private void attachNativeBridge() {
@@ -215,19 +206,12 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public boolean getSmsPermissionStatus() {
-            try {
-                return ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECEIVE_SMS)
-                    == PackageManager.PERMISSION_GRANTED
-                    && ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.READ_SMS)
-                    == PackageManager.PERMISSION_GRANTED;
-            } catch (Throwable ignored) {
-                return false;
-            }
+            return false;
         }
 
         @JavascriptInterface
         public void requestSmsPermission() {
-            runOnUiThread(MainActivity.this::requestSmsPermission);
+            // No-op: READ_SMS / RECEIVE_SMS removed so sideloaded APKs pass Play Protect.
         }
 
         @JavascriptInterface
@@ -235,59 +219,19 @@ public class MainActivity extends BridgeActivity {
             try {
                 getSharedPreferences(SmsTransactionReceiver.PREFS_NAME, MODE_PRIVATE)
                     .edit()
-                    .putBoolean(SmsTransactionReceiver.KEY_ENABLED, enabled)
+                    .putBoolean(SmsTransactionReceiver.KEY_ENABLED, false)
                     .apply();
             } catch (Throwable ignored) {}
         }
 
         @JavascriptInterface
         public String drainSmsSuggestions() {
-            try {
-                android.content.SharedPreferences prefs = getSharedPreferences(
-                    SmsTransactionReceiver.PREFS_NAME, MODE_PRIVATE
-                );
-                String raw = prefs.getString(SmsTransactionReceiver.KEY_QUEUE, "[]");
-                prefs.edit().putString(SmsTransactionReceiver.KEY_QUEUE, "[]").apply();
-                return raw != null ? raw : "[]";
-            } catch (Throwable ignored) {
-                return "[]";
-            }
+            return "[]";
         }
 
         @JavascriptInterface
         public String scanRecentBankSms() {
-            try {
-                if (!getSmsPermissionStatus()) return "[]";
-                long cutoffMs = System.currentTimeMillis() - (30L * 24L * 60L * 60L * 1000L);
-                android.database.Cursor cursor = getContentResolver().query(
-                    Uri.parse("content://sms/inbox"),
-                    new String[]{"address", "body", "date"},
-                    "date >= ?",
-                    new String[]{String.valueOf(cutoffMs)},
-                    "date DESC"
-                );
-                if (cursor == null) return "[]";
-                org.json.JSONArray results = new org.json.JSONArray();
-                int scanned = 0;
-                try {
-                    while (cursor.moveToNext() && scanned < 200) {
-                        scanned++;
-                        String address = cursor.getString(0);
-                        String body = cursor.getString(1);
-                        long dateMs = cursor.getLong(2);
-                        // Parse strictly in RAM; never log or persist raw SMS text.
-                        JSONObject parsed = SmsTransactionReceiver.parseInMemory(body, address, dateMs);
-                        if (parsed != null) {
-                            results.put(parsed);
-                        }
-                    }
-                } finally {
-                    cursor.close();
-                }
-                return results.toString();
-            } catch (Throwable ignored) {
-                return "[]";
-            }
+            return "[]";
         }
 
         @JavascriptInterface
